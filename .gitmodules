@@ -1,0 +1,3 @@
+[submodule "instruments/piano"]
+	path = instruments/piano
+	url = https://github.com/10d6/piano

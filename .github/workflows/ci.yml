@@ -1,0 +1,122 @@
+name: CI
+
+# Previews work as they do for the synths: main at
+# https://10d6.github.io/flowstation/, each PR at …/pr/<number>/, with a link on
+# the PR. Needs Settings → Pages → Deploy from a branch → gh-pages / root.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Build and check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Phrases, ideas and feel
+        run: node --test tests/*.test.mjs
+      - name: Which piano
+        id: piano
+        run: echo "rev=$(git -C instruments/piano rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: The piano, if it was built before
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/piano.wasm
+            build/piano.rev
+          key: piano-${{ steps.piano.outputs.rev }}
+      - name: Install the browser toolchain
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: instruments/piano/synthkit/tools/ci/deps.sh web
+      - name: Build
+        run: tools/build.sh
+      - name: Install Chromium for Playwright
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.48.2
+          npx playwright install --with-deps chromium
+      - name: Play it in Chromium
+        run: node tests/browser.cjs dist test-out
+      - name: Upload the page
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: web
+          path: dist
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Upload what the test saw and saved
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-out
+          path: test-out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  pages:
+    name: Publish preview
+    needs: web
+    if: ${{ !github.event.repository.private && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    # No concurrency group, as in synthkit: each run writes its own directory
+    # and retries its push on top of whatever landed first.
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: web
+          path: page
+      - name: Push to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -e
+          dest="."
+          [ -n "$PR" ] && dest="pr/$PR"
+          git init -q site && cd site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          what="main"; [ -n "$PR" ] && what="PR #$PR"
+          for attempt in 1 2 3 4 5; do
+            if git fetch -q --depth 1 origin gh-pages; then git checkout -q -B gh-pages FETCH_HEAD; else git checkout -q --orphan gh-pages; fi
+            mkdir -p "$dest"
+            rm -rf "$dest"/app-* "$dest"/engine-* "$dest/index.html"
+            cp -r ../page/. "$dest/"
+            touch .nojekyll
+            git add -A
+            git commit -q -m "Preview for $what (${{ github.sha }})" || exit 0   # unchanged
+            if git push -q origin gh-pages; then exit 0; fi
+            echo "gh-pages moved (another preview landed first): retrying ($attempt)"
+            sleep $((attempt * 3))
+          done
+          exit 1
+      - name: Link the preview on the PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          owner="${GITHUB_REPOSITORY%/*}"; repo="${GITHUB_REPOSITORY#*/}"
+          url="https://${owner}.github.io/${repo}/pr/${PR}/"
+          marker="<!-- flowstation-preview -->"
+          if ! gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" --jq '.[].body' | grep -q "$marker"; then
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" -f body="${marker}
+          Play this PR in the browser: ${url} (updates on every push; give Pages a minute)."
+          fi

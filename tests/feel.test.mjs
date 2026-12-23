@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Feel } from "../web/js/feel.js";
+const run = (f, s) => { for (let i = 0; i < s * 60; i++) f.step(1 / 60); };
+
+test("busy playing raises the wind, and it dies down again without jumping", () => {
+  const f = new Feel();
+  let last = 0;
+  for (let i = 0; i < 80; i++) { f.note(60 + (i % 12), 100); f.off(60 + (i % 12)); for (let k = 0; k < 6; k++) { f.step(1 / 60); assert.ok(Math.abs(f.energy - last) < 0.03); last = f.energy; } }
+  assert.ok(f.energy > 0.6, String(f.energy));
+  run(f, 20); assert.ok(f.energy < 0.02);
+});
+test("chords open the sky; single notes don't", () => {
+  const a = new Feel(), b = new Feel();
+  for (let i = 0; i < 8; i++) { for (const n of [60, 64, 67, 72]) a.note(n, 60); run(a, 1); for (const n of [60, 64, 67, 72]) a.off(n); b.note(60 + i, 60); b.off(60 + i); run(b, 1); }
+  assert.ok(a.open > 0.5, String(a.open)); assert.ok(b.open < 0.01);
+});
+test("major is warmer than minor", () => {
+  const f = (ch) => { const x = new Feel(); for (let i = 0; i < 30; i++) for (const n of ch) { x.note(n, 70); x.off(n); run(x, 0.3); } return x.warmth; };
+  assert.ok(f([60, 64, 67, 65, 69, 72, 62, 71]) > 0.2); assert.ok(f([57, 60, 64, 62, 65, 69, 68, 71, 57]) < -0.1);
+});
