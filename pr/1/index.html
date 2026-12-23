@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>flowStation</title>
+<meta name="description" content="A place to play. What you play is caught; what you like, you keep.">
+<meta name="theme-color" content="#2b3b5c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b3b5c'/%3E%3Cpath d='M9 10h14l2 14H7z' fill='%23f6a03c'/%3E%3Cpath d='M13 13h6l1 8h-8z' fill='%23ffe9a8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app-fc12488c3c/style.css">
+</head>
+<body data-app="app-fc12488c3c" data-engine="engine-e23c9cf9f8" data-wasm-size="17740262">
+<canvas id="world" aria-label="A painted lake that moves with what you play" role="img"></canvas>
+<div id="lanterns" role="group" aria-label="Phrases on the water"></div>
+
+<main id="welcome">
+  <h1>flowStation</h1>
+  <p id="lead">Choose the weather, then play.</p>
+  <div id="moods" role="group" aria-label="Mood"></div>
+  <p id="load" role="status">Bringing in the piano…</p>
+  <p class="hint">Play a MIDI keyboard, the A–K keys, or touch the water.</p>
+</main>
+
+<div id="controls" hidden>
+  <span class="mark">flowStation</span>
+  <nav aria-label="Settings">
+    <button type="button" data-panel="world" aria-expanded="false">Weather</button>
+    <button type="button" data-panel="sound" aria-expanded="false">Sound</button>
+    <button type="button" data-panel="ideas" aria-expanded="false">Ideas</button>
+    <button type="button" data-panel="setup" aria-expanded="false">Setup</button>
+  </nav>
+</div>
+<button id="keep" type="button" hidden>Keep</button>
+<div id="panel" role="dialog" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app-fc12488c3c/main.js"></script>
+</body>
+</html>
