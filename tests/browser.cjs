@@ -31,15 +31,15 @@ const step = (s) => console.log("·", s);
   await page.waitForFunction(() => /ready/.test(document.getElementById("load").textContent), null, { timeout: 60000 });
   await page.screenshot({ path: path.join(out, "1-welcome.png") });
   await page.getByRole("button", { name: /Soothing/ }).click();
-  await page.waitForFunction(() => window.flowstation.engine.running && window.midiReady(), null, { timeout: 60000 });
+  await page.waitForFunction(() => document.getElementById("welcome").classList.contains("gone") && window.midiReady(), null, { timeout: 60000 });
   step("the piano starts from the first click");
 
   await page.evaluate(() => { const f = window.flowstation, a = (window.meter = f.engine.ctx.createAnalyser()); a.fftSize = 8192; f.engine.out.connect(a);
     window.peak = () => { const d = new Float32Array(8192); a.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); };
     window.phrase = async (notes, len = 220, gap = 260) => { for (const n of notes) { sendMidi(0x90, n, 88); await new Promise((r) => setTimeout(r, len)); sendMidi(0x80, n, 60); await new Promise((r) => setTimeout(r, gap - len)); } }; f.tracker.pause = 0.8; });
   await page.evaluate(() => { sendMidi(0x90, 60, 100); sendMidi(0x90, 64, 100); sendMidi(0x90, 67, 100); });
-  await page.waitForTimeout(500);
-  const live = await page.evaluate(() => window.peak());
+  let live = 0;
+  for (let i = 0; i < 20 && live <= 0.01; i++) { await page.waitForTimeout(100); live = await page.evaluate(() => window.peak()); }
   assert.ok(live > 0.01, `sound comes out (peak ${live})`);
   assert.ok(await page.evaluate(() => document.body.classList.contains("playing")), "the controls step aside");
   await page.screenshot({ path: path.join(out, "2-playing.png") });

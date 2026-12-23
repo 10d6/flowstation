@@ -58,13 +58,20 @@ export class Engine {
         numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
         processorOptions: { wasm: wasm.buffer, patch: JSON.stringify(patch), transport: { bpm: 120, playing: false } },
       });
+      // The audio thread prepares the piano before it plays anything, which can
+      // take a second or two. Its first meter reading says it's really running.
+      let running;
+      const ready = new Promise((r) => { running = r; });
       this.node.port.onmessage = (e) => {
-        if (e.data.t === "meter") this.onMeter?.(e.data);
+        if (e.data.t === "meter") { running(); this.onMeter?.(e.data); }
         else if (e.data.t === "log") { console.error("[piano]", e.data.msg); this.onError?.(e.data.msg); }
       };
       this.node.onprocessorerror = () => this.onError?.("The piano stopped. Reload the page to restart it; kept ideas are safe.");
       this.out = new GainNode(this.ctx, { gain: this.volume });
       this.node.connect(this.out).connect(this.ctx.destination);
+      let timer;
+      await Promise.race([ready, new Promise((_, no) => { timer = setTimeout(() => no(new Error("No sound from this device. Check its audio output, then reload.")), 25000); })]);
+      clearTimeout(timer);
     })());
   }
   get running() { return !!this.node && this.ctx.state === "running"; }
