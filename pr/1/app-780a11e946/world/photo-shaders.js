@@ -117,7 +117,7 @@ void main(){ vec3 col = vec3(.12, .1, .075); float h = 0.;
 // ---- the air ----------------------------------------------------------------
 const LIGHT = `
 uniform vec3 uL, uLC, uLRaw;    // towards the sun or moon; its light here; its light above the air
-uniform float uDisc, uNight, uCover, uOpen, uStorm, uHaze, uMist, uWarm; uniform vec2 uDrift;
+uniform float uDisc, uNight, uCover, uOpen, uStorm, uHaze, uMist, uWarm, uVeil; uniform vec2 uDrift;
 uniform sampler2D uAir;
 float az(vec3 d){ return atan(d.x, d.z); }
 vec3 air(vec3 d, float lod){ float el = asin(clamp(d.y, 0., 1.)); return textureLod(uAir, vec2(az(d) / PI + .5, sqrt(el / (PI * .5))), lod).rgb; }
@@ -142,7 +142,7 @@ const CLOUD = `
 uniform sampler3D uNoise; const float C0 = 1.25, C1 = 3.1;
 float cloud(vec3 p, bool fine){ float h = (p.y - C0) / (C1 - C0); if (h < 0. || h > 1.) return 0.; vec3 q = p + vec3(uDrift.x, 0., uDrift.y);
   float broad = texture(uNoise, vec3(q.xz * .031, .31)).a, mid = texture(uNoise, vec3(q.xz * .083 + .4, .7)).a; float c = clamp((broad * .65 + mid * .35 - .5) * 2.3 + .5 + (uCover - .52) * 1.75, 0., 1.);
-  float to = dot(normalize(p), uL); c = clamp(c - uOpen * (.1 + .85 * smoothstep(.9, .992, to)), 0., 1.); if (c < .02) return 0.;
+  float to = dot(normalize(p), uL); c = clamp(c - uOpen * (.2 + .75 * smoothstep(.9, .992, to) * (1. - uVeil)) + uVeil * .75 * smoothstep(.84, .975, to), 0., 1.); if (c < .02) return 0.;
   float tall = mix(.45, 1., c), shape = smoothstep(0., .09, h) * smoothstep(tall, tall * .35, h);
   float b = texture(uNoise, q * vec3(.12, .17, .12)).r; float d = clamp((b * shape - (1. - c) * .82) / max(.08, 1. - (1. - c) * .82), 0., 1.);
   if (fine && d > 0.) { vec3 r = q * .62 + vec3(0., -uTime * .0022, 0.); float w = texture(uNoise, r).b * .65 + texture(uNoise, r * 2.7).b * .35; w = mix(1. - w, w, clamp(h * 4., 0., 1.)); d = clamp((d - w * .5 * (1. - d * .8)) / (1. - w * .5 * (1. - d * .8) + 1e-3), 0., 1.); }
@@ -160,7 +160,7 @@ void main(){ vec3 p = vec3(vec2(-14., -4.) + vUV * 28., 0.).xzy; vec3 L = normal
 // Clouds (colour and how much shows through) and, beside them, the beams:
 // sunlit haze along each ray to the land and to the far sky, and the same with no clouds.
 export const cloudFS = TOP + LIGHT + CLOUD + SHADE + `
-uniform sampler2D uView, uWas, uWas1; uniform float uSteps, uKeep; in vec2 vUV; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;
+uniform sampler2D uView, uWas, uWas1; uniform float uSteps, uKeep; uniform vec2 uShift; in vec2 vUV; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;
 void main(){ vec3 d = plateDir(vUV); float j = fract(grain(gl_FragCoord.xy) + uFrame * .61803399), mu = dot(d, uL); vec3 E = vec3(0., .0016, 0.), amb = skyAll(), col = vec3(0.); float T = 1., reach = 0., wsum = 0.;
   if (d.y > .012) { float t0 = C0 / d.y, t1 = min(C1 / d.y, 60.); if (t0 < 55.) { t1 = min(t1, t0 + 22.); float n = uSteps, dt = (t1 - t0) / n, t = t0 + dt * j; float ph = mix(hg(mu, .82), hg(mu, -.18), .32), ph1 = mix(hg(mu, .45), hg(mu, -.1), .4), ph2 = .08;
       for (float i = 0.; i < n; i++) { vec3 p = E + d * t; float s = cloud(p, true); if (s > .003) { float od = 0., l = .045; vec3 q = p; for (int k = 0; k < 6; k++) { q += uL * l; od += cloud(q, k < 2) * l; l *= 1.75; }
@@ -170,7 +170,12 @@ void main(){ vec3 d = plateDir(vUV); float j = fract(grain(gl_FragCoord.xy) + uF
   // beams
   float land = texture(uView, vec2(vUV.x, vUV.y * PY / GY)).r / max(texture(uView, vec2(vUV.x, vUV.y * PY / GY)).a, 1e-3); if (vUV.y * PY > GY || texture(uView, vec2(vUV.x, vUV.y * PY / GY)).a < .01) land = 99.;
   float B = 0., U = 0., Bl = 0., Ul = 0., t = 0.; for (int i = 0; i < 28; i++) { float t1 = 16. * pow((float(i) + 1.) / 28., 1.5), dt = t1 - t, m = t + dt * j; vec3 p = E + d * m; if (p.y > C0) break; vec3 g = p - uL * (p.y / max(uL.y, .1)); float w = exp(-p.y / .75) * exp(-m * .09) * dt, s = sunAt(vec3(g.x, 0., g.z)); B += w * s; U += w; if (m < land) { Bl += w * s; Ul += w; } t = t1; }
-  vec4 c = vec4(col, T), b = vec4(B, U, Bl, Ul); if (uKeep > 0.) { c = mix(c, texture(uWas, vUV), uKeep); b = mix(b, texture(uWas1, vUV), uKeep); } o = c; o1 = b; }`;
+  // The march stops at .012, so that's nothing.
+  T = max(0., T - .012) / .988;
+  vec4 c = vec4(col, T), b = vec4(B, U, Bl, Ul); if (uKeep > 0.) {
+    // Last time's clouds, looked up where they were then.
+    vec2 was = vUV; if (d.y > .012) was = plateUV(d * (wsum > .02 ? reach / wsum : 1.5 / d.y) + vec3(uShift.x, 0., uShift.y)); float moved = length((was - vUV) * vec2(textureSize(uWas, 0))), kc = uKeep * mix(1., .82, smoothstep(.5, 4., moved)); was = mix(vUV, was, smoothstep(.15, .8, moved)); if (was.x < 0. || was.x > 1. || was.y > 1.) kc = 0.;
+    c = mix(c, texture(uWas, was), kc); b = mix(b, texture(uWas1, vUV), uKeep); } o = c; o1 = b; }`;
 // uView above is the land's colours (a: coverage); depth comes with it here:
 export const viewLowFS = TOP + `
 uniform sampler2D uG0, uG1; in vec2 vUV; out vec4 o; void main(){ float a = texture(uG1, vUV).a; o = vec4(texture(uG0, vUV).r, 0., 0., a); }`;
@@ -182,7 +187,7 @@ vec3 stars(vec3 d){ vec3 c = vec3(0.); for (int k = 0; k < 2; k++) { float s = k
   float b = asin(d.y) - .95 + d.x * .7, mw = exp(-b * b * 14.) * (.35 + .9 * n2(d.xy * 9.) * n2(d.xy * 23. + 4.)); return c * .42 + vec3(.55, .62, .85) * mw * .0022; }
 void main(){ vec3 d = plateDir(vUV), col = air(d, 0.); float mu = dot(d, uL), ang = acos(clamp(mu, -1., 1.));
   if (uNight > .01) col += stars(d) * uNight * smoothstep(.02, .3, d.y) * .5;
-  float R = mix(.0095, .014, uNight), disc = smoothstep(R, R * .94, ang); if (disc > 0.) { float lm = sqrt(max(0., 1. - pow(ang / R, 2.))); vec3 u = normalize(cross(vec3(0, 1, 0), uL)), v = cross(uL, u); vec2 m = vec2(dot(d, u), dot(d, v)) / R; float face = mix(.45 + .55 * lm, 1. - .5 * smoothstep(.4, .7, n2(m * 2.1 + 5.) * .65 + n2(m * 5.3) * .35), uNight); col += uLC * uDisc * disc * face; }
+  float R = mix(.0095, .014, uNight), disc = smoothstep(R, R * .94, ang); if (disc > 0.) { float lm = sqrt(max(0., 1. - pow(ang / R, 2.))); vec3 u = normalize(cross(vec3(0, 1, 0), uL)), v = cross(uL, u); vec2 m = vec2(dot(d, u), dot(d, v)) / R; float face = mix(.45 + .55 * lm, 1. - .5 * smoothstep(.4, .7, n2(m * 2.1 + 5.) * .65 + n2(m * 5.3) * .35), uNight); vec4 cv = texture(uCloud, vUV); col += uLC * uDisc * disc * face * cv.a * cv.a * smoothstep(.06, .6, cv.a) * (1. - uVeil); }
   col += uLC * (hg(mu, .985) * .0025 + hg(mu, .93) * .006) * (1. - .7 * uStorm) * PI;
   vec4 c = texture(uCloud, vUV), b = texture(uBeam, vUV); col = col * c.a + c.rgb; vec3 S = uLC * mix(hg(mu, .72), hg(mu, .2), .45) * uHaze * 9.;
   vec2 g = vec2(vUV.x, vUV.y * PY / GY); float cov = 0.;
@@ -214,7 +219,7 @@ void main(){ vec2 e = 1. / vec2(textureSize(uPool, 0)); vec4 c = texture(uPool, 
   vec2 k = smoothstep(vec2(0.), vec2(.08), vUV) * smoothstep(vec2(1.), vec2(.92), vUV); float edge = k.x * k.y; v *= mix(.9, .9975, edge); o = vec4((c.r + v * uDt) * mix(.96, .9996, edge), v, 0., 1.); }`;
 
 export const waterFS = TOP + LIGHT + SHADE + `
-uniform sampler2D uPlate, uWave, uWave2, uFineW, uFineW2, uPool, uBed; uniform float uTaps, uLods, uWindK; in vec2 vUV; out vec4 o;
+uniform sampler2D uCloud, uPlate, uWave, uWave2, uFineW, uFineW2, uPool, uBed; uniform float uTaps, uLods, uWindK; in vec2 vUV; out vec4 o;
 vec2 poolSlope(vec2 p, float f){ vec2 u = (p - vec2(-8., 2.5)) / 16.; if (u.x < .01 || u.x > .99 || u.y < .01 || u.y > .99) return vec2(0.); float e = max(1. / 512., f / 16.); return vec2(texture(uPool, u + vec2(e, 0.)).r - texture(uPool, u - vec2(e, 0.)).r, texture(uPool, u + vec2(0., e)).r - texture(uPool, u - vec2(0., e)).r) / (2. * e * 16.); }
 float gust(vec2 p){ vec2 q = p * .055 - uDrift * 260. * vec2(1., .35); return .5 + n2(q) * .75 + n2(q * 3.1 + 4.) * .35; }
 vec3 plate(vec3 r, float lod){ return textureLod(uPlate, clamp(plateUV(r), vec2(.003), vec2(.997)), lod).rgb; }
@@ -230,7 +235,7 @@ void main(){ vec3 d = normalize(vec3((vUV.x - .5) * uAspect * TAN, (vUV.y - HZ) 
   for (float i = 0.; i < uTaps; i++) { float u = (i + .5) / uTaps, a = i * 2.39996 + 1.1; float r = sqrt(-2. * log(1. - u * .96)) * sd; vec2 q = s + (uTaps > 1.5 ? vec2(cos(a), sin(a)) * r : vec2(0.)); vec3 n = normalize(vec3(-q.x, 1., -q.y)); float c = dot(n, -d); if (c < .01) { n = normalize(n + d * (.015 - c)); c = .015; } vec3 R = reflect(d, n); R.y = abs(R.y) + .002; float F = F0 + (1. - F0) * pow(1. - c, 5.), w = max(c / max(cosv, .02), .05); w = min(w, 3.); col += plate(R, max(0., log2(sd * 700. / sqrt(uTaps) + 1.) * .9)) * F * w; Fs += F * w; wt += w; }
   col /= wt; Fs /= wt;
   // the sun in it: how many of those facets face just the right way
-  vec3 H = normalize(uL - d); if (H.y > .02) { vec2 hs = -H.xz / H.y - s; float v = var + 9e-5, P = exp(-dot(hs, hs) / (2. * v)) / (2. * PI * v), F = F0 + (1. - F0) * pow(1. - clamp(dot(H, uL), 0., 1.), 5.); float seen = textureLod(uPlate, plateUV(uL), 1.5).a * smoothstep(-.01, .02, uL.y); float cl = sunAt(vec3(0., 0., .6)); float k = F * P / (4. * max(cosv, .03) * pow(H.y, 4.)); col += uLC * min(k, 90.) * seen * mix(.12, 1., cl); }
+  vec3 H = normalize(uL - d); if (H.y > .02) { vec2 hs = -H.xz / H.y - s; float v = var + 9e-5, P = exp(-dot(hs, hs) / (2. * v)) / (2. * PI * v), F = F0 + (1. - F0) * pow(1. - clamp(dot(H, uL), 0., 1.), 5.); float ahead = smoothstep(.2, .45, uL.z), cl = 0.; vec2 su = plateUV(uL); for (int i = 0; i < 5; i++) cl += textureLod(uCloud, su + vec2(i == 1 ? 1. : i == 2 ? -1. : 0., i == 3 ? 1. : i == 4 ? -1. : 0.) * .004, 0.).a * .2; cl = mix(pow(sunAt(vec3(0., 0., .6)), 3.), cl * cl, ahead); float seen = mix(1., textureLod(uPlate, plateUV(uL), 1.5).a, ahead) * (1. - uVeil) * smoothstep(-.01, .02, uL.y); float k = F * P / (4. * max(cosv, .03) * pow(H.y, 4.)); col += uLC * min(k, 90.) * seen * cl; }
   // under the surface: the bed close by, and the lake's own colour further out
   vec3 n = normalize(vec3(-s.x, 1., -s.y)), r = refract(d, n, .75); float deep = .16 + max(0., t - 3.4) * .115 + .1 * n2(p * .35), path = deep / max(-r.y, .2); vec2 bp = p + r.xz * path; vec4 bed = textureGrad(uBed, bp / 2.6, dx / 2.6, dy / 2.6); vec3 al = bed.rgb * bed.rgb; vec3 amb = skyAll();
   float e = .035; vec2 sl = poolSlope(bp + vec2(e, 0.), .02) - poolSlope(bp - vec2(e, 0.), .02), sm = poolSlope(bp + vec2(0., e), .02) - poolSlope(bp - vec2(0., e), .02); vec4 c0 = texture(uFineW, mat2(.8, -.6, .6, .8) * (bp + vec2(e, 0.)) / 5.3, 1.) - texture(uFineW, mat2(.8, -.6, .6, .8) * (bp - vec2(e, 0.)) / 5.3, 1.), c1 = texture(uFineW, mat2(.8, -.6, .6, .8) * (bp + vec2(0., e)) / 5.3, 1.) - texture(uFineW, mat2(.8, -.6, .6, .8) * (bp - vec2(0., e)) / 5.3, 1.); float cv = (sl.x + sm.y) / (2. * e) + ((back * c0.yz).x + (back * c1.yz).y) * g / (2. * e) * .8, ca = clamp(pow(max(1. + cv * deep * .28, .15), 1.6), .25, 4.);

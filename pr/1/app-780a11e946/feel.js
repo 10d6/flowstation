@@ -8,6 +8,8 @@ const ease = (v, to, dt, up, down = up) => v + (to - v) * (1 - Math.exp(-dt / (t
 export class Feel {
   constructor() {
     this.energy = 0;     // 0..1 busy and loud, over a few seconds: the wind
+    this.pace = 0;       // 0..1 notes a second, 1 at about eleven: how fast the weather moves
+    this.hits = 0;
     this.open = 0;       // 0..1 held chords: the clouds part, over tens of seconds
     this.warmth = 0;     // -1..1 minor to major, over a minute
     this.depth = 0;      // -1..1 low to high register
@@ -24,6 +26,7 @@ export class Feel {
   note(note, vel) {
     const v = vel / 127;
     this.held.set(note, v);
+    this.hits += 1;
     this.drive = Math.min(1.6, this.drive + (0.05 + 0.16 * v * v) * this.response);
     this.pitch[note % 12] += 0.3 + v;
     this.register = (this.register ?? 60) * 0.85 + note * 0.15;
@@ -38,7 +41,9 @@ export class Feel {
     if (this.quiet < 4) this.played += dt;
     this.drive *= Math.exp(-dt / 2.2);
     this.openDrive *= Math.exp(-dt / 28);
+    this.hits *= Math.exp(-dt / 1.5);         // so hits / 1.5 is notes a second, lately
     this.energy = ease(this.energy, Math.min(1, this.drive * 0.8), dt, 1.1, 3.5);
+    this.pace = ease(this.pace, Math.min(1, (this.response * this.hits) / 1.5 / 11), dt, 0.9, 3);
     this.open = ease(this.open, this.openDrive, dt, 3.5, 12);
     const f = Math.exp(-dt / 40);
     for (let i = 0; i < 12; i++) this.pitch[i] *= f;

@@ -8,7 +8,7 @@ import { Input, keepName } from "./input.js";
 import { Bar } from "./bar.js";
 import { Tracker, slice } from "./phrases.js";
 import { Lake } from "./world/lake.js";
-import { MOODS } from "./world/moods.js";
+import { LIGHTS, MOODS } from "./world/moods.js";
 import { Photo } from "./world/photo.js";
 
 const $ = (id) => document.getElementById(id), body = document.body;
@@ -51,7 +51,7 @@ function setLook(id, { keep = true } = {}) {
   }
   look = id;
   if (keep) store.set("look", id);
-  detail.choose(chosen(id), store.get(`detailLevel-${id}`, 1));
+  detail.choose(chosen(id), store.get(`autoLevel-${id}`, 1));
   world.setDetail(detail.level);
 }
 // Back to the painting if it was the photograph that wouldn't develop.
@@ -147,13 +147,15 @@ const PANELS = {
       h("div", { className: "levels", role: "group", "aria-label": "Look" }, Object.entries(LOOKS).map(([id, l]) => h("button", { type: "button", "aria-pressed": String(id === look), onclick: () => { setLook(id); show("world"); } }, l.name))),
       h("h3", {}, "Mood"),
       h("div", { className: "choices" }, Object.entries(MOODS).map(([id, m]) => h("button", { type: "button", "aria-pressed": String(id === mood), onclick: () => { setMood(id); show("world"); } }, m.name))),
+      h("h3", {}, "Sun and moon"),
+      h("div", { className: "levels", role: "group", "aria-label": "Sun and moon" }, Object.entries(LIGHTS).map(([id, l]) => h("button", { type: "button", "aria-pressed": String(id === (s.light || "side")), onclick: () => { s.light = id; store.set("light", id); show("world"); } }, l.name))),
       h("h3", {}, "Shape it"),
       slider("Time of day", s.day, 0, 1, 0.01, day, (v) => { s.day = v; feel.played = 0; }),
       slider("Cloud", s.cover, 0, 1, 0.01, pct, (v) => { s.cover = v; s.storm = Math.max(0, (v - 0.7) * 2.8); }),
       slider("Wind", s.wind, 0, 1, 0.01, pct, (v) => { s.wind = v; }),
       slider("Mist", s.mist, 0, 1, 0.01, pct, (v) => { s.mist = v; }),
       slider("Response", feel.response, 0, 2, 0.05, (v) => (v < 0.2 ? "Faint" : v < 0.75 ? "Gentle" : v < 1.3 ? "Natural" : v < 1.75 ? "Lively" : "Wild"), (v) => { feel.response = v; store.set("response", v); demo(); }),
-      h("p", {}, "How strongly the lake answers your playing: the rings, the wind and the clouds. Move it to see."),
+      h("p", {}, "How strongly the lake answers your playing: the rings, the wind and the clouds, which race when the notes come fast. Move it to see."),
       h("label", { className: "setting" }, h("span", {}, "The day passes as you play"), h("input", { type: "checkbox", checked: !s.hold, onchange: (e) => { s.hold = !e.target.checked; } }))];
   },
   sound: () => {
@@ -186,7 +188,7 @@ const PANELS = {
       slider("Pause", tracker.pause, 0.6, 6, 0.1, (v) => `${v.toFixed(1)} s`, (v) => { tracker.pause = v; store.set("pause", v); }),
       h("p", {}, "How long you stop before a phrase ends. Longer suits slow playing."),
       h("h3", {}, "Picture"),
-      h("div", { className: "levels", role: "group", "aria-label": "Detail" }, ["auto", ...LEVELS].map((l) => h("button", { type: "button", "aria-pressed": String(detail.choice === l), onclick: () => { store.set(`detail-${look}`, l); detail.choose(l, store.get(`detailLevel-${look}`, 1)); show("setup"); } }, l[0].toUpperCase() + l.slice(1)))),
+      h("div", { className: "levels", role: "group", "aria-label": "Detail" }, ["auto", ...LEVELS].map((l) => h("button", { type: "button", "aria-pressed": String(detail.choice === l), onclick: () => { store.set(`detail-${look}`, l); detail.choose(l, store.get(`autoLevel-${look}`, 1)); show("setup"); } }, l[0].toUpperCase() + l.slice(1)))),
       h("p", {}, detail.choice === "auto" ? `Auto paints as richly as this computer can without troubling the sound. Now: ${LEVELS[detail.level]}.` : "This stays as you set it. If the picture stutters or the sound crackles, choose a lower one, or Auto."),
       h("h3", {}, "Sound"),
       h("label", { className: "setting" }, h("div", {}, h("div", {}, "Steadier sound"), h("span", {}, "If it crackles. Adds a little delay, after a reload.")), h("input", { type: "checkbox", checked: engine.steady, onchange: (e) => { store.set("steady", e.target.checked); say("Reload the page to change it"); } })),
@@ -284,17 +286,17 @@ let holding;
 detail = new Detail((level) => {
   world?.setDetail(level);
   clearTimeout(holding);
-  if (chosen(look) === "auto") { const key = `detailLevel-${look}`; holding = setTimeout(() => store.set(key, level), level > store.get(key, 1) ? 12000 : 0); }
+  if (chosen(look) === "auto") { const key = `autoLevel-${look}`; holding = setTimeout(() => store.set(key, level), level > store.get(key, 1) ? 12000 : 0); }
   if (panel === "setup") show("setup");
 }, { choice: "auto", start: 1 });
-setLook(LOOKS[store.get("look", "painted")] ? store.get("look", "painted") : "painted", { keep: false });
-if (world) { world.setMood(mood); Object.assign(world.now, MOODS[mood]); }
+setLook(LOOKS[store.get("look", "photo")] ? store.get("look", "photo") : "photo", { keep: false });
+if (world) { world.settings.light = store.get("light", "side"); world.setMood(mood); Object.assign(world.now, MOODS[mood]); }
 showLooks();
 engine.onDropout = (s) => { console.info(`The sound dropped out for ${(s * 1000).toFixed(0)} ms`); detail.dropout(); };
 function frame(t) {
   requestAnimationFrame(frame);
   pace(t);
-  if (turn++ % every) return;
+  if (turn++ % (every * detail.skip)) return;
   const raw = t - last, dt = Math.min(0.1, raw / 1000 || 0.016);
   last = t;
   bar.frame();
