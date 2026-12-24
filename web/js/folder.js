@@ -1,5 +1,6 @@
-// Saving: straight into a folder chosen once (Chrome and Edge), else downloads.
+// Saving: straight into a folder chosen once (Chrome and Edge), else a zip in downloads.
 import { download, store } from "./dom.js";
+import { zipFile } from "./files.js";
 import { getKV, setKV } from "./shelf.js";
 
 export class Folder {
@@ -34,17 +35,18 @@ export class Folder {
       return !this.handle.queryPermission || (await this.handle.queryPermission(ask)) === "granted" || (await this.handle.requestPermission(ask)) === "granted";
     } catch (err) { if (err.name === "AbortError") return false; throw err; }
   }
-  // files: [[bytes, type, extension]…], all under one name nothing there has yet.
-  async write(name, files) {
-    if (!this.handle) {
-      // A little apart: some browsers drop downloads started at the same moment.
-      for (const [bytes, type, ext] of files) { download(bytes, type, name + ext); await new Promise((r) => setTimeout(r, 250)); }
-      return "";
-    }
-    const taken = async (n) => { for (const [, , ext] of files) try { await this.handle.getFileHandle(n + ext); return true; } catch (err) { if (err.name !== "NotFoundError") throw err; } return false; };
+  // A piece's own folder: files is [[name, bytes]…]. The same piece saved again
+  // goes back into its own; another of the same name gets a new one.
+  async write(name, id, files) {
+    if (!this.handle) { download(zipFile(files.map(([n, b]) => [`${name}/${n}`, b])), "application/zip", `${name}.zip`); return ""; }
+    const whose = async (n) => {
+      let d; try { d = await this.handle.getDirectoryHandle(n); } catch (err) { if (err.name === "NotFoundError") return null; if (err.name === "TypeMismatchError") return "taken"; throw err; }
+      try { return JSON.parse(await (await (await d.getFileHandle("piece.json")).getFile()).text()).id || "taken"; } catch { return "taken"; }
+    };
     let free = name;
-    for (let k = 2; await taken(free); k++) free = `${name} ${k}`;
-    for (const [bytes, , ext] of files) { const w = await (await this.handle.getFileHandle(free + ext, { create: true })).createWritable(); await w.write(bytes); await w.close(); }
-    return this.handle.name;
+    for (let k = 2, w; (w = await whose(free)) && w !== id; k++) free = `${name} ${k}`;
+    const dir = await this.handle.getDirectoryHandle(free, { create: true });
+    for (const [n, bytes] of files) { const w = await (await dir.getFileHandle(n, { create: true })).createWritable(); await w.write(bytes); await w.close(); }
+    return `${this.handle.name}, in ${free}`;
   }
 }

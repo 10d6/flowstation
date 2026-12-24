@@ -22,7 +22,7 @@ export class Input {
   keyboard(isOpen) {
     addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || !isOpen()) return;
-      if (e.code === "Space" && (e.target === document.body || e.target.id === "keep")) { e.preventDefault(); if (!e.repeat) this.keep(); return; }
+      if (e.code === "Enter" && (e.target === document.body || e.target.id === "keep")) { e.preventDefault(); if (!e.repeat) this.keep(); return; }
       if (e.code in KEYS) {
         e.preventDefault();
         if (e.repeat || this.down.has(e.code)) return;
@@ -84,4 +84,4 @@ export class Input {
     this.play([d[0], d[1] | 0, d[2] | 0], { time });
   }
 }
-export const keepName = (k) => (!k ? "Space bar" : k.type === 0xb0 ? ({ 64: "Sustain pedal", 66: "Sostenuto pedal", 67: "Soft pedal" }[k.n] || `Controller ${k.n}`) : `${["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"][k.n % 12]}${Math.floor(k.n / 12) - 1}`);
+export const keepName = (k) => (!k ? "Enter" : k.type === 0xb0 ? ({ 64: "Sustain pedal", 66: "Sostenuto pedal", 67: "Soft pedal" }[k.n] || `Controller ${k.n}`) : `${["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"][k.n % 12]}${Math.floor(k.n / 12) - 1}`);

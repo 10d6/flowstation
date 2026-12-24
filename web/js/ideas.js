@@ -1,8 +1,9 @@
-// Kept ideas: the shelf they're on, playing one back, and saving it.
+// Kept ideas: the shelf they're on, playing one back, saving it and opening it again.
 import { store } from "./dom.js";
 import { slice } from "./phrases.js";
-import { wavFile, midiFile } from "./files.js";
-import { between, onBeats, steadyBeats } from "./tempo.js";
+import { readZip, wavFile } from "./files.js";
+import { clean, filesOf, openFiles } from "./piece.js";
+import { between, givenTempo, onBeats, steadyBeats } from "./tempo.js";
 import { loadIdeas, putIdea, dropIdea } from "./shelf.js";
 import { Folder } from "./folder.js";
 
@@ -10,11 +11,15 @@ const isOn = (b) => (b[0] & 0xf0) === 0x90 && b[2] > 0, isOff = (b) => (b[0] & 0
 
 export const NOT_THERE = "No folder chosen. Chrome won't open Desktop or Downloads themselves: pick a folder inside one, or use Downloads in Setup.";
 
+// What's stored: not a file that was brought in to compare, nor what's being heard.
+const lean = ({ file, hearing, ...idea }) => idea;
+
 export class Ideas {
-  constructor({ engine, say, changed, playNote, stopNotes }) {
-    Object.assign(this, { engine, say, changed, playNote, stopNotes });
+  constructor({ engine, click, say, changed, playNote, stopNotes }) {
+    Object.assign(this, { engine, click, say, changed, playNote, stopNotes });
     this.list = [];           // newest first
     this.playing = null;
+    this.clicking = store.get("clicking", false);   // the metronome, over playback
     this.folder = new Folder();
     this.tempos = new WeakMap();   // idea → { key, tempo }, as last worked out
     this.loaded = loadIdeas().then((l) => { this.list = [...this.list, ...l]; this.changed(); }).catch((err) => { console.error(err); this.lost(); });
@@ -22,15 +27,15 @@ export class Ideas {
   lost() { this.say("This browser isn't storing ideas. Save the ones you want before you close the page.", 8000); }
 
   has(idea) { return this.list.includes(idea); }
-  add(idea) {
+  add(idea, about = {}) {
     if (this.has(idea)) return;
-    const n = store.get("count", 0) + 1;
+    const n = store.get("count", 0) + (about.name ? 0 : 1), again = about.name ? Math.random().toString(36).slice(2, 6) : "";
     store.set("count", n);
-    Object.assign(idea, { id: `i${Date.now().toString(36)}${n}`, name: `Idea ${n}`, created: Date.now(), saved: 0, steady: store.get("holdTempo", false) });
+    Object.assign(idea, { id: `i${Date.now().toString(36)}${n}${again}`, name: `Idea ${n}`, created: Date.now(), saved: 0, steady: store.get("holdTempo", false), ...about });
     this.list.unshift(idea);
     this.touch(idea);
   }
-  touch(idea) { if (this.has(idea)) putIdea(idea).catch((err) => { console.error(err); this.lost(); }); this.changed(); }
+  touch(idea) { if (this.has(idea)) putIdea(lean(idea)).catch((err) => { console.error(err); this.lost(); }); this.changed(); }
   remove(idea) {
     if (this.playing?.idea === idea) this.stop();
     this.list = this.list.filter((i) => i !== idea);
@@ -40,10 +45,13 @@ export class Ideas {
 
   // ---- tempo ---------------------------------------------------------------
   // The tempo of the kept part, in its own seconds; null if there's no telling.
-  // Worked out in a worker, once for each place the ends are put.
+  // Worked out in a worker, once for each place the ends are put. If a
+  // metronome was running, or a file said, there's nothing to work out.
+  tempoKey(idea) { return `${idea.from} ${idea.to} ${idea.times || 1}`; }
   async tempo(idea) {
-    const key = `${idea.from} ${idea.to} ${idea.times || 1}`, had = this.tempos.get(idea);
+    const key = this.tempoKey(idea), had = this.tempos.get(idea);
     if (had?.key === key) return had.tempo;
+    if (idea.given) { const tempo = givenTempo(idea.given, idea.from, idea.to, idea.times || 1); this.tempos.set(idea, { key, tempo }); return tempo; }
     this.reader ??= new Worker(new URL("./tempo-worker.js", import.meta.url), { type: "module" });
     const w = this.reader, id = (this.asked = (this.asked || 0) + 1);
     clearTimeout(this.resting);
@@ -57,28 +65,39 @@ export class Ideas {
     this.tempos.set(idea, { key, tempo });
     return tempo;
   }
-  known(idea) { const had = this.tempos.get(idea); return had?.key === `${idea.from} ${idea.to} ${idea.times || 1}` ? had.tempo : null; }
+  known(idea) { const had = this.tempos.get(idea); return had?.key === this.tempoKey(idea) ? had.tempo : null; }
 
   // ---- playing back --------------------------------------------------------
-  // Through the piano itself, from any point, so it starts at once and nothing
-  // is rendered. It stops where the idea ends (or, from beyond that, at the
-  // end of what was played).
+  // Through a piano of its own, from any point, so it starts at once and
+  // nothing is rendered. It stops where the idea ends (or, from beyond that, at
+  // the end of what was played). Until that piano is ready the player's own is lent.
+  prepare(idea) { if (this.engine.running) this.engine.second(idea.sound.patch); }
+  // What's heard from one point to another, as { events, seconds, beats, back }.
+  // back(t) says where in the idea, as it was played, that moment is.
+  heard(idea, from, to) {
+    const tempo = this.known(idea), z = from - idea.from, v = idea.hearing === "file" ? idea.file : null;
+    if (v) {
+      // The same place in the file: by beats if both have them, else by time from the first note.
+      const own = tempo && v.beats?.length > 2 ? { a: tempo.beats, b: v.beats } : null, n = own && Math.min(own.a.length, own.b.length), lag = v.first - Math.max(0, (idea.events.find(([t, b]) => t >= idea.from - 1e-6 && isOn(b))?.[0] ?? idea.from) - idea.from);
+      const on = own ? between(own.a.slice(0, n), own.b.slice(0, n)) : (t) => t + lag, off = own ? between(own.b.slice(0, n), own.a.slice(0, n)) : (t) => t - lag, zero = Math.max(0, Math.min(v.length - 0.05, on(z)));
+      const part = slice({ events: v.events, before: [], from: zero, to: v.length });
+      return { ...part, beats: (v.beats || []).map((t) => t - zero), back: (t) => idea.from + off(zero + t) };
+    }
+    const part = slice({ ...idea, from, to });
+    if (!tempo || !idea.steady) return { ...part, beats: (tempo?.beats || []).map((t) => t - z), back: (t) => from + t };
+    // Held steady, it's the same notes at other times; the playhead still follows them as they were played.
+    const s = steadyBeats(tempo), on = between(tempo.beats, s), off = between(s, tempo.beats), zero = on(z);
+    return { ...part, events: part.events.map(([t, b]) => [Math.max(0, on(z + t) - zero), b]), seconds: on(z + part.seconds) - zero, beats: s.map((t) => t - zero), back: (t) => idea.from + off(zero + t) };
+  }
   play(idea, from = idea.from) {
     this.stop(true);
     const to = from < idea.to - 0.02 ? idea.to : idea.length;
     if (from >= to - 0.02) from = idea.from;
-    const part = slice({ ...idea, from, to });
-    this.engine.borrow(idea.sound.patch);
-    // Held steady, it's the same notes at other times; the playhead still follows them as they were played.
-    const tempo = idea.steady ? this.known(idea) : null, z = from - idea.from;
-    let back = (t) => from + t;
-    if (tempo) {
-      const s = steadyBeats(tempo), on = between(tempo.beats, s), off = between(s, tempo.beats), zero = on(z);
-      part.events = part.events.map(([t, b]) => [Math.max(0, on(z + t) - zero), b]); part.seconds = on(z + part.seconds) - zero;
-      back = (t) => idea.from + off(zero + t);
-    }
-    this.playing = { idea, from, back, seconds: part.seconds, events: part.events, at: 0, t0: performance.now() / 1000 + 0.02, down: new Set() };
-    this.engine.ticking(() => this.tick());
+    const h = this.heard(idea, from, to), e = this.engine, other = e.other;
+    if (other) other.use(idea.sound.patch); else e.borrow(idea.sound.patch);
+    this.playing = { idea, from, ...h, at: 0, beat: Math.max(0, h.beats.findIndex((t) => t >= -0.01)), t0: performance.now() / 1000 + 0.02, down: new Set(), send: other ? other.midi : (b) => e.midi(b), lent: !other };
+    if (h.beats.length && h.beats.at(-1) < 0) this.playing.beat = h.beats.length;
+    e.ticking("ideas", () => this.tick());
     this.changed();
   }
   get time() { const p = this.playing; return p ? p.back(Math.max(0, performance.now() / 1000 - p.t0)) : 0; }
@@ -89,44 +108,66 @@ export class Ideas {
     for (; p.at < p.events.length && p.events[p.at][0] <= t; p.at++) {
       const b = p.events[p.at][1];
       if (isOn(b)) p.down.add(b[1]); else if (isOff(b)) p.down.delete(b[1]);
-      this.engine.midi(b); this.playNote(b);
+      p.send(b); this.playNote(b);
     }
-    if (t >= p.seconds) this.stop();
+    for (; p.beat < p.beats.length && p.beats[p.beat] <= Math.min(t + 0.06, p.seconds); p.beat++) if (this.clicking) this.click.hit(p.beats[p.beat] - t, p.beat % (p.idea.meter || 4) === 0);
+    if (t >= p.seconds) this.stop(false, true);
   }
-  stop(quiet) {
+  // ended: it ran out, rather than being stopped.
+  stop(quiet, ended = false) {
     const p = this.playing;
     if (!p) return;
-    this.playing = null;
-    this.engine.ticking(null);
-    for (const n of p.down) this.engine.midi([0x80, n, 64]);
-    for (const c of [64, 66, 67]) this.engine.midi([0xb0, c, 0]);
+    this.playing = null; this.ended = ended;
+    this.engine.ticking("ideas", null);
+    for (const n of p.down) p.send([0x80, n, 64]);
+    for (const c of [64, 66, 67]) p.send([0xb0, c, 0]);
     this.stopNotes();
-    this.engine.giveBack();
+    if (p.lent) this.engine.giveBack();
     if (!quiet) this.changed();
   }
 
   // ---- saving --------------------------------------------------------------
-  fileName(idea, bpm) { const d = new Date(idea.created || Date.now()), z = (n) => String(n).padStart(2, "0"); return `${idea.name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim() || "Idea"} ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}${bpm ? ` ${bpm} BPM` : ""}`; }
-  // The audio, the MIDI and the piano's preset. True once they're written.
+  // A folder of its own (piece.js): the MIDI as played and held steady, the
+  // audio as it's being heard, and piece.json to open it here again.
   async save(idea) {
     try {
       if (!(await this.folder.ready())) { this.say(NOT_THERE, 8000); return false; }
       this.say("Saving…", 20000);
-      // With a beat, both files begin on one, so they line up with each other and with the bars.
-      const tempo = await this.tempo(idea), part = tempo ? onBeats(slice(idea), tempo, !!idea.steady) : slice(idea), s = await this.engine.render(part, idea.sound.patch);
-      const where = await this.folder.write(this.fileName(idea, tempo?.bpm), [
-        [wavFile(s.left, s.right, s.sampleRate), "audio/wav", ".wav"],
-        [midiFile(part, idea.name), "audio/midi", ".mid"],
-        [JSON.stringify(idea.sound.patch, null, 2) + "\n", "application/json", ".json"],
-      ]);
+      const tempo = await this.tempo(idea), steady = !!(tempo && idea.steady), part = tempo ? onBeats(slice(idea), tempo, steady) : slice(idea), s = await this.engine.render(part, idea.sound.patch);
+      const files = [...filesOf(idea, tempo), [`${clean(idea.name)}${steady ? ` steady ${tempo.bpm} BPM` : ""}.wav`, wavFile(s.left, s.right, s.sampleRate)]];
+      const where = await this.folder.write(clean(idea.name), idea.id, files);
       idea.saved = Date.now();
       this.touch(idea);
-      this.say(where ? `Saved to ${where}` : "Saved to your downloads");
+      this.say(where ? `Saved to ${where}` : "Saved to your downloads, as a zip");
       return true;
     } catch (err) {
       console.error(err);
       if (err.name === "NotFoundError") { await this.folder.forget(); this.say("That folder is gone. Press Save to choose another.", 6000); } else this.say(`Couldn't save it. ${err.message}`, 6000);
       return false;
     }
+  }
+
+  // ---- opening -------------------------------------------------------------
+  // files: [[path, bytes]…]. With an idea in the window, a MIDI file on its own
+  // is something to hear against it. Returns the idea to show, if any.
+  async open(files, { beside = null, sound }) {
+    try {
+      const all = [];
+      for (const [path, bytes] of files) if (/\.zip$/i.test(path)) all.push(...await readZip(bytes)); else all.push([path, bytes]);
+      const { ideas, versions, asIdea } = openFiles(all, sound);
+      if (!ideas.length && beside && versions.length === 1) { beside.file = versions[0]; beside.hearing = "file"; this.say(`Now hearing ${versions[0].file}. Q switches back`, 6000); return beside; }
+      const fresh = [...ideas, ...versions.map(asIdea)];
+      if (!fresh.length) { this.say("Nothing to open there. It takes a piece's folder or zip, or MIDI files.", 7000); return null; }
+      let show = null;
+      for (const idea of fresh) {
+        // Already here and the same? Then that's the one. If it differs, both are kept.
+        const here = idea.id && this.list.find((i) => i.id === idea.id);
+        if (here && JSON.stringify(here.events) === JSON.stringify(idea.events)) { here.file = idea.file; show = here; continue; }
+        const { name, created } = idea; let k = name;
+        for (let n = 2; this.list.some((i) => i.name === k); n++) k = `${name} ${n}`;
+        this.add(idea, { name: k, created: created || Date.now(), steady: idea.steady }); show = idea;
+      }
+      return show;
+    } catch (err) { console.error(err); this.say(`Couldn't open it. ${err.message}`, 7000); return null; }
   }
 }

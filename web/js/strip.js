@@ -1,4 +1,5 @@
-// The notes of an idea, with what was played before it dimmed. The two amber
+// The notes of an idea, with what was played before it dimmed: as notes, or as
+// light where there's only a line's height. The two amber
 // bars are where it starts and ends: drag them, and they land on notes.
 // Anywhere else moves the playhead.
 import { h, time } from "./dom.js";
@@ -55,18 +56,40 @@ export class Strip {
     else { i[what] = next; if (what === "from") this.at = next; this.lo = Math.min(this.lo, i.from); this.trimming(); clearTimeout(this.t); this.t = setTimeout(() => this.trimmed(), 500); }
     this.draw();
   }
-  head(t) { if (this.drag !== "at") { this.at = t; this.draw(); } }
+  head(t) { if (this.drag !== "at") { this.at = t; this.place(); } }
+  // The handles and the playhead. The notes stay as they're drawn.
+  place() {
+    const i = this.idea;
+    for (const [el, t] of [[this.a, i.from], [this.b, i.to], [this.p, this.at]]) { el.style.left = `${this.x(t)}px`; el.setAttribute("aria-valuenow", t.toFixed(2)); el.setAttribute("aria-valuemin", "0"); el.setAttribute("aria-valuemax", i.length.toFixed(2)); el.setAttribute("aria-valuetext", time(t)); }
+  }
+  redraw() { this.frame(); this.draw(); }
   draw() {
     const w = this.el.clientWidth, hh = this.el.clientHeight, d = Math.min(2, devicePixelRatio || 1), c = this.canvas, i = this.idea;
     if (!w) return;
     if (c.width !== Math.round(w * d) || c.height !== Math.round(hh * d)) { c.width = Math.round(w * d); c.height = Math.round(hh * d); }
     const g = c.getContext("2d");
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, hh);
-    g.fillStyle = "#ffb45424"; g.fillRect(this.x(i.from), 0, this.x(i.to) - this.x(i.from), hh);
-    // Beats, thinned out where they'd run together.
-    const room = this.beats.length > 1 ? (this.x(this.beats.at(-1)) - this.x(this.beats[0])) / (this.beats.length - 1) : 0, every = room >= 5 ? 1 : room * 4 >= 5 ? 4 : 0;
-    g.fillStyle = "#f8f1e4"; g.globalAlpha = 0.2;
-    if (every) for (let k = 0; k < this.beats.length; k += every) if (this.beats[k] >= i.from - 0.05 && this.beats[k] <= i.to + 0.05) g.fillRect(this.x(this.beats[k]) - 0.5, 0, 1, hh);
+    if (hh < 40) this.light(g, w, hh); else this.score(g, w, hh);
+    this.place();
+  }
+  // Too low for notes: light, the brighter the more is sounding. Silence stays clear.
+  light(g, w, hh) {
+    const i = this.idea, n = Math.max(8, Math.round(w / 2)), v = new Float32Array(n), at = (t) => (this.x(t) / w) * n;
+    for (const e of this.notes) { const a = Math.max(0, at(e.t)), b = Math.min(n, Math.max(at(e.t) + 1, at(e.e))); for (let k = Math.floor(a); k < b; k++) v[k] += (Math.min(k + 1, b) - Math.max(k, a)) * (0.35 + e.v / 180); }
+    for (let k = 0; k < n; k++) {
+      const x = ((v[k - 2] || 0) + 2 * (v[k - 1] || 0) + 3 * v[k] + 2 * (v[k + 1] || 0) + (v[k + 2] || 0)) / 9;
+      if (x < 0.01) continue;
+      const t = this.lo + (((k + 0.5) / n) * w - 14) / (w - 28) * this.span, inside = t >= i.from - 0.02 && t <= i.to + 0.02;
+      g.fillStyle = `rgba(248,241,228,${((1 - Math.exp(-x * 0.5)) * (inside ? 0.86 : 0.22)).toFixed(3)})`; g.fillRect((k * w) / n, 0, w / n + 0.6, hh);
+    }
+  }
+  score(g, w, hh) {
+    const i = this.idea;
+    g.fillStyle = "#ffb45418"; g.fillRect(this.x(i.from), 0, this.x(i.to) - this.x(i.from), hh);
+    // Beats, thinned out where they'd run together, and the first of each bar a little clearer.
+    const room = this.beats.length > 1 ? (this.x(this.beats.at(-1)) - this.x(this.beats[0])) / (this.beats.length - 1) : 0, bar = i.meter || 4, every = room >= 5 ? 1 : room * bar >= 5 ? bar : 0;
+    g.fillStyle = "#f8f1e4";
+    if (every) for (let k = 0; k < this.beats.length; k += every) if (this.beats[k] >= i.from - 0.05 && this.beats[k] <= i.to + 0.05) { g.globalAlpha = every === 1 && k % bar === 0 ? 0.34 : 0.17; g.fillRect(this.x(this.beats[k]) - 0.5, 0, 1, hh); }
     g.globalAlpha = 1;
     let lo = 55, hi = 67;
     for (const n of this.notes) { lo = Math.min(lo, n.n); hi = Math.max(hi, n.n); }
@@ -78,6 +101,5 @@ export class Strip {
       g.beginPath(); g.roundRect(x, hh - 9 - ((n.n - lo) / (hi - lo)) * (hh - 18) - 1.5, Math.max(3, this.x(n.e) - x), 3, 1.5); g.fill();
     }
     g.globalAlpha = 1;
-    for (const [el, t] of [[this.a, i.from], [this.b, i.to], [this.p, this.at]]) { el.style.left = `${this.x(t)}px`; el.setAttribute("aria-valuenow", t.toFixed(2)); el.setAttribute("aria-valuemin", "0"); el.setAttribute("aria-valuemax", i.length.toFixed(2)); el.setAttribute("aria-valuetext", time(t)); }
   }
 }

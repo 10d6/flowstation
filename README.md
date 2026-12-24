@@ -14,7 +14,7 @@ and it's yours as audio, MIDI and the piano's preset.
 ## Keeping an idea
 
 There's no record button. Playing is caught as notes and splits into phrases
-where you pause. **Keep** (the button, the space bar, or a key, pad or pedal you
+where you pause. **Keep** (the button, Enter, or a key, pad or pedal you
 choose in Setup) keeps the phrase you just played, and a bar shows its notes:
 
 - **Play anything and the bar goes away.** The idea is kept as it is.
@@ -71,6 +71,24 @@ tempo were meant (far enough, one way, and fast enough) and which were drift. An
 saved as played, or Steady: drift taken out, meant changes and the feel between beats
 kept. The recording itself is never changed. The MIDI file carries the tempo either way,
 so notes land on the bar lines, and the file's name says the BPM.
+
+**The playback window** (`bar.js`, `strip.js`) is one line by default: the notes as light,
+brighter where more is sounding, clear where it's silent. Opened out it has the notes, the
+ends to trim, and how to hear it: My timing (the tempo bends to follow you), Steady (the
+notes move to fit it) or a file brought in to compare. Compare draws what was taken for
+drift and what for meant (`compare.js`). Played over, only the line stays. Playback has a
+second piano of its own, so playing over it can't cut its notes off.
+
+**The metronome** (`click.js`) follows an idea's beats in playback, or runs by itself (Sound).
+What's played to it knows its tempo. It never goes through the piano or into a file.
+
+**A saved piece is a folder** (`piece.js`): the MIDI as played, the MIDI held steady, the WAV
+as it's being heard, and `piece.json`, which opens it here again just as it was. Drop the
+folder, its zip or any MIDI file on the picture, or use Open in Ideas. A MIDI file dropped
+while an idea is open is heard against it.
+
+Space plays and pauses, Shift Space plays from the start, Enter keeps, Q swaps how it's
+heard, R is the metronome, the arrows move by a bar and open the window out.
 
 **Sleep**: after five minutes with nobody there (Setup) the scene dims, slows and stops,
 and nothing is painted until a note, a key or the mouse. The piano stays ready.
