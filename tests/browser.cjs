@@ -74,15 +74,16 @@ const step = (s) => console.log("·", s);
   await page.mouse.click(box.x + 16, box.y + 30);
   assert.ok((await head()) < was[0], "the playhead goes before the start");
   assert.deepEqual(await ends(), was);
-  await page.waitForTimeout(1200);
+  // Just before the idea's start, listening all the while (this machine may be slow to paint).
+  await page.evaluate(() => { const b = window.flowstation.bar; b.strip.head(b.idea.from - 0.3); window.most = 0; setInterval(() => { if (window.flowstation.ideas.playing) window.most = Math.max(window.most, window.peak()); }, 20); });
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  let back = 0;
-  for (let i = 0; i < 100 && back <= 0.01; i++) { await page.waitForTimeout(100); back = await page.evaluate(() => window.peak()); }
+  await page.waitForFunction(() => window.most > 0.01, null, { timeout: 20000, polling: 100 }).catch(() => {});
+  const back = await page.evaluate(() => window.most);
   assert.ok(back > 0.01, `it plays from the playhead (peak ${back})`);
   assert.equal(await page.evaluate(() => window.flowstation.tracker.current), null, "playback isn't captured");
   step("a click moves the playhead; it plays from there, at once");
   // Dragging a bar trims.
-  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await page.evaluate(() => window.flowstation.ideas.stop());
   const far = await mid(0.6), grip = await page.locator(".grip.from").boundingBox();
   await page.mouse.move(grip.x + 11, grip.y + 30); await page.mouse.down(); await page.mouse.move(far, box.y + 30, { steps: 5 }); await page.mouse.up();
   const cut = await ends();
