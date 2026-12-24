@@ -13,7 +13,7 @@ export class Ideas {
     this.list = [];           // newest first
     this.playing = null;
     this.folder = new Folder();
-    this.loaded = Promise.all([this.folder.load(), loadIdeas().then((l) => { this.list = [...this.list, ...l]; this.changed(); })]).catch((err) => { console.error(err); this.lost(); });
+    this.loaded = loadIdeas().then((l) => { this.list = [...this.list, ...l]; this.changed(); }).catch((err) => { console.error(err); this.lost(); });
   }
   lost() { this.say("This browser isn't storing ideas. Save the ones you want before you close the page.", 8000); }
 

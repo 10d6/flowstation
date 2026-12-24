@@ -131,6 +131,10 @@ const step = (s) => console.log("·", s);
   await page.evaluate(() => window.flowstation.ideas.loaded);
   assert.equal(await page.evaluate(() => window.flowstation.ideas.list.length), 1);
   step("ideas survive a reload");
+  // If reading the folder back ever took the page down, it's let go of and asked for again.
+  const again = await page.evaluate(async () => { const f = window.flowstation.ideas.folder, name = f.name; localStorage.setItem("flowstation:recalling", "true"); await f.recall(); return [name, f.name, f.handle, localStorage.getItem("flowstation:recalling")]; });
+  assert.deepEqual(again, ["Ableton", "", null, "false"]);
+  step("a saved folder is only read when saving, and let go of if that fails");
   await page.setViewportSize({ width: 390, height: 780 });
   await page.waitForFunction(() => /ready/.test(document.getElementById("load").textContent), null, { timeout: 60000 });
   await page.waitForTimeout(600);
