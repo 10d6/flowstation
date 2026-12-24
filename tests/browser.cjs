@@ -144,6 +144,39 @@ const step = (s) => console.log("·", s);
   assert.equal(downloads.length, 3, downloads.join());
   step("Downloads works without a folder");
   step("a saved folder is only read when saving, and let go of if that fails");
+  // An idea with a beat that wanders and slows at the end: its tempo is found, and it can be held steady.
+  await page.evaluate(() => {
+    const f = window.flowstation, events = []; let t = 0;
+    for (let i = 0; i <= 64; i++) {
+      const beat = i / 2, ps = beat % 4 === 0 ? [36, 60, 67] : beat % 1 ? [62 + (i % 5) * 2] : [48, 64], v = beat % 4 === 0 ? 88 : beat % 1 ? 52 : 68;
+      for (const p of ps) events.push([t, [0x90, p, v]], [t + 0.24, [0x80, p, 0]]);
+      t += (60 / 96 / 2) * (1 + 0.035 * Math.sin(i / 7)) * (beat > 27 ? 1 + 0.12 * (beat - 27) : 1);
+    }
+    events.sort((a, b) => a[0] - b[0]);
+    const idea = { events, before: [], starts: [0], from: 0, to: events.at(-1)[0], length: events.at(-1)[0], sound: f.ideas.list[0].sound };
+    f.ideas.add(idea); f.bar.show(idea); window.swaying = idea;
+  });
+  await page.waitForFunction(() => /BPM/.test(document.querySelector(".tempo").textContent), null, { timeout: 20000 });
+  const row = await page.locator(".tempo").textContent();
+  assert.match(row, /^9[5-7] BPM/); assert.match(row, /slows at the end/);
+  assert.equal(await page.getByRole("button", { name: "As played" }).getAttribute("aria-pressed"), "true");
+  await page.getByRole("button", { name: "Steady", exact: true }).click();
+  await page.waitForFunction(() => window.swaying.steady && document.querySelector('.tempo [aria-pressed="true"]').textContent === "Steady");
+  await page.screenshot({ path: path.join(out, "8-tempo.png") });
+  const held = await page.evaluate(async () => {
+    const { ideas } = window.flowstation, i = window.swaying, gaps = () => { const o = [...new Set(ideas.playing.events.filter(([, b]) => b[0] === 0x90).map(([t]) => t))]; return o.slice(1, 40).map((t, k) => t - o[k]); };
+    ideas.play(i); const even = gaps(), n = ideas.playing.events.length; await new Promise((r) => setTimeout(r, 700)); const at = ideas.time; ideas.stop();
+    i.steady = false; ideas.play(i); const own = gaps(); ideas.stop(); i.steady = true;
+    return { even: Math.max(...even) - Math.min(...even), own: Math.max(...own) - Math.min(...own), n, at };
+  });
+  assert.ok(held.even < held.own * 0.55, JSON.stringify(held)); assert.ok(held.at > 0.3 && held.at < 6, `the playhead follows (${held.at})`);
+  downloads.length = 0;
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForFunction(() => !window.flowstation.bar.idea, null, { timeout: 60000 });
+  for (let i = 0; i < 50 && downloads.length < 3; i++) await page.waitForTimeout(100);
+  assert.ok(downloads.length === 3 && downloads.every((n) => / 9[5-7] BPM\./.test(n)), downloads.join());
+  await page.evaluate(() => { const { ideas } = window.flowstation; ideas.remove(window.swaying); localStorage.removeItem("flowstation:holdTempo"); });
+  step(`the tempo is found and held (${row.match(/\d+ BPM/)[0]}, unevenness ${(held.own * 1000).toFixed(0)} to ${(held.even * 1000).toFixed(0)} ms)`);
   await page.setViewportSize({ width: 390, height: 780 });
   await page.waitForFunction(() => /ready/.test(document.getElementById("load").textContent), null, { timeout: 60000 });
   await page.waitForTimeout(600);

@@ -26,7 +26,9 @@ PRs. README.md says what it does and how it's put together.
   the interface away.
 - A world gets `note`, `release`, `setPedal`, `kept` and a `Feel`. It knows nothing of
   sound or phrases, so a new world touches only `web/js/world/`.
-- `phrases.js`, `files.js` and `feel.js` have no page code, and have tests.
+- Steady is a way of playing an idea back and saving it; its events are never rewritten. It never
+  quantises: only beats move. If the beat isn't clear, say so rather than guess.
+- `phrases.js`, `files.js`, `tempo.js` and `feel.js` have no page code, and have tests.
 - The instrument is used as built: worklet and wasi.js come from the piano's own
   pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 - New scenery goes in at every level of detail (`LEVELS` in lake.js

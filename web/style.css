@@ -52,6 +52,13 @@ body.playing { cursor: none; }
 #bar .title { flex: 0 1 10rem; min-width: 4rem; background: none; border: 0; border-bottom: 1px solid transparent; padding: 0; text-overflow: ellipsis; }
 #bar .title:hover, #bar .title:focus { border-color: var(--line); outline: 0; }
 #bar .facts { font-size: .92rem; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.tempo { display: flex; align-items: center; gap: .5rem; min-height: 32px; margin-top: .45rem; font-size: .92rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.tempo b { color: var(--ink); font-weight: 400; white-space: nowrap; }
+.tempo .facts { flex: 1; min-width: 0; }
+.tempo .levels { flex-wrap: nowrap; margin-left: auto; }
+.tempo button { min-height: 32px; padding: .15rem .7rem; font-size: .88rem; white-space: nowrap; }
+.tempo .times { padding: .15rem .5rem; border-color: var(--line); color: var(--soft); }
+.tempo .times:disabled { opacity: .35; }
 #bar .close { width: 40px; height: 40px; padding: 0; font-size: 1.4rem; line-height: 1; flex: none; }
 #bar .small:disabled { opacity: .5; }
 
@@ -97,12 +104,13 @@ summary { cursor: pointer; color: var(--soft); font-size: .95rem; padding: .4rem
 
 #toast { position: fixed; left: 50%; bottom: max(1.9rem, env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100vw - 18rem); background: var(--glass); border-radius: 999px; padding: .5rem 1.2rem; opacity: 0; transition: opacity .35s; pointer-events: none; text-align: center; }
 #toast.on { opacity: 1; }
-#bar:not([hidden]) ~ #toast { bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 9rem); }
+#bar:not([hidden]) ~ #toast { bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 11.5rem); }
 @media (max-width: 640px) {
   #moods { grid-template-columns: 1fr 1fr; }
   .mark { display: none; } #controls { justify-content: center; padding-inline: .5rem; } nav button { padding-inline: .8rem; }
   #bar { left: .75rem; right: .75rem; bottom: 6rem; flex-wrap: wrap; } #bar .body { order: 9; flex-basis: 100%; } #bar .small.main { margin-left: auto; }
-  #bar:not([hidden]) ~ #toast { bottom: 17rem; }
+  #bar:not([hidden]) ~ #toast { bottom: 21rem; }
+  .tempo { flex-wrap: wrap; } .tempo .facts { order: 9; flex-basis: 100%; white-space: normal; }
   #toast { bottom: 6rem; max-width: calc(100vw - 2rem); border-radius: 16px; }
   #panel { right: 1rem; top: 3.9rem; }
 }

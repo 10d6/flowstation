@@ -38,6 +38,7 @@ Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
 | `web/js/engine.js` | the instrument: live, and playing ideas back, in synthkit's AudioWorklet; rendered to audio in a worker (`web/engine/render.js`) only while saving |
 | `web/js/detail.js` | how richly to paint: four levels, or Auto |
 | `web/js/bar.js`, `strip.js` | what Keep shows, the same in every world |
+| `web/js/tempo.js` | the beat in free playing, and holding it steady (runs in `tempo-worker.js`) |
 | `web/js/ideas.js`, `shelf.js`, `folder.js` | playing back, storing and saving ideas |
 | `web/js/input.js`, `main.js` | the ways to play, the page |
 | `instruments/piano` | [10d6/piano](https://github.com/10d6/piano), pinned; its own synthkit supplies the build and the worklet |
@@ -59,6 +60,12 @@ The two looks are chosen on the first page or under Weather, and each keeps its 
 The sun and moon can be to the side, behind you, behind cloud or ahead (Weather).
 Notes a second set the pace of the weather: play fast and the wind gets up and the
 clouds race.
+
+**Tempo** is worked out when an idea is kept: where each beat fell, which changes of
+tempo were meant (far enough, one way, and fast enough) and which were drift. An idea is
+saved as played, or Steady: drift taken out, meant changes and the feel between beats
+kept. The recording itself is never changed. The MIDI file carries the tempo either way,
+so notes land on the bar lines, and the file's name says the BPM.
 
 **Detail** (Setup) is Light, Medium, High, Ultra or Auto. Auto starts modestly and
 steps up while there's time to spare; late frames or a sound dropout bring it down.
