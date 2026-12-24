@@ -125,17 +125,6 @@ const step = (s) => console.log("·", s);
   assert.equal(JSON.parse(saved[".json"]).synth, "piano");
   step(`the files are good (${(frames / rate).toFixed(1)} s, peak ${peak.toFixed(2)}, first sound at ${((first / rate) * 1000).toFixed(0)} ms)`);
 
-  // The lake gives way when the sound drops out.
-  const gave = await page.evaluate(async () => {
-    const f = window.flowstation, c = f.engine.ctx, q = f.world.quality, n = f.engine.dropouts?.count;
-    if (n === undefined) return null;   // an older Chromium, without a count
-    await c.audioWorklet.addModule("data:text/javascript," + encodeURIComponent('registerProcessor("stall",class extends AudioWorkletProcessor{process(){if(!this.d){this.d=1;const t=Date.now();while(Date.now()-t<200);}return true}})'));
-    new AudioWorkletNode(c, "stall").connect(c.destination);
-    await new Promise((r) => setTimeout(r, 3500));
-    return { more: f.engine.dropouts.count - n, lighter: f.world.quality < q || q <= 0.2 };
-  });
-  if (gave) { assert.ok(gave.more > 0 && gave.lighter, JSON.stringify(gave)); step("a dropout is noticed, and the lake paints less"); }
-
   // Kept ideas are still there after a reload.
   await page.reload();
   await page.evaluate(() => window.flowstation.ideas.loaded);
@@ -150,6 +139,17 @@ const step = (s) => console.log("·", s);
   await page.evaluate(() => { const f = window.flowstation; f.bar.show(f.ideas.list[0]); });
   await page.waitForTimeout(1800);
   await page.screenshot({ path: path.join(out, "7-phone-kept.png") });
+  // The lake gives way when the sound drops out.
+  const gave = await page.evaluate(async () => {
+    await new Promise((r) => setTimeout(r, 5000));
+    const f = window.flowstation, c = f.engine.ctx, q = f.world.quality, n = f.engine.dropouts?.count;
+    if (n === undefined) return null;   // an older Chromium, without a count
+    await c.audioWorklet.addModule("data:text/javascript," + encodeURIComponent('registerProcessor("stall",class extends AudioWorkletProcessor{process(){if(!this.d){this.d=1;const t=Date.now();while(Date.now()-t<200);}return true}})'));
+    new AudioWorkletNode(c, "stall").connect(c.destination);
+    await new Promise((r) => setTimeout(r, 3500));
+    return { more: f.engine.dropouts.count - n, lighter: f.world.quality < q || q <= 0.2 };
+  });
+  if (gave) { assert.ok(gave.more > 0 && gave.lighter, JSON.stringify(gave)); step("a dropout is noticed, and the lake paints less"); }
   assert.deepEqual(errors, []);
   step("no errors on the page");
   await browser.close(); server.close();

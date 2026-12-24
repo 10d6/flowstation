@@ -118,9 +118,11 @@ export class Engine {
   watch() {
     const stats = this.ctx.playbackStats;
     if (!stats) return;
-    const from = { n: stats.underrunEvents, s: stats.underrunDuration };   // starting up doesn't count
+    let from = null, wait = 4;   // starting up always stumbles, and doesn't count
     this.dropouts = { count: 0, seconds: 0 };
     setInterval(() => {
+      if (wait-- > 0) return;
+      from ??= { n: stats.underrunEvents, s: stats.underrunDuration };
       const count = stats.underrunEvents - from.n, seconds = stats.underrunDuration - from.s, more = seconds - this.dropouts.seconds;
       this.dropouts = { count, seconds };
       if (more > 0.001) this.onDropout?.(more);
