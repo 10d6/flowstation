@@ -15,7 +15,8 @@ const step = (s) => console.log("·", s);
   await new Promise((r) => server.listen(0, r));
   const url = `http://localhost:${server.address().port}/preview/`;   // in a folder, as on Pages
   const exe = "/opt/pw-browsers/chromium";
-  const browser = await pw.chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=user-gesture-required"] });
+  const browser = await pw.chromium.launch({ ...(fs.existsSync(exe) ? { executablePath: exe } : { channel: "chromium" }),   // the full browser: its headless shell closed itself on reload in CI
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=user-gesture-required"] });
   const page = await browser.newPage({ viewport: { width: 960, height: 560 }, acceptDownloads: true });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
