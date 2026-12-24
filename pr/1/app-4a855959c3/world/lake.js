@@ -2,6 +2,8 @@
 // A world gets the same few inputs from any instrument: note, release, pedal,
 // and a Feel (feel.js). Nothing here knows about sound or phrases.
 import { hash, vnoise } from "./noise.js";
+import { MOODS, ease, weather } from "./moods.js";
+import { growReeds, growStrands, sway } from "./plants.js";
 import * as S from "./shaders.js";
 
 const HZ = 0.49, K = 0.5;
@@ -23,15 +25,7 @@ const DAY = [
   ["#0d1a3b", "#2f5272", "#e6eefa", "#8199b8", "#1f2e4d", "#2b4060", "#111c33", "#12263f", "#0a111e"],
 ].map((r) => r.map(hex));
 
-export const MOODS = {
-  soothing: { name: "Soothing", about: "Late sun, slow cloud", day: 0.36, cover: 0.56, wind: 0.2, mist: 0.45, storm: 0 },
-  playful: { name: "Playful", about: "Bright morning, a breeze", day: 0.06, cover: 0.36, wind: 0.42, mist: 0.12, storm: 0 },
-  stormy: { name: "Stormy", about: "Heavy sky, wind rising", day: 0.55, cover: 0.86, wind: 0.68, mist: 0.3, storm: 0.85 },
-  still: { name: "Still", about: "Night, mist, few stars", day: 1, cover: 0.3, wind: 0.07, mist: 0.75, storm: 0 },
-};
-
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-const ease = (v, to, dt, tau) => v + (to - v) * (1 - Math.exp(-dt / tau));
 
 export class Lake {
   constructor(canvas, { reducedMotion = false } = {}) {
@@ -89,13 +83,7 @@ export class Lake {
 
   step(dt, feel) {
     const s = this.settings, n = this.now, calm = this.reduced ? 0.35 : 1;
-    // The day moves on as you play: about a quarter of the way round in ten minutes.
-    const day = s.day >= 0.99 ? 1 : Math.min(0.97, s.day + (s.hold ? 0 : feel.played / 2400));
-    n.day = ease(n.day, day, dt, 5);
-    n.cover = ease(n.cover, clamp(s.cover - 0.1 * feel.open + 0.1 * Math.max(0, -feel.warmth) - 0.06 * Math.max(0, feel.warmth) + 0.05 * Math.max(0, -feel.depth)), dt, 6);
-    n.mist = ease(n.mist, clamp(s.mist * (1 - 0.65 * feel.energy)), dt, 5);
-    n.storm = ease(n.storm, clamp(s.storm * (1 - 0.45 * feel.open)), dt, 6);
-    n.warm = ease(n.warm || 0, clamp(feel.warmth + 0.9 * (this.shine || 0), -1, 1), dt, 1.5);
+    weather(n, s, feel, dt, this.shine || 0);
     this.wind = ease(this.wind, clamp(s.wind * 0.75 + feel.energy * (0.4 + 0.25 * feel.response)) * (this.reduced ? 0.4 : 1), dt, 0.7);
     this.response = feel.response;
     this.glow *= Math.exp(-dt / 2.5);
@@ -116,17 +104,7 @@ export class Lake {
     this.stir *= Math.exp(-dt / 0.5);
     this.life(dt);
 
-    // Reeds: springs, pushed by the same gusts that cross the water.
-    const steps = Math.max(1, Math.ceil(dt / 0.012)), h = dt / steps;
-    for (const e of this.reeds) {
-      const push = (this.gust(e.x * 2.4, 1 + e.depth) * 1.25 - 0.22) * (0.1 + 0.95 * this.wind) + Math.sin(this.time * e.rate + e.seed * 9) * 0.02 * (1 + 3 * this.wind);
-      for (let i = 0; i < steps; i++) { e.v += ((push - e.bend) * e.k - e.v * e.c) * h; e.bend += e.v * h; }
-    }
-    // The willow's strands: long and slow, in the same wind.
-    for (const e of this.strands) {
-      const push = (this.gust(e.x * 2.4 + 0.3, 2.2 + e.seed) - 0.3) * (0.12 + 1.05 * this.wind) + Math.sin(this.time * e.rate + e.seed * 20) * (0.02 + 0.05 * this.wind);
-      for (let i = 0; i < steps; i++) { e.v += ((push - e.bend) * e.k - e.v * e.c) * h; e.bend += e.v * h; }
-    }
+    sway(this.reeds, this.strands, dt, { gust: (x, z) => this.gust(x, z), wind: this.wind, time: this.time });
   }
   // A flock crosses now and then, or when something startles it.
   life(dt) {
@@ -139,6 +117,9 @@ export class Lake {
     if (f.t < 24) { const k = this.reduced ? 0.4 : 1; f.x += f.vx * dt * k; f.y += f.climb * Math.exp(-f.t / 6) * dt * k; }
     f.on = f.t < 24 ? clamp(f.t / 1.2) * clamp((24 - f.t) / 5) : 0;
   }
+
+  // Gone for good: gives everything back at once.
+  end() { this.lost = true; this.gl.getExtension("WEBGL_lose_context")?.loseContext(); }
 
   // ---- drawing -------------------------------------------------------------
   build() {
@@ -157,21 +138,14 @@ export class Lake {
     this.prog = {
       water: full(S.waterFS), sky: full(S.skyFS), under: full(S.underFS), paint: full(S.paintFS), rays: full(S.raysFS), finish: full(S.finishFS),
       skyS: stroke(S.skyStrokeVS), hillS: stroke(S.hillStrokeVS), waterS: stroke(S.waterStrokeVS), ringS: stroke(S.ringStrokeVS), noteS: stroke(S.noteStrokeVS), reed: stroke(S.reedVS),
-      willow: stroke(S.willowVS), pad: program(S.padVS, S.padFS), lily: stroke(S.lilyVS), life: stroke(S.lifeVS),
+      willow: stroke(S.willowVS), life: stroke(S.lifeVS),
     };
-    for (const [p, a, b] of all) if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`shader: ${gl.getShaderInfoLog(a) || ""}${gl.getShaderInfoLog(b) || ""}${gl.getProgramInfoLog(p) || ""}`);
+    this.unchecked = all; this.parallel = gl.getExtension("KHR_parallel_shader_compile"); this.ready = false;
     this.empty = gl.createVertexArray();
     this.brush = this.brushTexture();
     this.targets = null;
 
-    const reeds = [];
-    for (let i = 0; i < 118; i++) {
-      const r = (k) => hash(i + 3, k + 50), left = i % 5 < 3, u = Math.pow(r(1), 1.5), depth = r(2);
-      reeds.push({ x: left ? u * 0.27 - 0.02 : 1.02 - u * 0.2, h: mix(0.15, 0.46, r(3)) * (1 - u * 0.6), w: mix(0.0015, 0.0038, r(4)), seed: r(5), lean: (r(6) - 0.5) * 0.4 + (left ? 0.08 : -0.08), depth, head: r(7) > 0.8 ? 1 : 0,
-        bend: 0, v: 0, k: mix(14, 34, r(8)), c: mix(1.6, 3, r(9)), rate: mix(0.7, 1.7, r(10)) });
-    }
-    reeds.sort((a, b) => a.depth - b.depth);
-    this.reeds = reeds;
+    const reeds = (this.reeds = growReeds());
     this.reedVAO = gl.createVertexArray();
     gl.bindVertexArray(this.reedVAO);
     this.reedData = new Float32Array(reeds.length * 4);
@@ -179,15 +153,8 @@ export class Lake {
     this.reedBuffer = attr(0, this.reedData, gl.DYNAMIC_DRAW);
     attr(1, new Float32Array(reeds.flatMap((e) => [e.seed, e.lean, e.depth, e.head])), gl.STATIC_DRAW);
 
-    // The willow's strands, thickest near the trunk, and the lily pads, far to near.
-    this.strands = Array.from({ length: S.STRANDS }, (_, i) => { const r = (k) => hash(i + 9, k + 400), u = Math.pow(r(1), 0.8); return { x: -0.02 + u * 0.42, y: 1.04 + 0.05 * r(7), len: mix(0.26, 0.6, r(2)) * (1 - u * 0.66), seed: r(3), bend: 0, v: 0, k: mix(5, 10, r(4)), c: mix(1.1, 1.9, r(5)), rate: mix(0.5, 1.1, r(6)) }; });
+    this.strands = growStrands(S.STRANDS);
     this.strandData = new Float32Array(S.STRANDS * 4);
-    const pads = [];
-    for (const [u, z, n, spread, seed] of [[0.27, 1.5, 11, 0.36, 1], [0.8, 1.38, 9, 0.28, 2], [0.4, 2.3, 7, 0.4, 3], [0.9, 2.1, 6, 0.3, 4]])
-      for (let i = 0; i < n; i++) { const r = (k) => hash(i + seed * 40, k + 700), a = i * 2.4 + r(1), d = Math.sqrt((i + 0.4) / n) * spread; pads.push({ u, dx: Math.cos(a) * d * 1.25, z: z + Math.sin(a) * d, size: mix(0.045, 0.085, r(2)), turn: r(3) * 6.28 }); }
-    this.pads = pads.filter((p) => p.z > 1.08).sort((a, b) => b.z - a.z);
-    this.padVAO = gl.createVertexArray(); gl.bindVertexArray(this.padVAO);
-    this.padBuffer = attr(0, new Float32Array(this.pads.length * 4), gl.DYNAMIC_DRAW);
     gl.bindVertexArray(null);
   }
 
@@ -230,8 +197,6 @@ export class Lake {
       water: this.target(wide(L.waterH * 2, 2048), L.waterH, 2, gl.RGBA16F), sky: this.target(wide(L.skyH / (1 - HZ), 3000), L.skyH), under: this.target(wide(full, 2560), full),
       paint: this.target(w, h, 2), rays: this.target(wide(240, 640), 240),
     };
-    const data = new Float32Array(this.pads.flatMap((p) => [(p.u - 0.5) * this.aspect * p.z + p.dx, p.z, p.size, p.turn]));
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.padBuffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   }
   // Somewhere to draw: one texture, or two at once.
   target(w, h, n = 1, format = this.gl.RGBA8) {
@@ -268,8 +233,14 @@ export class Lake {
 
   draw() {
     if (this.lost) return;
-    this.resize();
     const gl = this.gl, q = this.timer;
+    if (!this.ready) {
+      // The shaders compile by themselves where the browser can; asking too early would hold the page up.
+      if (this.parallel && this.unchecked.some(([p]) => !gl.getProgramParameter(p, this.parallel.COMPLETION_STATUS_KHR))) return;
+      for (const [p, a, b] of this.unchecked) if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`shader: ${gl.getShaderInfoLog(a) || ""}${gl.getShaderInfoLog(b) || ""}${gl.getProgramInfoLog(p) || ""}`);
+      this.unchecked = null; this.ready = true;
+    }
+    this.resize();
     // The graphics card's own time for a frame, where the browser gives it: one asked for at a time.
     if (q && this.query && gl.getQueryParameter(this.query, gl.QUERY_RESULT_AVAILABLE)) {
       if (!gl.getParameter(q.GPU_DISJOINT_EXT)) this.gpu = gl.getQueryParameter(this.query, gl.QUERY_RESULT) / 1e6;
@@ -326,10 +297,6 @@ export class Lake {
     use(P.ringS, T.paint); put(P.ringS, "uScale", 1); many(S.RIPPLES * S.RING_STROKES);
     use(P.noteS, T.paint); many(S.RIPPLES * S.DAUBS);
     alive(3, 260, clamp(n.storm * 1.2 - 0.15));
-
-    gl.bindVertexArray(this.padVAO);
-    use(P.pad, T.paint); put(P.pad, "uShadow", 1); many(this.pads.length); put(P.pad, "uShadow", 0); many(this.pads.length);
-    use(P.lily, T.paint); many(this.pads.length, 90, gl.TRIANGLES);
 
     this.reeds.forEach((e, i) => this.reedData.set([e.x, e.h, e.bend, e.w], i * 4));
     gl.bindVertexArray(this.reedVAO); gl.bindBuffer(gl.ARRAY_BUFFER, this.reedBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.reedData);

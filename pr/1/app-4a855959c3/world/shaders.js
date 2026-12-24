@@ -315,28 +315,6 @@ void main(){ corner(); int L = int(uLeaves), T = 5, n = gl_InstanceID / (L + T),
   p += vec2(cos(an), sin(an)) * l * .8; vA = .95; vCol = vary(leaf, rnd(sd, 11), rnd(sd, 12), .3); vS = vec4(rnd(sd, 13), .4, .6, .1);
   stroke(vec2(p.x / uAspect, p.y), l, l * .17 * (.6 + .45 * abs(cos(fl * 3. + float(sd)))), an); }`;
 
-// Water lilies: pads that ride the water, tilted by every ring that passes.
-// aP: x, z, size, turn. Each opens with the sky (uOpen).
-export const padVS = STROKE + `
-layout(location = 0) in vec4 aP; uniform float uShadow; out vec2 vTilt;
-void main(){ corner(); float z = aP.y; vec2 uv = proj(vec3(aP.x, 0., z)); vec4 W = water(uv); vec3 P = vec3(aP.x - W.y * .09, 0., z - W.z * .09); float R = aP.z;
-  vec3 q = P + vec3(C.x * R, 0., C.y * R); q.y = W.x * 1.5 + dot(vec2(C.x, C.y) * R, W.yz) * .9 + .004 - uShadow * .02; q.x += uShadow * .025; vec2 p = proj(q);
-  float t = aP.w; vQ = mat2(cos(t), -sin(t), sin(t), cos(t)) * C; vTilt = W.yz; vCol = mix(mix(cReed, vec3(.24, .43, .22), .35 + .45 * uMorning), mix(cLit, cSun, .4), .16) * (.8 + .4 * fract(t * 3.7)) * (1. - .45 * uNight); vS = vec4(fract(t * 1.7), 0., 0., 0.); vA = 1.; vT = 1.; gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
-export const padFS = HEAD + `
-uniform sampler2D uBrush; uniform float uShadow; in vec2 vQ, vTilt; in vec3 vCol; flat in vec4 vS; in float vA; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;
-void main(){ float r = length(vQ), an = atan(vQ.y, vQ.x); vec4 t = texture(uBrush, vec2(an * .16 + vS.x, r * .13 + vS.x * 5.)); float rim = .93 + (t.g - .5) * .12, a = smoothstep(rim, rim - .07, r) * smoothstep(.1, .17, abs(an) + (1. - r) * .13);
-  if (uShadow > .5) { a *= .42; o = vec4(cWater * .25 * a, a); o1 = vec4(0.); return; }
-  if (a < .01) discard; float vein = smoothstep(.12, .0, abs(fract(an * 2.07 + .5) - .5) * r) * smoothstep(.05, .3, r); vec3 c = vCol * (.82 + .36 * t.r) * (1. + .3 * vein); c *= .8 + .45 * smoothstep(-.5, 1., vQ.y); c = mix(c, vec3(.42, .2, .16), smoothstep(.8, .95, r) * .45);
-  c += mix(cLit, cSun, .5) * clamp(.1 + vTilt.y * 1.6 + vTilt.x * .6, 0., .5) * smoothstep(.2, .9, r); o = vec4(c * a, a); o1 = vec4((.35 + .4 * t.r + .25 * smoothstep(.75, .93, r)) * a, 0., 0., a); }`;
-export const lilyVS = STROKE + `
-layout(location = 0) in vec4 aP;
-void main(){ corner(); int k = gl_VertexID; int petal = k / 6, v = k % 6; int m = v < 3 ? v : (v == 3 ? 2 : (v == 4 ? 1 : 3)); C = vec2(float(m & 1) * 2. - 1., float(m >> 1) * 2. - 1.);
-  if (fract(aP.w * 5.3) > .4) { hide(); return; } float z = aP.y, R = aP.z; vec4 W = water(proj(vec3(aP.x, 0., z))); vec3 P = vec3(aP.x - W.y * .09 + R * .15, W.x * 1.5 + .012, z - W.z * .09);
-  float ring = petal < 8 ? 0. : 1., f = float(petal) + ring * .5, an = f / (petal < 8 ? 8. : 6.) * 6.2832 + aP.w, bloom = clamp(.46 + .7 * uOpen + .1 * sin(uTime * .3 + aP.w * 9.), 0., 1.) * (1. - ring * .35), lean = mix(.18, 1.25, bloom);
-  vec2 b = proj(P); float S = R / z * mix(.85, .62, ring); vec2 dir = vec2(cos(an) * sin(lean), cos(lean) + sin(an) * sin(lean) * .32); float l = length(dir); vec3 pet = mix(vec3(1., .93, .95), vec3(.96, .55, .68), .25 + .5 * fract(aP.w * 2.9) - .2 * ring); pet = mix(pet, cSun, .22) * mix(1., .72, uNight);
-  vA = .97; vCol = petal >= 14 ? vec3(1., .78, .3) * (1. - .3 * uStorm) : pet * (1. - .3 * uStorm) * mix(vec3(1.), mix(cLow, cLit, .6), .35) * (.86 + .3 * (.5 + .5 * sin(an + .9))); vS = vec4(fract(f * .31 + aP.w), .45, .5, 0.); vec2 c = b + vec2(dir.x / uAspect, dir.y) * S * .5;
-  if (petal >= 14) { stroke(b + vec2(0., S * .24), S * .15, S * .12, 0.); return; } stroke(c, S * .52 * l, S * .2, atan(dir.y, dir.x)); }`;
-
 // Small lives. uMode: 0 birds, 1 fireflies, 2 rain, 3 drops on the water, 4 petals and leaves on the wind, 5 stars.
 export const lifeVS = STROKE + `
 uniform int uMode; uniform vec4 uFlock; uniform float uSpark, uAmount;
