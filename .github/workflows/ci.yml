@@ -6,7 +6,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, probe-reload]
   pull_request:
 
 permissions:
@@ -47,7 +47,7 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
       - name: Play it in Chromium
-        run: node tests/browser.cjs dist test-out
+        run: node tests/probe.cjs; sudo dmesg | tail -15; exit 1
       - name: Upload the page
         if: always()
         uses: actions/upload-artifact@v6
