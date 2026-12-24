@@ -89,19 +89,19 @@ export class Tracker {
   }
 
   // Keep. Returns { idea, reached } or, if keys are still down, { waiting: true }
-  // (the phrase is kept when it ends), or null with nothing to keep.
-  keep(t) {
+  // (the phrase is kept when it ends), or null with nothing to keep. reach: if
+  // the last phrase is kept already, start its idea a phrase earlier.
+  keep(t, { reach = true } = {}) {
     if (this.current) {
       if (this.held.size || this.controls.pedal) { this.current.keep = true; return { waiting: true }; }
       this.finish(this.lastEvent);
     }
     const last = this.phrases.at(-1);
     if (!last) return null;
-    if (!last.idea) { last.idea = ideaFrom(this.phrases, last); return { idea: last.idea, reached: false }; }
-    return { idea: last.idea, reached: reachBack(last.idea) };
+    if (!last.idea) { last.idea = this.ideaOf(last); return { idea: last.idea, reached: false }; }
+    return { idea: last.idea, reached: reach && reachBack(last.idea) };
   }
-  // A phrase from earlier, chosen by its lantern.
-  ideaFor(phrase) { return phrase.idea || ideaFrom(this.phrases, phrase); }
+  ideaOf(phrase) { return ideaFrom(this.phrases, phrase); }
 }
 
 // ---- ideas ----------------------------------------------------------------

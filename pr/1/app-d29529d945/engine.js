@@ -1,12 +1,15 @@
 // The instrument. Live playing runs in synthkit's own AudioWorklet, unchanged.
-// Ideas are rendered from their notes in a worker (engine/render.js), so
-// keeping one never touches the sound being played.
+// Only notes are kept: an idea is played back through the same piano, and
+// rendered to audio (in a worker, engine/render.js) when it's saved.
 
 export class Engine {
   constructor(base) {
     this.base = base;
     this.ctx = this.node = null;
-    this.onMeter = this.onError = null;
+    this.onMeter = this.onError = this.onDropout = null;
+    this.steady = false;   // a bigger buffer: safer sound, a little more delay
+    this.patch = this.lent = null;
+    this.dropouts = null;
     this.jobs = new Map();
     this.nextJob = 1;
     this.volume = 0.9;
@@ -21,11 +24,6 @@ export class Engine {
       ]);
       this.info = info;
       this.wasm = bytes;
-      this.worker = new Worker(`${this.base}/render.js`);
-      this.worker.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (j) e.data.error ? j.reject(new Error(e.data.error)) : j.resolve(e.data); };
-      this.worker.onerror = (e) => { for (const j of this.jobs.values()) j.reject(new Error(e.message || "The renderer stopped")); this.jobs.clear(); };
-      const copy = bytes.slice();
-      this.worker.postMessage({ wasm: copy.buffer }, [copy.buffer]);
     })());
   }
   async fetchWasm(progress) {
@@ -46,9 +44,13 @@ export class Engine {
 
   // Call (first) from a click or key press: browsers don't start sound otherwise.
   // The context is made at once, inside the gesture; the instrument may still be loading.
-  start(patch) {
-    if (!this.ctx) this.ctx = new AudioContext({ latencyHint: "interactive" });
+  wake() {
+    this.ctx ??= new AudioContext({ latencyHint: this.steady ? 0.04 : "interactive" });
     if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
+  }
+  start(patch) {
+    this.patch = patch;
+    this.wake();
     return (this.starting ??= (async () => {
       await this.load();
       await this.ctx.audioWorklet.addModule(`${this.base}/worklet.js`);
@@ -72,37 +74,58 @@ export class Engine {
       let timer;
       await Promise.race([ready, new Promise((_, no) => { timer = setTimeout(() => no(new Error("No sound from this device. Check its audio output, then reload.")), 25000); })]);
       clearTimeout(timer);
+      this.watch();
     })());
   }
   get running() { return !!this.node && this.ctx.state === "running"; }
   midi(b) { this.node?.port.postMessage({ t: "midi", d: b }); }
-  setPatch(patch) { this.node?.port.postMessage({ t: "patch", json: JSON.stringify(patch) }); }
   allOff() { this.node?.port.postMessage({ t: "allOff" }); }
   setVolume(v) { this.volume = v; if (this.out) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03); }
 
+  // An idea may have been played with another sound. It's borrowed for as long
+  // as the idea plays, then the player's own comes back.
+  setPatch(patch) { this.patch = patch; this.lent = null; this.sendPatch(patch); }
+  sendPatch(patch) { this.node?.port.postMessage({ t: "patch", json: JSON.stringify(patch) }); }
+  borrow(patch) { const same = (a, b) => JSON.stringify(a) === JSON.stringify(b); if (!same(patch, this.lent || this.patch)) this.sendPatch(patch); this.lent = same(patch, this.patch) ? null : patch; }
+  giveBack() { if (this.lent) { this.lent = null; this.sendPatch(this.patch); } }
+
+  // Calls fn every few milliseconds, whatever the page is busy painting; null stops.
+  ticking(fn) {
+    if (!this.clock) { if (!fn) return; this.clock = new Worker(`${this.base}/tick.js`); this.clock.onmessage = () => this.onTick?.(); }
+    this.onTick = fn;
+    this.clock.postMessage(!!fn);
+  }
+
   // { events, seconds } played with a patch → { left, right, sampleRate }.
-  async render(part, patch) {
-    await this.load();
+  // The renderer is a second piano, with all its memory, so it's only there
+  // while something is being saved.
+  render(part, patch) {
     const id = this.nextJob++;
+    if (!this.worker) {
+      const w = (this.worker = new Worker(`${this.base}/render.js`));
+      w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); this.rest(); if (j) e.data.error ? j.reject(new Error(e.data.error)) : j.resolve(e.data); };
+      w.onerror = (e) => { for (const j of this.jobs.values()) j.reject(new Error(e.message || "The renderer stopped")); this.jobs.clear(); this.rest(); };
+    }
     return new Promise((resolve, reject) => {
       this.jobs.set(id, { resolve, reject });
       this.worker.postMessage({ id, events: part.events, seconds: part.seconds, patch: JSON.stringify(patch), sampleRate: this.ctx?.sampleRate || 48000 });
     });
   }
+  rest() { if (!this.jobs.size) { this.worker?.terminate(); this.worker = null; } }
 
-  // Plays a rendered idea. onEnd is called when it finishes, not when stopped.
-  playBuffer({ left, right, sampleRate }, onEnd) {
-    const buf = this.ctx.createBuffer(2, left.length, sampleRate);
-    buf.copyToChannel(left, 0); buf.copyToChannel(right, 1);
-    const src = new AudioBufferSourceNode(this.ctx, { buffer: buf }), g = new GainNode(this.ctx, { gain: 1 });
-    src.connect(g).connect(this.out);
-    const t0 = this.ctx.currentTime + 0.03;
-    src.start(t0);
-    let live = true;
-    src.onended = () => { if (live) { live = false; onEnd?.(); } };
-    return {
-      time: () => this.ctx.currentTime - t0,
-      stop: () => { if (!live) return; live = false; g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04); src.stop(this.ctx.currentTime + 0.3); },
-    };
+  // Dropouts, as Chrome counts them (AudioContext.playbackStats): the moments
+  // the piano was late and the speakers got silence. null where there's no count.
+  watch() {
+    const stats = this.ctx.playbackStats;
+    if (!stats) return;
+    let from = null, wait = 4;   // starting up always stumbles, and doesn't count
+    this.dropouts = { count: 0, seconds: 0 };
+    setInterval(() => {
+      if (wait-- > 0) return;
+      from ??= { n: stats.underrunEvents, s: stats.underrunDuration };
+      const count = stats.underrunEvents - from.n, seconds = stats.underrunDuration - from.s, more = seconds - this.dropouts.seconds;
+      this.dropouts = { count, seconds };
+      if (more > 0.001) this.onDropout?.(more);
+    }, 1000);
   }
 }
