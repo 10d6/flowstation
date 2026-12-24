@@ -28,6 +28,22 @@ choose in Setup) keeps the phrase you just played, and a window shows its notes:
 
 Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
 
+## Working on a piece
+
+**Play over it**, or opening an idea, makes it a piece you're working on. It goes round, and the
+window stays until **Done**. A short idea loops without a gap for about three minutes; a long one
+gets a bar's rest before it comes round. Loop length, times round and how long each take lasts can
+all be changed.
+
+Play over it as often as you like: a new take begins each time, and the last real one is chosen.
+**Merge takes** makes one more from all of them. Notes that don't collide all go in; where two
+takes struck the same or a neighbouring key at nearly the same moment, the one closer to the beat
+stays. **New track** (the Keep button, key or pedal) makes the chosen take a track, and what you
+play next is another. A track keeps its other takes.
+
+If a pedal was already down when a take or an idea began, its MIDI starts with the pedal down.
+Setup can also make the pedals stay down until they're pressed again.
+
 ## How it works
 
 | | |

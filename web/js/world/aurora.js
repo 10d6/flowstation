@@ -166,8 +166,10 @@ export class Aurora {
     this.use(P.curtain, T.map); this.tex("uTouch", this.touchTex, 1); this.f("uFlow", this.flow); this.f("uAct", this.act); this.f("uStorm", n.storm); this.f("uShine", this.shine); this.all(); this.mips(T.map);
     // It settles over a few frames, fewer when it moves fast.
     this.use(P.aurora, T.a); this.tex("uCurtain", T.map.tex, 1); this.tex("uWas", T.b.tex, 2); this.f("uSteps", L.steps); this.f("uKeep", this.seen ? Math.min(0.8 - 0.25 * this.rush, this.seen / (this.seen + 1)) : 0); this.all(); this.mips(T.a); this.seen++; [T.a, T.b] = [T.b, T.a];
+    // The aurora is ten times higher than any weather, so cloud is always in front of it.
+    // Most nights here are clear: only a high setting fills the sky.
     // Cloud keeps clear of a storm that's in the sky rather than the weather.
-    this.use(P.veil, T.veil); this.tex("uNoise", this.noise, 0, gl.TEXTURE_3D); this.tex("uAurora", T.b.tex, 1); this.f("uCover", clamp(n.cover * 0.8 - 0.3 * n.storm)); this.f("uDusk", dusk); this.f("uMist", n.mist); gl.uniform2f(P.veil.u("uDrift"), ...this.drift); this.all();
+    this.use(P.veil, T.veil); this.tex("uNoise", this.noise, 0, gl.TEXTURE_3D); this.tex("uAurora", T.b.tex, 1); this.f("uCover", clamp(n.cover ** 3 - 0.3 * n.storm)); this.f("uDusk", dusk); this.f("uMist", n.mist); gl.uniform2f(P.veil.u("uDrift"), ...this.drift); this.all();
     this.use(P.sky, T.hdr); this.tex("uAurora", T.b.tex, 1); this.tex("uVeil", T.veil.tex, 2); this.tex("uGalaxy", this.galaxy.tex, 3); gl.uniformMatrix3fv(P.sky.u("uSky"), false, sky); this.f("uDusk", dusk); this.all();
     this.use(P.point, T.hdr); this.tex("uVeil", T.veil.tex, 2); gl.uniformMatrix3fv(P.point.u("uSky"), false, sky); this.f("uTall", this.h); this.f("uDusk", dusk);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(this.starVAO); gl.drawArrays(gl.POINTS, 0, Math.min(this.starCount, L.stars)); gl.disable(gl.BLEND);
