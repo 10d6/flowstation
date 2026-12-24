@@ -55,7 +55,12 @@ a note in the rain, makes rings that cross and bend the light. At night the star
 real ones, down to magnitude 7.2 (`stars.js`, made by `tools/stars.mjs` from d3-celestial's
 catalogue), with the Milky Way behind them. The sky turns faster as you play, on an axis
 chosen to keep the Milky Way in view. The mountains are drawn once, in small pieces, before it appears.
-The two looks are chosen on the first page or under Weather, and each keeps its own detail.
+The third look is only the night sky, with an aurora (`aurora.js`, `aurora-shaders.js`):
+folded curtains of light from 95 to 320 km up, green low and red high. They're the
+instrument laid out across the view, so each note lights them at its pitch, and a click
+anywhere on the sky plays. Moods still work: Stormy is a solar storm.
+
+Looks are chosen on the first page or under Weather, and each keeps its own detail.
 
 The sun and moon can be to the side, behind you, behind cloud or ahead (Weather).
 Notes a second set the pace of the weather: play fast and the wind gets up and the

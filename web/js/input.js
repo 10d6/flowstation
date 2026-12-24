@@ -42,15 +42,16 @@ export class Input {
   }
 
   // The water plays a pentatonic scale, low to high from left to right; nearer is louder.
-  water(el, isOpen) {
+  // reach(): how far up the view it goes, 0 to 1.
+  water(el, isOpen, reach = () => 0.47) {
     const SCALE = [0, 2, 4, 7, 9], lo = 43, steps = 22;
     const at = (e) => { const b = el.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: 1 - (e.clientY - b.top) / b.height }; };
     const noteAt = (p) => { const i = Math.max(0, Math.min(steps, Math.round(p.x * steps))); return lo + 12 * Math.floor(i / 5) + SCALE[i % 5]; };
-    const press = (id, p) => { const n = noteAt(p), v = Math.round(38 + 72 * Math.min(1, Math.max(0, (0.47 - p.y) / 0.45))); this.touches.set(id, n); this.play([0x91, n, v], { at: p }); };
+    const press = (id, p) => { const n = noteAt(p), v = Math.round(38 + 72 * Math.min(1, Math.max(0, (reach() - p.y) / (reach() - 0.02)))); this.touches.set(id, n); this.play([0x91, n, v], { at: p }); };
     const lift = (id) => { if (this.touches.has(id)) { this.play([0x81, this.touches.get(id), 64]); this.touches.delete(id); } };
-    el.addEventListener("pointerdown", (e) => { const p = at(e); if (!isOpen() || p.y > 0.47 || e.button) return; el.setPointerCapture(e.pointerId); press(e.pointerId, p); });
+    el.addEventListener("pointerdown", (e) => { const p = at(e); if (!isOpen() || p.y > reach() || e.button) return; el.setPointerCapture(e.pointerId); press(e.pointerId, p); });
     // Sliding plays the notes passed over.
-    el.addEventListener("pointermove", (e) => { if (!this.touches.has(e.pointerId)) return; const p = at(e); if (p.y < 0.47 && noteAt(p) !== this.touches.get(e.pointerId)) { lift(e.pointerId); press(e.pointerId, p); } });
+    el.addEventListener("pointermove", (e) => { if (!this.touches.has(e.pointerId)) return; const p = at(e); if (p.y < reach() && noteAt(p) !== this.touches.get(e.pointerId)) { lift(e.pointerId); press(e.pointerId, p); } });
     for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(t, (e) => lift(e.pointerId));
   }
 

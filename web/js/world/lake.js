@@ -46,6 +46,8 @@ export class Lake {
     canvas.addEventListener("webglcontextrestored", () => { this.lost = false; this.targets = this.old = null; this.fade = 0; this.build(); this.size = null; });
   }
 
+  get reach() { return 0.47; }   // how far up the view a click plays: the water
+
   // ---- what happens in it --------------------------------------------------
   setMood(id) { Object.assign(this.settings, MOODS[id]); }
   // 0 to 3. The old picture melts into the new one.

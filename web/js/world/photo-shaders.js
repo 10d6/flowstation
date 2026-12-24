@@ -15,7 +15,7 @@
 export const FULL = `#version 300 es
 out vec2 vUV; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUV = p; gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
 
-const TOP = `#version 300 es
+export const TOP = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 #define PI 3.14159265
 // The plate: directions as x/z and y/z. Land only fills its lowest part.
@@ -319,11 +319,14 @@ void main(){ vec2 e = 1. / vec2(textureSize(uTex, 0)); vec4 s = vec4(0.); for (i
 export const meterFS = `#version 300 es
 precision highp float; uniform sampler2D uTex, uWas; uniform float uRate; out vec4 o;
 void main(){ float s = 0., w = 0.; for (int x = 0; x < 12; x++) for (int y = 0; y < 8; y++) { vec2 u = (vec2(x, y) + .5) / vec2(12., 8.); vec3 c = textureLod(uTex, u, 0.).rgb; float k = 1. - .6 * length(u - vec2(.5, .5)); s += log(max(dot(c, vec3(.2126, .7152, .0722)), 1e-5)) * k; w += k; } float v = s / w, was = texelFetch(uWas, ivec2(0), 0).r; o = vec4(uRate >= 1. ? v : mix(was, v, uRate), 0., 0., 1.); }`;
+// How film takes bright light (AgX, more or less), and back to the screen.
+export const FILM = `vec3 film(vec3 v){ const mat3 M = mat3(.842479062253094, .0423282422610123, .0423756549057051, .0784335999999992, .878468636469772, .0784336, .0792237451477643, .0791661274605434, .879142973793104); v = clamp((log2(max(M * v, 1e-10)) + 12.47393) / 16.5, 0., 1.); vec3 a = v * v, b = a * a; return 15.5 * b * a - 40.14 * b * v + 31.96 * b - 6.868 * a * v + .4298 * a + .1191 * v - .00232; }
+const mat3 UNFILM = mat3(1.19687900512017, -.0528968517574562, -.0529716355144438, -.0980208811401368, 1.15190312990417, -.0980434501171241, -.0990297440797205, -.0989611768448433, 1.15107367264116);`;
 export const developFS = TOP + `
 uniform sampler2D uTex, uGlow, uNear, uMeter, uOld; uniform float uNight, uWarm, uFade, uShine, uStorm; in vec2 vUV; out vec4 o;
-vec3 film(vec3 v){ const mat3 M = mat3(.842479062253094, .0423282422610123, .0423756549057051, .0784335999999992, .878468636469772, .0784336, .0792237451477643, .0791661274605434, .879142973793104); v = clamp((log2(max(M * v, 1e-10)) + 12.47393) / 16.5, 0., 1.); vec3 a = v * v, b = a * a; return 15.5 * b * a - 40.14 * b * v + 31.96 * b - 6.868 * a * v + .4298 * a + .1191 * v - .00232; }
+${FILM}
 void main(){ vec3 c = texture(uTex, vUV).rgb; vec4 n = texture(uNear, vUV); c = c * (1. - n.a) + n.rgb; c = mix(c, texture(uGlow, vUV).rgb, .055 + .03 * uShine);
   float ev = exp(texelFetch(uMeter, ivec2(0), 0).r), heavy = smoothstep(.45, .8, uStorm), key = mix(mix(.21, .115, heavy), .055, uNight); c *= key / max(ev, 1e-4) * (1. + .18 * uShine);
   vec2 q = (vUV - .5) * vec2(uAspect, 1.); c *= 1. / pow(1. + dot(q, q) * .28, 2.); c *= mix(vec3(1.), vec3(1.07, 1., .9), uWarm * .8 + .12);
-  c = film(c); float l = dot(c, vec3(.2126, .7152, .0722)); c = pow(max(c, 0.), vec3(1.12)); c = max(mix(vec3(pow(l, 1.12)), c, mix(mix(1.28, .72, heavy), .95, uNight)), 0.); const mat3 I = mat3(1.19687900512017, -.0528968517574562, -.0529716355144438, -.0980208811401368, 1.15190312990417, -.0980434501171241, -.0990297440797205, -.0989611768448433, 1.15107367264116); c = clamp(I * c, 0., 1.);
+  c = film(c); float l = dot(c, vec3(.2126, .7152, .0722)); c = pow(max(c, 0.), vec3(1.12)); c = max(mix(vec3(pow(l, 1.12)), c, mix(mix(1.28, .72, heavy), .95, uNight)), 0.); c = clamp(UNFILM * c, 0., 1.);
   float gr = h1(vec3(gl_FragCoord.xy, floor(uTime * 24.))) - .5; c += gr * .022 * (1. - .6 * l); if (uFade > 0.) c = mix(c, texture(uOld, vUV).rgb, uFade); o = vec4(c, 1.); }`;
