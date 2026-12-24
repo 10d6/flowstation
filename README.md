@@ -53,9 +53,14 @@ with depth, mountains, and water that carries real waves, so notes make rings
 that cross and bend the light. The mountains are drawn once, in small pieces, before it appears.
 The two looks are chosen on the first page or under Weather, and each keeps its own detail.
 
+The sun and moon can be to the side, behind you, behind cloud or ahead (Weather).
+Notes a second set the pace of the weather: play fast and the wind gets up and the
+clouds race.
+
 **Detail** (Setup) is Light, Medium, High, Ultra or Auto. Auto starts modestly and
-steps up while the graphics card has time to spare; late frames or a sound dropout
-bring it down for the rest of the visit. Between levels the old picture melts into
+steps up while there's time to spare; late frames or a sound dropout bring it down.
+Thirty frames a second is enough: a card that can't paint for every refresh paints
+for every other one, steadily. Between levels the old picture melts into
 the new one.
 
 ## Building

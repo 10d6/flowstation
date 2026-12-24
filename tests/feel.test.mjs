@@ -23,3 +23,8 @@ test("response sets how much the weather answers", () => {
   const f = (r) => { const x = new Feel(); x.response = r; for (let i = 0; i < 20; i++) { x.note(60, 80); x.off(60); run(x, 0.2); } return x.energy; };
   assert.ok(f(0) < 0.01); assert.ok(f(1) > 0.2); assert.ok(f(2) > f(1) * 1.3);
 });
+test("more notes a second, faster weather, without a jump", () => {
+  const f = (nps) => { const x = new Feel(); let last = 0; for (let i = 0; i < nps * 8; i++) { x.note(60, 50); x.off(60); for (let k = 0; k < 60 / nps; k++) { x.step(1 / 60); assert.ok(Math.abs(x.pace - last) < 0.03); last = x.pace; } } return x; };
+  const slow = f(2), mid = f(5), fast = f(12); assert.ok(slow.pace < 0.25 && mid.pace > 0.35 && mid.pace < 0.6 && fast.pace > 0.9, `${slow.pace} ${mid.pace} ${fast.pace}`);
+  run(fast, 20); assert.ok(fast.pace < 0.02);
+});

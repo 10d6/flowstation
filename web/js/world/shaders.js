@@ -16,7 +16,7 @@ export const RIPPLES = 36, DAUBS = 46, RING_STROKES = 150, STRANDS = 44;
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 #define NR ${RIPPLES}
-uniform float uAspect, uTime, uWind, uDrift, uCloudDrift, uCover, uOpen, uMist, uNight, uStorm, uWarm, uCalm, uFine, uMorning;
+uniform float uAspect, uTime, uWind, uDrift, uCloudDrift, uCover, uOpen, uMist, uNight, uStorm, uWarm, uCalm, uFine, uMorning, uVeil, uRush;
 uniform vec2 uSun;
 uniform vec3 cTop, cLow, cSun, cLit, cShade, cFar, cNear, cWater, cReed;
 uniform vec4 uRA[NR];   // a note's ripple: x, z, age, strength
@@ -86,10 +86,10 @@ void main(){
     col += vec3(.2, .25, .38) * band * uNight * .55; }
   float disc = smoothstep(.052, .045, ds);
   vec3 face = mix(cSun, vec3(1., .965, .88), .5); if (uNight > .02) face *= 1. - uNight * .22 * smoothstep(.42, .7, fbm(d * 26. + 4.));
-  col = mix(col, face, disc * (1. - uStorm * .6));
+  col = mix(col, face, disc * (1. - uStorm * .6) * (1. - uVeil));
   // clouds, on a ceiling that recedes to the horizon
   float cy = 1. / (v * .8 + .28); vec2 q = vec2(sx * cy * 1.05, cy * 1.25);
-  float part = uOpen * exp(-ds * ds * 7.) * .34 + uOpen * .07;
+  float part = uOpen * exp(-ds * ds * 7.) * .34 * (1. - uVeil) + uOpen * .09 - uVeil * .3 * exp(-ds * ds * 6.);
   float cut = mix(.68, .3, uCover) + part;
   float body = density(q), n = body + fine(q), dens = smoothstep(cut, cut + .13, n) * smoothstep(.0, .2, v);
   vec2 toSun = normalize(vec2(sun.x - sx, (v - sun.y) * 1.2) + 1e-3) * vec2(1., -1.);
@@ -154,7 +154,7 @@ void main(){
   // the sun's path, broken by the waves
   float dx = (vUV.x - uSun.x) * uAspect, w = .035 + .2 * dy + .05 * uWind, path = exp(-dx * dx / (w * w));
   float gl = vnoise(vec2(p.x * 9. / (1. + z * .12), z * 17. / (1. + z * z * .06) - uTime * .8)) + s.z * 1.6;
-  col += cSun * path * smoothstep(.52, .92, gl) * (.4 + .45 * uOpen) * (1. - uStorm * .55);
+  col += cSun * path * smoothstep(.52, .92, gl) * (.4 + .45 * uOpen) * (1. - uStorm * .55) * (1. - .7 * uVeil);
   // the bed showing through close by, and light moving over it
   float bed = smoothstep(.26, .49, dy) * (1. - uStorm * .7); vec2 bp = p + s.yz * .5; float ca = abs(vnoise(bp * 7. + uTime * .16) - vnoise(bp * 7.6 - uTime * .13 + 7.));
   col = mix(col, col * mix(.72, 1.12, vnoise(bp * 5.)), bed * .5); col += mix(cSun, cWater, .35) * smoothstep(.09, .0, ca) * bed * .16 * (1. - uNight * .6);
@@ -194,7 +194,7 @@ void main(){ corner(); int i = gl_InstanceID;
   float P = mix(7., 13., rnd(i, 1)), t = uTime / P + rnd(i, 2), ph = fract(t); int cyc = int(floor(t)) & 1023, j = i + cyc * 7919;
   float coarse = 1. - float(i) / uN;                                  // big strokes first, small ones over them
   vec2 a = vec2(rnd(j, 3) * 1.16 - .08, HZ - .01 + rnd(j, 4) * (1.03 - HZ)); float v = (a.y - HZ) / (1. - HZ);
-  float speed = (.011 + .035 * uWind) * (v * .85 + .2) * uCalm;       // as the clouds move: faster overhead
+  float speed = (.011 + .035 * uWind + .2 * uRush) * (v * .85 + .2) * uCalm;       // as the clouds move: faster overhead
   a.x -= (ph - .5) * P * speed / uAspect * .95;
   vec3 c = under(a), cx = under(a + vec2(.012, 0.)), cu = under(a + vec2(0., .016));
   vec3 L = vec3(.3, .59, .11); vec2 g = vec2(dot(cx - c, L), dot(cu - c, L));

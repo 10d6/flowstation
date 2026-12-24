@@ -2,7 +2,7 @@
 // A world gets the same few inputs from any instrument: note, release, pedal,
 // and a Feel (feel.js). Nothing here knows about sound or phrases.
 import { hash, vnoise } from "./noise.js";
-import { MOODS, ease, weather } from "./moods.js";
+import { MOODS, ease, turned, weather, windTo } from "./moods.js";
 import { growReeds, growStrands, sway } from "./plants.js";
 import * as S from "./shaders.js";
 
@@ -84,15 +84,16 @@ export class Lake {
   step(dt, feel) {
     const s = this.settings, n = this.now, calm = this.reduced ? 0.35 : 1;
     weather(n, s, feel, dt, this.shine || 0);
-    this.wind = ease(this.wind, clamp(s.wind * 0.75 + feel.energy * (0.4 + 0.25 * feel.response)) * (this.reduced ? 0.4 : 1), dt, 0.7);
+    this.wind = ease(this.wind, windTo(s, feel) * (this.reduced ? 0.4 : 1), dt, 0.7);
+    this.rush = ease(this.rush || 0, feel.pace * feel.pace * (this.reduced ? 0.15 : 1), dt, 0.6);
     this.response = feel.response;
     this.glow *= Math.exp(-dt / 2.5);
     this.shine = ease(this.shine || 0, this.glow, dt, 0.35);
     this.open = clamp(feel.open + 0.3 * this.shine);
     if (this.fade > 0) { this.fade = Math.max(0, this.fade - dt / 1.4); if (!this.fade) { this.free(this.old); this.old = null; } }
     this.time += dt * (this.reduced ? 0.5 : 1);
-    this.drift += dt * (0.05 + 0.5 * this.wind) * calm;
-    this.cloudDrift -= dt * (0.012 + 0.036 * this.wind) * calm;
+    this.drift += dt * (0.05 + 0.5 * this.wind + 0.35 * this.rush) * calm;
+    this.cloudDrift -= dt * (0.012 + 0.036 * this.wind + 0.38 * this.rush) * calm;
 
     for (const r of this.ripples) {
       if (r.level < 0.003) { r.level = 0; continue; }
@@ -225,10 +226,10 @@ export class Lake {
   }
   // The sun sinks behind the hills through dusk; then the moon comes up.
   sun() {
-    const d = clamp(this.now.day), x = 0.63;
+    const d = clamp(this.now.day), x = turned(this.now.turn ?? 1, [0.63, 1.5, 2.6]), moon = turned(this.now.turn ?? 1, [0.37, -0.5, -1.6]);
     if (d < 0.74) return [x - 0.05 * d, mix(0.74, 0.11, Math.pow(d / 0.74, 0.8))];
     if (d < 0.86) return [x - 0.04, mix(0.11, -0.15, (d - 0.74) / 0.12)];
-    return [0.37, mix(-0.15, 0.62, (d - 0.86) / 0.14)];
+    return [moon, mix(-0.15, 0.62, (d - 0.86) / 0.14)];
   }
 
   draw() {
@@ -264,7 +265,7 @@ export class Lake {
       gl.useProgram(pr.p); gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fb : null); gl.viewport(0, 0, w, h);
       const f = (k, v) => put(pr, k, v);
       f("uAspect", this.aspect); f("uTime", this.time); f("uWind", this.wind); f("uDrift", this.drift); f("uCloudDrift", this.cloudDrift);
-      f("uCover", n.cover); f("uOpen", this.open || 0); f("uMist", n.mist); f("uNight", night); f("uStorm", n.storm); f("uWarm", n.warm || 0); f("uCalm", this.reduced ? 0.35 : 1);
+      f("uCover", n.cover); f("uOpen", this.open || 0); f("uMist", n.mist); f("uNight", night); f("uStorm", n.storm); f("uWarm", n.warm || 0); f("uVeil", n.veil || 0); f("uRush", this.rush || 0); f("uCalm", this.reduced ? 0.35 : 1);
       f("uFine", L.fine); f("uMorning", clamp(1 - n.day / 0.3)); f("uScale", L.scale);
       if (pr.u("uSun")) gl.uniform2f(pr.u("uSun"), ...sun);
       KEYS.forEach((k, i) => { if (pr.u(k)) gl.uniform3fv(pr.u(k), cols[i]); });

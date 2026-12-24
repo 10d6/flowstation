@@ -2,7 +2,7 @@
 // drawn from how light behaves (photo-shaders.js). A note is a finger in the
 // water: low notes send long waves, high ones short.
 import { vnoise } from "./noise.js";
-import { MOODS, ease, weather } from "./moods.js";
+import { MOODS, ease, turned, weather, windTo } from "./moods.js";
 import { growReeds, growStrands, sway } from "./plants.js";
 import * as S from "./photo-shaders.js";
 
@@ -32,7 +32,7 @@ export class Photo {
     if (!gl) throw new Error("WebGL 2 isn't available");
     this.reduced = reducedMotion;
     this.level = 1; this.fade = 0;
-    this.time = 40; this.drift = [2.6, 0]; this.blow = 0; this.wind = 0.2; this.frame = 0;
+    this.time = 40; this.drift = [2.6, 0]; this.slow = [2.6, 0]; this.shift = [0, 0]; this.rush = 0; this.blow = 0; this.wind = 0.2; this.frame = 0;
     this.settings = { ...MOODS.soothing }; this.now = { ...this.settings };
     this.glow = 0; this.shine = 0; this.open = 0; this.response = 1; this.pedal = false;
     this.ripples = Array.from({ length: DROPS }, () => ({ x: 0, z: 5, age: 0, level: 0, amp: 0, long: 0.4, key: -1, held: false, hit: 0 }));
@@ -69,15 +69,18 @@ export class Photo {
   step(dt, feel) {
     const s = this.settings, n = this.now, calm = this.reduced ? 0.35 : 1;
     weather(n, s, feel, dt, this.shine);
-    this.wind = ease(this.wind, clamp(s.wind * 0.75 + feel.energy * (0.4 + 0.25 * feel.response)) * (this.reduced ? 0.4 : 1), dt, 0.9);
+    this.wind = ease(this.wind, windTo(s, feel) * (this.reduced ? 0.4 : 1), dt, 0.9);
+    this.rush = ease(this.rush, feel.pace * feel.pace * (this.reduced ? 0.15 : 1), dt, 0.6);
     this.response = feel.response;
     this.glow *= Math.exp(-dt / 2.5); this.shine = ease(this.shine, this.glow, dt, 0.35);
     this.open = clamp((feel.open + 0.3 * this.shine) * (1 - 0.45 * this.now.storm));
     if (this.fade > 0) { this.fade = Math.max(0, this.fade - dt / 1.4); if (!this.fade) { this.free(this.old); this.old = null; } }
     this.time += dt * (this.reduced ? 0.5 : 1);
-    this.blow += dt * (0.05 + 0.5 * this.wind) * calm;
-    // Clouds cross at 8 to 30 metres a second, hurried a little.
-    this.drift[0] -= dt * (0.014 + 0.05 * this.wind) * calm; this.drift[1] -= dt * (0.004 + 0.01 * this.wind) * calm;
+    this.blow += dt * (0.05 + 0.5 * this.wind + 0.35 * this.rush) * calm;
+    // Clouds cross slowly in a quiet sky and race, as if hours were passing, when the notes come fast.
+    // Mist and gusts keep to the wind. The cloud noise repeats every 1000, so the drift never needs to grow.
+    const by = [-dt * (0.014 + 0.05 * this.wind) * calm, -dt * (0.004 + 0.01 * this.wind) * calm];
+    for (const i of [0, 1]) { this.slow[i] += by[i]; const d = by[i] - dt * [1.3, 0.3][i] * this.rush; this.shift[i] += d; this.drift[i] = (this.drift[i] + d) % 1000; }
     for (const w of this.waves) w.phase = (w.phase - dt * w.speed * (this.reduced ? 0.5 : 1)) % (Math.PI * 2);
     for (const r of this.ripples) { if (r.level < 0.004) { r.level = 0; continue; } r.level *= Math.exp(-dt / (r.held || r.slow ? 4.2 : this.pedal ? 2.6 : 0.4)); }
     this.owed = Math.min(this.owed + dt, STEP * 6);
@@ -93,10 +96,10 @@ export class Photo {
       // Under a storm the light comes from high in the cloud, grey, with no sun to see; open playing lets the low sun back in.
       // It's hidden before the light moves, so it's never seen to climb.
       const heavy = smooth(0.56, 0.82, this.now.storm), hid = smooth(0.42, 0.56, this.now.storm), dim = 1 - 0.82 * hid;
-      return { el: mix(el, Math.max(el, 34), heavy) * rad, az: mix(56, 9, smooth(0.05, 0.36, d)) * rad, raw: [k * dim, k * dim, k * dim], disc: 900 * (1 - hid), haze };
+      return { el: mix(el, Math.max(el, 34), heavy) * rad, az: turned(this.now.turn ?? 1, [mix(56, 9, smooth(0.05, 0.36, d)), 66, 148]) * rad, raw: [k * dim, k * dim, k * dim], disc: 900 * (1 - hid), haze };
     }
     const el = mix(-3, 19, smooth(0.815, 1, d)) * rad, k = 0.075 * smooth(0.815, 0.89, d);
-    return { el, az: -8 * rad, raw: [k * 0.62, k * 0.84, k * 1.25], disc: 60, haze };
+    return { el, az: turned(this.now.turn ?? 1, [-8, -62, -150]) * rad, raw: [k * 0.62, k * 0.84, k * 1.25], disc: 60, haze };
   }
 
   // Gone for good: gives everything back at once.
@@ -229,8 +232,8 @@ export class Photo {
     if (!L) return;
     const c = Math.cos(L.el); if (pr.u("uL")) gl.uniform3f(pr.u("uL"), Math.sin(L.az) * c, Math.sin(L.el), Math.cos(L.az) * c);
     if (pr.u("uLC")) gl.uniform3f(pr.u("uLC"), ...L.here); if (pr.u("uLRaw")) gl.uniform3f(pr.u("uLRaw"), ...L.raw);
-    f("uDisc", L.disc); f("uNight", L.night); f("uCover", clamp(n.cover + 0.1 * n.storm)); f("uOpen", this.open); f("uStorm", n.storm); f("uHaze", L.haze); f("uMist", n.mist); f("uWarm", n.warm || 0);
-    if (pr.u("uDrift")) gl.uniform2f(pr.u("uDrift"), ...this.drift);
+    f("uDisc", L.disc); f("uNight", L.night); f("uCover", clamp(n.cover + 0.1 * n.storm)); f("uOpen", this.open); f("uStorm", n.storm); f("uHaze", L.haze); f("uMist", n.mist); f("uWarm", n.warm || 0); f("uVeil", n.veil || 0);
+    if (pr.u("uDrift")) gl.uniform2f(pr.u("uDrift"), ...(pr === this.prog.plate || pr === this.prog.water ? this.slow : this.drift));
     if (to !== this.fixed.air) this.tex("uAir", this.fixed.air.tex, 1);
     if (to !== this.fixed.shade) this.tex("uShade", this.fixed.shade.tex, 2);
   }
@@ -262,7 +265,7 @@ export class Photo {
     this.use(P.shade, L, X.shade); this.all();
 
     // Clouds settle over a dozen frames; a fresh start shows the first one as it is.
-    this.use(P.cloud, L, Q.a); this.tex("uView", V.low.tex, 3); this.tex("uWas", Q.b.tex, 4); this.tex("uWas1", Q.b.tex2, 5); this.f("uSteps", LV.steps); this.f("uKeep", this.clouds ? Math.min(0.92, this.clouds / (this.clouds + 1)) : 0); this.all();
+    this.use(P.cloud, L, Q.a); this.tex("uView", V.low.tex, 3); this.tex("uWas", Q.b.tex, 4); this.tex("uWas1", Q.b.tex2, 5); this.f("uSteps", LV.steps); this.f("uKeep", this.clouds ? Math.min(0.92, this.clouds / (this.clouds + 1)) : 0); gl.uniform2f(P.cloud.u("uShift"), ...this.shift); this.shift = [0, 0]; this.all();
     this.clouds++; [Q.a, Q.b] = [Q.b, Q.a];
 
     this.use(P.plate, L, Q.plate); this.tex("uLand", this.land.tex, 3); this.tex("uG0", V.view.tex, 4); this.tex("uG1", V.view.tex2, 5); this.tex("uCloud", Q.b.tex, 6); this.tex("uBeam", Q.b.tex2, 7); this.f("uSunSteps", LV.sun); this.all(); this.mips(Q.plate);
@@ -272,7 +275,7 @@ export class Photo {
     for (const [i, t] of [X.wave, X.fine].entries()) { this.use(P.wave, null, t); gl.uniform4fv(P.wave.u("uW"), new Float32Array(this.waves.filter((v) => v.tile === i).flatMap((v) => [v.x, v.y, v.share * steep[i], v.phase]))); this.all(); this.mips(t); }
     this.stir(P.pool, X, n);
 
-    this.use(P.water, L, T.hdr); this.tex("uPlate", Q.plate.tex, 3); this.tex("uWave", X.wave.tex, 4); this.tex("uWave2", X.wave.tex2, 5); this.tex("uFineW", X.fine.tex, 6); this.tex("uFineW2", X.fine.tex2, 7); this.tex("uPool", X.pool.tex, 8); this.tex("uBed", X.bed.tex, 9); this.f("uTaps", LV.taps); this.all();
+    this.use(P.water, L, T.hdr); this.tex("uPlate", Q.plate.tex, 3); this.tex("uWave", X.wave.tex, 4); this.tex("uWave2", X.wave.tex2, 5); this.tex("uFineW", X.fine.tex, 6); this.tex("uFineW2", X.fine.tex2, 7); this.tex("uPool", X.pool.tex, 8); this.tex("uBed", X.bed.tex, 9); this.tex("uCloud", Q.b.tex, 10); this.f("uTaps", LV.taps); this.all();
 
     // Close to the lens.
     this.use(P.leaf, L, T.near); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

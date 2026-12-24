@@ -24,6 +24,7 @@ const step = (s) => console.log("·", s);
   // A MIDI keyboard to play.
   await page.addInitScript(() => {
     if (!localStorage.getItem("flowstation:detail")) localStorage.setItem("flowstation:detail", '"light"');   // no graphics card here
+    if (!localStorage.getItem("flowstation:look")) localStorage.setItem("flowstation:look", '"painted"');   // the quicker one
     const port = { id: "test", name: "Test keyboard", state: "connected", onmidimessage: null };
     window.sendMidi = (...d) => port.onmidimessage({ data: new Uint8Array(d), timeStamp: performance.now() });
     window.midiReady = () => !!port.onmidimessage;
@@ -162,6 +163,8 @@ const step = (s) => console.log("·", s);
   await page.waitForFunction(() => document.querySelectorAll("#world canvas").length === 1 && window.flowstation.world.ready, null, { timeout: 120000 });
   assert.deepEqual(errors, []);
   step("the photograph develops, and gives way to the painting again");
+  // The light can be put to the side, behind, or behind cloud, in either look.
+  await page.evaluate(() => { const f = window.flowstation; for (const l of ["behind", "cloud", "ahead", "side"]) { f.world.settings.light = l; f.world.step(5, f.feel); f.world.draw(); } if (Math.abs(f.world.now.turn - 1) > 0.1) throw new Error("the light didn't move"); });
   // Changing your mind before it's ready, and a card that can't do it, both leave the painting up.
   await page.evaluate(() => { const f = window.flowstation; f.was = f.world; f.setLook("photo"); f.setLook("painted"); if (f.world !== f.was) throw new Error("the painting was lost"); });
   await page.evaluate(() => {
