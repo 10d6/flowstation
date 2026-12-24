@@ -62,7 +62,9 @@ export class Lake {
     let r = this.ripples.reduce((a, b) => (b.level * b.amp < a.level * a.amp ? b : a));
     let sx = (clamp((note - 21) / 87) - 0.5) * aspect * 0.84 + (Math.random() - 0.5) * 0.05, z = 1.3 + Math.pow(Math.random(), 1.4) * mix(1.9, 1, v);
     if (at) { sx = (at.x - 0.5) * aspect; z = K / Math.max(0.05, HZ - at.y); }
-    Object.assign(r, { x: sx * z, z, age: 0, amp: (0.3 + 1.05 * Math.pow(v, 1.4)) * mix(0.35, 1, Math.min(1, k)) * Math.max(1, 0.55 + 0.45 * k), level: 1, hue: clamp((note - 30) / 66), vel: clamp(v * (0.55 + 0.45 * k)), slow: false, seed: Math.random(), key, held: true });
+    // Only a click, or a note while it rains, touches the water; the reeds feel them all.
+    const wet = at ? 1 : clamp((this.now.storm * 1.2 - 0.15) * 1.6);
+    if (wet > 0.05) Object.assign(r, { x: sx * z, z, age: 0, amp: wet * (0.3 + 1.05 * Math.pow(v, 1.4)) * mix(0.35, 1, Math.min(1, k)) * Math.max(1, 0.55 + 0.45 * k), level: 1, hue: clamp((note - 30) / 66), vel: clamp(v * (0.55 + 0.45 * k)), slow: false, seed: Math.random(), key, held: true });
     this.spark = Math.min(1, this.spark + 0.12 + 0.3 * v * k);
     // A hard chord puts the birds up.
     this.stir += v * v * k;

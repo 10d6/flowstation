@@ -3,7 +3,7 @@ export const MOODS = {
   soothing: { name: "Soothing", about: "Late sun, slow cloud", day: 0.36, cover: 0.56, wind: 0.2, mist: 0.45, storm: 0 },
   playful: { name: "Playful", about: "Bright morning, a breeze", day: 0.06, cover: 0.36, wind: 0.42, mist: 0.12, storm: 0 },
   stormy: { name: "Stormy", about: "Heavy sky, wind rising", day: 0.55, cover: 0.86, wind: 0.68, mist: 0.3, storm: 0.85 },
-  still: { name: "Still", about: "Night, mist, few stars", day: 1, cover: 0.3, wind: 0.07, mist: 0.75, storm: 0 },
+  still: { name: "Still", about: "Night, mist, a sky of stars", day: 1, cover: 0.3, wind: 0.07, mist: 0.75, storm: 0 },
 };
 
 // Where the sun and moon are: turned away from straight ahead, or ahead but behind cloud.

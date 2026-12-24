@@ -135,7 +135,7 @@ void main(){ float a = (vUV.x - .5) * PI, e = vUV.y * vUV.y * PI * .5; vec3 d = 
     vec3 T = exp(-(BR * (od.x + ol.x) + bm * 1.1 * (od.y + ol.y) + BO * (od.z + ol.z))), Tv = exp(-(BR * od.x + bm * 1.1 * od.y + BO * od.z));
     sum += T * shade * (BR * D.x * pr + bm * D.y * pm) + Tv * exp(-(BR * ol.x * .35 + bm * ol.y * .3 + BO * ol.z)) * shade * (BR * D.x + bm * D.y) * .045; od += D * .5; }
   // under heavy cloud the light is greyer, and there's less of it
-  vec3 c = sum * uLRaw; float g = dot(c, vec3(.25, .6, .15)); c = mix(c, vec3(g) * vec3(.8, .92, 1.05), uStorm * .72) * (1. - .45 * uStorm); o = vec4(c + vec3(.35, .55, 1.) * .0011 * uNight, 1.); }`;
+  vec3 c = sum * uLRaw; float g = dot(c, vec3(.25, .6, .15)); c = mix(c, vec3(g) * vec3(.8, .92, 1.05), uStorm * .72) * (1. - .45 * uStorm); o = vec4(c + vec3(.5, .68, 1.) * .0007 * uNight, 1.); }`;
 
 // ---- clouds -----------------------------------------------------------------
 const CLOUD = `
@@ -181,12 +181,50 @@ export const viewLowFS = TOP + `
 uniform sampler2D uG0, uG1; in vec2 vUV; out vec4 o; void main(){ float a = texture(uG1, vUV).a; o = vec4(texture(uG0, vUV).r, 0., 0., a); }`;
 
 // ---- the plate: everything above the water ------------------------------------
-export const plateFS = TOP + LAND + LIGHT + SHADE + `
-uniform sampler2D uG0, uG1, uCloud, uBeam; uniform float uSunSteps; in vec2 vUV; out vec4 o;
-vec3 stars(vec3 d){ vec3 c = vec3(0.); for (int k = 0; k < 2; k++) { float s = k == 0 ? 170. : 330.; vec2 q = vec2(az(d), asin(d.y)) * s, i = floor(q); vec2 r = h2(i + float(k) * 71.), f = q - i - .15 - r * .7; float m = pow(h1(vec3(i, 9.)), k == 0 ? 210. : 110.); c += mix(vec3(.7, .82, 1.), vec3(1., .84, .66), r.y) * m * exp(-dot(f, f) * 90.) * (.75 + .25 * sin(uTime * (2. + r.x * 4.) + r.y * 40.)); }
-  float b = asin(d.y) - .95 + d.x * .7, mw = exp(-b * b * 14.) * (.35 + .9 * n2(d.xy * 9.) * n2(d.xy * 23. + 4.)); return c * .42 + vec3(.55, .62, .85) * mw * .0022; }
+// The night sky turns as one piece. uSky takes a direction here to galactic
+// coordinates, which the stars' catalogue and the Milky Way are both in.
+const NIGHT = `
+const float GALAXY = .05;
+vec3 thick(vec3 d){ return exp(-vec3(.045, .07, .12) / (max(d.y, 0.) + .06)) * smoothstep(0., .06, d.y); }   // lower down there's more air to come through
+`;
+// The Milky Way, painted once: 360 degrees round and 45 either side. The middle of
+// the galaxy, the arms' star clouds, and the dust in front of them.
+export const galaxyFS = TOP + `
+in vec2 vUV; out vec4 o;
+float n3(vec3 p){ vec3 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); vec4 a = vec4(h1(i), h1(i + vec3(1, 0, 0)), h1(i + vec3(0, 1, 0)), h1(i + vec3(1, 1, 0))), b = vec4(h1(i + vec3(0, 0, 1)), h1(i + vec3(1, 0, 1)), h1(i + vec3(0, 1, 1)), h1(i + vec3(1, 1, 1))); a = mix(a, b, f.z); return mix(mix(a.x, a.y, f.x), mix(a.z, a.w, f.x), f.y); }
+float fb(vec3 p, int n){ float s = 0., a = .5, w = 0.; for (int i = 0; i < n; i++) { s += a * n3(p); w += a; a *= .55; p = p.yzx * 2.03 + 17.3; } return s / w; }
+float ridge(vec3 p, int n){ float s = 0., a = .5, w = 0.; for (int i = 0; i < n; i++) { float v = 1. - abs(n3(p) * 2. - 1.); s += a * v * v; w += a; a *= .55; p = p.yzx * 2.1 + 9.1; } return s / w; }
+float th_(vec3 d, vec3 w){ return fb(d * 13. + w * 1.5 + 3., 6); }
+float hump(float x, float at, float w){ x = mod(x - at + PI, 2. * PI) - PI; return exp(-x * x / (w * w)); }
+void main(){ float l = (vUV.x - .5) * 2. * PI, b = (vUV.y - .5) * PI * .5; vec3 d = vec3(cos(l) * cos(b), sin(l) * cos(b), sin(b)) + 40.;
+  vec3 wv = vec3(fb(d * 5., 4), fb(d * 5. + 31., 4), fb(d * 5. + 67., 4)) - .5; float bw = b + wv.x * .09, mid = hump(l, 0., .62);
+  float along = .3 + .55 * hump(l, 0., 1.15) + .28 * hump(l, 1.35, .35) + .34 * hump(l, -1.25, .4) + .1 * hump(l, 2.2, .4);
+  float disc = exp(-abs(bw) / mix(.045, .062, mid)) * .95 + exp(-bw * bw / .03) * .07, lumps = smoothstep(.32, .7, fb(d * 16. + wv * 1.4, 7));
+  float bulge = exp(-pow(length(vec2(l, bw * 2.1) / .27), 1.4)); float light = along * disc * (.35 + 1.25 * lumps) + bulge * (.75 + .5 * lumps);
+  // dust: a rift along the middle that splits the band from the centre to the Swan, breaking up into threads and dark clouds
+  float at = bw + (th_(d, wv) - .5) * .05 - .01 - .045 * hump(l, .6, .45), wide = mix(.026, .05, mid), rift = exp(-at * at / (wide * wide)) * (.25 + .6 * max(mid, hump(l, .7, .7)) + .35 * hump(l, -1.1, .4));
+  float near = exp(-bw * bw / .02), thread = ridge(d * 17. + wv * 1.6, 7), cl = fb(d * 26. + wv * 1.8, 7), big = fb(d * 9. + wv * 1.2 + 8., 6);
+  float dust = rift * smoothstep(.2, .65, cl * .6 + big * .4) * 1.15 + near * (smoothstep(.5, .85, thread) * smoothstep(.4, .65, big) * .7 + smoothstep(.54, .72, cl) * .6);
+  vec3 T = exp(-dust * 2.3 * vec3(.78, 1., 1.3)); vec3 tint = mix(vec3(.74, .84, 1.), vec3(1., .84, .64), clamp(mid * .7 + bulge * .6, 0., 1.));
+  vec3 c = tint * light * T; float hii = smoothstep(.7, .85, fb(d * 21. + 5., 4)) * exp(-bw * bw / .0025); c += vec3(1., .25, .4) * hii * .35 * along;
+  c = pow(c, vec3(1.25)) * (.8 + .4 * n3(d * 420.)); c *= smoothstep(.785, .55, abs(b)); o = vec4(sqrt(clamp(c * .55, 0., 1.)), 1.); }`;
+// The stars, one by one, laid on the plate behind the clouds and the mountains.
+export const starVS = TOP + NIGHT + `
+layout(location = 0) in vec2 aAt; layout(location = 1) in vec2 aLook; uniform mat3 uSky; uniform sampler2D uCloud, uG1; uniform float uNight, uWide; out vec3 vC; flat out float vR;
+void main(){ float l = aAt.x * 2. * PI, b = (aAt.y - .5) * PI; vec3 d = vec3(cos(l) * cos(b), sin(l) * cos(b), sin(b)) * uSky; gl_Position = vec4(2., 2., 0., 1.); gl_PointSize = 1.; vC = vec3(0.); vR = 1.;
+  vec2 uv = plateUV(d); if (d.z < .1 || d.y < .004 || uv.x < 0. || uv.x > 1. || uv.y > 1.) return;
+  float m = aLook.x * 10.2 - 2., bv = aLook.y * 3.1875 - .5, open = textureLod(uCloud, uv, 0.).a; vec2 g = vec2(uv.x, uv.y * PY / GY); if (g.y < 1.) open *= 1. - textureLod(uG1, g, 0.).a; if (open < .02) return;
+  // brighter stars are a little larger, as film and eyes have it, and never smaller than the plate can hold still
+  float F = pow(10., -.4 * m * .93), px = uWide / 3072., r = max(.9, (.8 + .6 * pow(F, .35)) * px); float tw = 1. + .22 * sin(uTime * (3. + fract(aAt.x * 977.) * 4.) + aAt.y * 900.) * smoothstep(.5, .06, d.y);
+  vec3 c = mix(mix(vec3(.62, .75, 1.), vec3(1., .97, .93), smoothstep(-.25, .55, bv)), vec3(1., .68, .42), smoothstep(.6, 1.8, bv));
+  vC = c * F * tw * open * open * thick(d) * uNight * 2.6 * px * px / (r * r); vR = r; gl_PointSize = ceil(r * 7.); gl_Position = vec4(uv * 2. - 1., 0., 1.); }`;
+export const starFS = `#version 300 es
+precision highp float; in vec3 vC; flat in float vR; out vec4 o; void main(){ vec2 q = (gl_PointCoord - .5) * ceil(vR * 7.) / vR; float k = dot(q, q); o = vec4(vC * (exp(-k * .9) + .012 / (1. + k * 1.5)) * smoothstep(12., 7., k), 0.); }`;
+
+export const plateFS = TOP + NIGHT + LAND + LIGHT + SHADE + `
+uniform sampler2D uG0, uG1, uCloud, uBeam, uGalaxy; uniform mat3 uSky; uniform float uSunSteps; in vec2 vUV; out vec4 o;
 void main(){ vec3 d = plateDir(vUV), col = air(d, 0.); float mu = dot(d, uL), ang = acos(clamp(mu, -1., 1.));
-  if (uNight > .01) col += stars(d) * uNight * smoothstep(.02, .3, d.y) * .5;
+  if (uNight > .01) { vec3 g = uSky * d, m = textureLod(uGalaxy, vec2(atan(g.y, g.x) / (2. * PI) + .5, asin(clamp(g.z, -1., 1.)) / (PI * .5) + .5), 0.).rgb; col += m * m * GALAXY * uNight * thick(d); }
   float R = mix(.0095, .014, uNight), disc = smoothstep(R, R * .94, ang); if (disc > 0.) { float lm = sqrt(max(0., 1. - pow(ang / R, 2.))); vec3 u = normalize(cross(vec3(0, 1, 0), uL)), v = cross(uL, u); vec2 m = vec2(dot(d, u), dot(d, v)) / R; float face = mix(.45 + .55 * lm, 1. - .5 * smoothstep(.4, .7, n2(m * 2.1 + 5.) * .65 + n2(m * 5.3) * .35), uNight); vec4 cv = texture(uCloud, vUV); col += uLC * uDisc * disc * face * cv.a * cv.a * smoothstep(.06, .6, cv.a) * (1. - uVeil); }
   col += uLC * (hg(mu, .985) * .0025 + hg(mu, .93) * .006) * (1. - .7 * uStorm) * PI;
   vec4 c = texture(uCloud, vUV), b = texture(uBeam, vUV); col = col * c.a + c.rgb; vec3 S = uLC * mix(hg(mu, .72), hg(mu, .2), .45) * uHaze * 9.;

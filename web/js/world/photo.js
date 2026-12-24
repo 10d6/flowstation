@@ -1,17 +1,18 @@
 // The lake as a photograph: the same place, weather and inputs as lake.js,
 // drawn from how light behaves (photo-shaders.js). A note is a finger in the
 // water: low notes send long waves, high ones short.
-import { vnoise } from "./noise.js";
+import { hash, vnoise } from "./noise.js";
 import { MOODS, ease, turned, weather, windTo } from "./moods.js";
 import { growReeds, growStrands, sway } from "./plants.js";
+import { STARS } from "./stars.js";
 import * as S from "./photo-shaders.js";
 
 const TAN = 0.89, EYE = 1.6, HZ = 0.5, GY = 0.34, POOL = 512, STEP = 1 / 120, SPEED = 0.95, DROPS = 24;
 const LEVELS = [
-  { px: 0.9e6, plate: 1152, cloud: 320, steps: 26, sun: 9, taps: 1, land: 1024, reach: 150, fine: 36, strands: 18, leaves: 16 },
-  { px: 2.1e6, plate: 1664, cloud: 448, steps: 38, sun: 15, taps: 3, land: 2048, reach: 220, fine: 56, strands: 26, leaves: 22 },
-  { px: 3.8e6, plate: 2304, cloud: 640, steps: 52, sun: 24, taps: 5, land: 2048, reach: 300, fine: 80, strands: 34, leaves: 28 },
-  { px: 6e6, plate: 3072, cloud: 896, steps: 68, sun: 36, taps: 8, land: 2048, reach: 380, fine: 110, strands: 40, leaves: 34 },
+  { px: 0.9e6, plate: 1152, cloud: 320, steps: 26, sun: 9, taps: 1, land: 1024, reach: 150, fine: 36, strands: 18, leaves: 16, stars: 22000 },
+  { px: 2.1e6, plate: 1664, cloud: 448, steps: 38, sun: 15, taps: 3, land: 2048, reach: 220, fine: 56, strands: 26, leaves: 22, stars: 34000 },
+  { px: 3.8e6, plate: 2304, cloud: 640, steps: 52, sun: 24, taps: 5, land: 2048, reach: 300, fine: 80, strands: 34, leaves: 28, stars: 52000 },
+  { px: 6e6, plate: 3072, cloud: 896, steps: 68, sun: 36, taps: 8, land: 2048, reach: 380, fine: 110, strands: 40, leaves: 34, stars: 1e6 },
 ];
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, rad = Math.PI / 180;
 
@@ -25,6 +26,34 @@ function through(el, haze) {
   return [[5.8e-3, 0.65e-3], [13.5e-3, 1.88e-3], [33.1e-3, 0.085e-3]].map(([br, bo]) => k * Math.exp(-(br * r + haze * 1.1 * m + bo * o)));
 }
 
+// Which way the night sky is turned: a matrix from directions here to galactic
+// ones. It turns on an axis of its own, not the Earth's, 8 degrees from the
+// galaxy's pole, so the Milky Way always stands in view, setting to the right.
+const SKY = (() => {
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], el = 15 * rad, az = 6 * rad, tilt = 55 * rad, off = 8 * rad;
+  const P = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], right = [Math.cos(az), 0, -Math.sin(az)], up = cross(P, right);
+  const G = up.map((v, i) => v * Math.cos(tilt) + right[i] * Math.sin(tilt)), A = G.map((v, i) => v * Math.cos(off) + P[i] * Math.sin(off));
+  return { axes: [P, cross(P, G), G], A, cross };
+})();
+export function skyAt(turn) {
+  const c = Math.cos(turn), s = Math.sin(turn), { A } = SKY;
+  const [x, y, z] = SKY.axes.map((v) => { const k = SKY.cross(A, v), t = (A[0] * v[0] + A[1] * v[1] + A[2] * v[2]) * (1 - c); return v.map((e, i) => e * c + k[i] * s + A[i] * t); });
+  return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];   // by columns
+}
+
+// The catalogue ends where eyes do. A camera sees on: these are made up, crowded
+// along the Milky Way, and too faint to be missed or recognised.
+function withFaint(real, n = 56000) {
+  const out = new Uint8Array(real.length + n * 6), v = new DataView(out.buffer), r = (i, k) => hash(i % 997 + k * 13, Math.floor(i / 997) + k * 131);
+  out.set(real);
+  for (let i = 0, at = real.length; i < n; i++, at += 6) {
+    const spread = r(i, 1) < 0.3 ? 0.16 : 0.055, side = r(i, 2) < 0.5 ? -1 : 1, l = r(i, 3) < 0.45 ? 0.5 + (r(i, 4) + r(i, 5) + r(i, 6) - 1.5) * 0.3 : r(i, 4);
+    const b = r(i, 7) < 0.18 ? Math.asin(r(i, 8) * 2 - 1) / Math.PI : (side * spread * -Math.log(1 - r(i, 8) * 0.995)) / Math.PI;
+    v.setUint16(at, Math.round(clamp(l) * 65535), true); v.setUint16(at + 2, Math.round(clamp(0.5 + b) * 65535), true); out[at + 4] = (9.3 + 1.9 * Math.sqrt(r(i, 9))) * 22.8; out[at + 5] = (0.5 + 0.2 + r(i, 10)) * 80;
+  }
+  return out;
+}
+
 export class Photo {
   constructor(canvas, { reducedMotion = false } = {}) {
     this.canvas = canvas;
@@ -32,7 +61,7 @@ export class Photo {
     if (!gl) throw new Error("WebGL 2 isn't available");
     this.reduced = reducedMotion;
     this.level = 1; this.fade = 0;
-    this.time = 40; this.drift = [2.6, 0]; this.slow = [2.6, 0]; this.shift = [0, 0]; this.rush = 0; this.blow = 0; this.wind = 0.2; this.frame = 0;
+    this.time = 40; this.drift = [2.6, 0]; this.slow = [2.6, 0]; this.shift = [0, 0]; this.rush = 0; this.turning = 0; this.sky = -0.2; this.blow = 0; this.wind = 0.2; this.frame = 0;
     this.settings = { ...MOODS.soothing }; this.now = { ...this.settings };
     this.glow = 0; this.shine = 0; this.open = 0; this.response = 1; this.pedal = false;
     this.ripples = Array.from({ length: DROPS }, () => ({ x: 0, z: 5, age: 0, level: 0, amp: 0, long: 0.4, key: -1, held: false, hit: 0 }));
@@ -53,8 +82,10 @@ export class Photo {
     const v = vel / 127, k = this.response, aspect = this.aspect || 1.6, r = this.ripples.reduce((a, b) => (b.level < a.level ? b : a));
     let sx = (clamp((note - 21) / 87) - 0.5) * aspect * 0.8 + (Math.random() - 0.5) * 0.06, z = 4.3 + Math.pow(Math.random(), 1.3) * 4.2;
     if (at) { sx = (at.x - 0.5) * aspect; z = clamp(EYE / (Math.max(0.03, HZ - at.y) * TAN), 3, 17); }
-    const force = (0.25 + 0.95 * Math.pow(v, 1.3)) * mix(0.3, 1, Math.min(1, k)) * Math.max(1, 0.5 + 0.5 * k);
-    Object.assign(r, { x: clamp(sx * TAN * z, -7.4, 7.4), z, age: 0, level: 1, amp: force, long: mix(0.95, 0.24, clamp((note - 28) / 66)), key, held: true, hit: 1, slow: false });
+    // Only a click, or a note while it rains, touches the water; the reeds feel them all.
+    const wet = at ? 1 : clamp((this.now.storm * 1.3 - 0.2) * 1.6);
+    const force = wet * (0.25 + 0.95 * Math.pow(v, 1.3)) * mix(0.3, 1, Math.min(1, k)) * Math.max(1, 0.5 + 0.5 * k);
+    if (wet > 0.05) Object.assign(r, { x: clamp(sx * TAN * z, -7.4, 7.4), z, age: 0, level: 1, amp: force, long: mix(0.95, 0.24, clamp((note - 28) / 66)), key, held: true, hit: 1, slow: false });
     for (const e of this.reeds) { const d = e.x * aspect - (sx + aspect / 2); e.v += Math.sign(d || 1) * v * v * 1.1 * k * Math.exp(-d * d * 14); }
   }
   release(key) { for (const r of this.ripples) if (r.key === key) r.held = false; }
@@ -71,6 +102,8 @@ export class Photo {
     weather(n, s, feel, dt, this.shine);
     this.wind = ease(this.wind, windTo(s, feel) * (this.reduced ? 0.4 : 1), dt, 0.9);
     this.rush = ease(this.rush, feel.pace * feel.pace * (this.reduced ? 0.15 : 1), dt, 0.6);
+    // The stars turn too, but as something far heavier: slow to start, slow to stop, and well behind the clouds.
+    this.turning = ease(this.turning, 0.0012 + 0.05 * Math.pow(feel.pace, 1.4), dt, 2.2); this.sky = (this.sky + dt * this.turning * (this.reduced ? 0.15 : 1)) % (Math.PI * 2);
     this.response = feel.response;
     this.glow *= Math.exp(-dt / 2.5); this.shine = ease(this.shine, this.glow, dt, 0.35);
     this.open = clamp((feel.open + 0.3 * this.shine) * (1 - 0.45 * this.now.storm));
@@ -98,8 +131,8 @@ export class Photo {
       const heavy = smooth(0.56, 0.82, this.now.storm), hid = smooth(0.42, 0.56, this.now.storm), dim = 1 - 0.82 * hid;
       return { el: mix(el, Math.max(el, 34), heavy) * rad, az: turned(this.now.turn ?? 1, [mix(56, 9, smooth(0.05, 0.36, d)), 66, 148]) * rad, raw: [k * dim, k * dim, k * dim], disc: 900 * (1 - hid), haze };
     }
-    const el = mix(-3, 19, smooth(0.815, 1, d)) * rad, k = 0.075 * smooth(0.815, 0.89, d);
-    return { el, az: turned(this.now.turn ?? 1, [-8, -62, -150]) * rad, raw: [k * 0.62, k * 0.84, k * 1.25], disc: 60, haze };
+    const el = mix(-3, 19, smooth(0.815, 1, d)) * rad, k = 0.034 * smooth(0.815, 0.89, d);
+    return { el, az: turned(this.now.turn ?? 1, [-8, -62, -150]) * rad, raw: [k * 0.76, k * 0.9, k * 1.14], disc: 110, haze };
   }
 
   // Gone for good: gives everything back at once.
@@ -115,8 +148,9 @@ export class Photo {
     const compile = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }, all = [];
     const program = (vs, fs) => { const p = gl.createProgram(), a = compile(gl.VERTEX_SHADER, vs), b = compile(gl.FRAGMENT_SHADER, fs), loc = new Map(); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); all.push([p, a, b]); return { p, u: (n) => { if (!loc.has(n)) loc.set(n, gl.getUniformLocation(p, n)); return loc.get(n); } }; };
     this.prog = {};
-    for (const k of ["noise", "land", "view", "viewLow", "bed", "air", "shade", "cloud", "plate", "wave", "pool", "water", "down", "up", "meter", "develop"]) this.prog[k] = program(S.FULL, S[`${k}FS`]);
+    for (const k of ["noise", "land", "view", "viewLow", "bed", "air", "shade", "cloud", "plate", "wave", "pool", "water", "down", "up", "meter", "develop", "galaxy"]) this.prog[k] = program(S.FULL, S[`${k}FS`]);
     for (const k of ["leaf", "reed", "rain"]) this.prog[k] = program(S[`${k}VS`], S.leafFS);
+    this.prog.star = program(S.starVS, S.starFS);
     this.unchecked = all; this.parallel = gl.getExtension("KHR_parallel_shader_compile");
     this.empty = gl.createVertexArray();
     const F = gl.RGBA16F;
@@ -126,6 +160,7 @@ export class Photo {
     this.noiseFB = gl.createFramebuffer();
     this.fixed = {
       bed: this.target(1024, 1024, { format: gl.RGBA8, mip: true, repeat: true }), air: this.target(192, 96, { format: F, mip: true }), shade: this.target(320, 320, { format: gl.RGBA8 }),
+      galaxy: this.target(3072, 768, { format: gl.RGBA8, repeat: true }),
       wave: this.target(256, 256, { n: 2, format: F, mip: true, repeat: true }), fine: this.target(256, 256, { n: 2, format: F, mip: true, repeat: true }),
       pool: this.target(POOL, POOL, { format: F }), pool2: this.target(POOL, POOL, { format: F }), meter: this.target(1, 1, { format: F, near: true }), meter2: this.target(1, 1, { format: F, near: true }),
     };
@@ -144,11 +179,15 @@ export class Photo {
     const attr = (i, data, usage) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(i, 1); return b; };
     this.reedData = new Float32Array(this.reeds.length * 4); this.reedBuffer = attr(0, this.reedData, gl.DYNAMIC_DRAW);
     attr(1, new Float32Array(this.reeds.flatMap((e) => [e.seed, e.lean, e.depth, e.head])), gl.STATIC_DRAW);
+    const raw = withFaint(Uint8Array.from(atob(STARS), (c) => c.charCodeAt(0))), sb = gl.createBuffer(); this.starCount = raw.length / 6;
+    this.starVAO = gl.createVertexArray(); gl.bindVertexArray(this.starVAO); gl.bindBuffer(gl.ARRAY_BUFFER, sb); gl.bufferData(gl.ARRAY_BUFFER, raw, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.UNSIGNED_SHORT, true, 6, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.UNSIGNED_BYTE, true, 6, 4);
     gl.bindVertexArray(null);
 
     // The slow work, in pieces small enough that no frame is held up by one.
     this.jobs = [() => this.check()];
     for (let i = 0; i < 128; i += 4) this.jobs.push(() => { for (let k = i; k < i + 4; k++) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.noiseFB); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.noise, 0, k); this.use(this.prog.noise, null, { fb: this.noiseFB, w: 128, h: 128 }); this.f("uSlice", (k + 0.5) / 128); this.all(); } });
+    this.strips(24, this.prog.galaxy, () => this.fixed.galaxy);
     this.strips(8, this.prog.bed, () => this.fixed.bed);
     this.jobs.push(() => this.mips(this.fixed.bed));
   }
@@ -268,7 +307,13 @@ export class Photo {
     this.use(P.cloud, L, Q.a); this.tex("uView", V.low.tex, 3); this.tex("uWas", Q.b.tex, 4); this.tex("uWas1", Q.b.tex2, 5); this.f("uSteps", LV.steps); this.f("uKeep", this.clouds ? Math.min(0.92, this.clouds / (this.clouds + 1)) : 0); gl.uniform2f(P.cloud.u("uShift"), ...this.shift); this.shift = [0, 0]; this.all();
     this.clouds++; [Q.a, Q.b] = [Q.b, Q.a];
 
-    this.use(P.plate, L, Q.plate); this.tex("uLand", this.land.tex, 3); this.tex("uG0", V.view.tex, 4); this.tex("uG1", V.view.tex2, 5); this.tex("uCloud", Q.b.tex, 6); this.tex("uBeam", Q.b.tex2, 7); this.f("uSunSteps", LV.sun); this.all(); this.mips(Q.plate);
+    this.use(P.plate, L, Q.plate); this.tex("uLand", this.land.tex, 3); this.tex("uG0", V.view.tex, 4); this.tex("uG1", V.view.tex2, 5); this.tex("uCloud", Q.b.tex, 6); this.tex("uBeam", Q.b.tex2, 7); this.f("uSunSteps", LV.sun);
+    const sky = L.night > 0.01 && skyAt(this.sky); if (sky) { this.tex("uGalaxy", X.galaxy.tex, 8); gl.uniformMatrix3fv(P.plate.u("uSky"), false, sky); } this.all();
+    if (sky) {
+      this.use(P.star, null, Q.plate); this.f("uNight", L.night); this.f("uWide", Q.plate.w); gl.uniformMatrix3fv(P.star.u("uSky"), false, sky); this.tex("uCloud", Q.b.tex, 6); this.tex("uG1", V.view.tex2, 5);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(this.starVAO); gl.drawArrays(gl.POINTS, 0, Math.min(this.starCount, LV.stars)); gl.disable(gl.BLEND); gl.bindVertexArray(this.empty);
+    }
+    this.mips(Q.plate);
 
     // Wind waves: their steepness is what the wind sets.
     const w = this.wind, steep = [Math.sqrt(0.00006 + 0.0085 * w * w), Math.sqrt(0.00008 + 0.016 * Math.pow(w, 1.6))];

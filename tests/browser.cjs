@@ -155,7 +155,8 @@ const step = (s) => console.log("·", s);
   // The photograph, and back. (Slow here: there's no graphics card.)
   await page.evaluate(() => window.flowstation.setLook("photo"));
   await page.waitForFunction(() => window.flowstation.world.ready && document.querySelectorAll("#world canvas").length === 1, null, { timeout: 280000 });
-  await page.evaluate(() => { const f = window.flowstation; if (f.world.constructor.name !== "Photo") throw new Error("not the photograph"); f.world.note(60, 90, null, 1); });
+  await page.evaluate(() => { const f = window.flowstation; if (f.world.constructor.name !== "Photo") throw new Error("not the photograph"); f.world.note(60, 90, null, 1); if (f.world.ripples.some((r) => r.level > 0)) throw new Error("a splash with no rain");
+    f.world.setMood("still"); f.world.now.day = 1; const was = f.world.sky; f.feel.pace = 1; for (let i = 0; i < 30; i++) f.world.step(0.1, f.feel); const fast = f.world.sky - was; if (!(fast > 0.05 && fast < 0.2)) throw new Error(`the sky turned ${fast}`); });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.join(out, "5-photo.png") });
   assert.equal(await page.evaluate(() => window.flowstation.world.gl.getError()), 0);
@@ -163,6 +164,12 @@ const step = (s) => console.log("·", s);
   await page.waitForFunction(() => document.querySelectorAll("#world canvas").length === 1 && window.flowstation.world.ready, null, { timeout: 120000 });
   assert.deepEqual(errors, []);
   step("the photograph develops, and gives way to the painting again");
+  // A note leaves dry water alone, in either look; a click, or a note in the rain, doesn't.
+  await page.evaluate(() => {
+    const w = window.flowstation.world, hit = (at, storm) => { for (const r of w.ripples) r.level = 0; w.now.storm = storm; w.note(60, 90, at, 1); return w.ripples.some((r) => r.level > 0); };
+    if (hit(null, 0) || !hit({ x: 0.5, y: 0.2 }, 0) || !hit(null, 0.85)) throw new Error("the water answers the wrong things");
+    w.now.storm = 0; for (const r of w.ripples) r.level = 0;
+  });
   // The light can be put to the side, behind, or behind cloud, in either look.
   await page.evaluate(() => { const f = window.flowstation; for (const l of ["behind", "cloud", "ahead", "side"]) { f.world.settings.light = l; f.world.step(5, f.feel); f.world.draw(); } if (Math.abs(f.world.now.turn - 1) > 0.1) throw new Error("the light didn't move"); });
   // Changing your mind before it's ready, and a card that can't do it, both leave the painting up.

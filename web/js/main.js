@@ -155,7 +155,7 @@ const PANELS = {
       slider("Wind", s.wind, 0, 1, 0.01, pct, (v) => { s.wind = v; }),
       slider("Mist", s.mist, 0, 1, 0.01, pct, (v) => { s.mist = v; }),
       slider("Response", feel.response, 0, 2, 0.05, (v) => (v < 0.2 ? "Faint" : v < 0.75 ? "Gentle" : v < 1.3 ? "Natural" : v < 1.75 ? "Lively" : "Wild"), (v) => { feel.response = v; store.set("response", v); demo(); }),
-      h("p", {}, "How strongly the lake answers your playing: the rings, the wind and the clouds, which race when the notes come fast. Move it to see."),
+      h("p", {}, "How strongly the lake answers your playing: the wind, the clouds and the turning stars, which all quicken with the notes. Move it to see."),
       h("label", { className: "setting" }, h("span", {}, "The day passes as you play"), h("input", { type: "checkbox", checked: !s.hold, onchange: (e) => { s.hold = !e.target.checked; } }))];
   },
   sound: () => {

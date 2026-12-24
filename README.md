@@ -44,13 +44,16 @@ Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
 
 Only notes are recorded, never audio: an idea is played again through the same
 piano when you want to hear or save it. The lake is brush strokes, each fixed to
-something in the scene (a cloud, a fir, a patch of water, a ring from a note), so
+something in the scene (a cloud, a fir, a patch of water, a ring), so
 they travel with it, and each leaves its thickness for the light to catch. Notes act at once, wind and light over seconds, the time of day
 over minutes.
 
 The photograph is worked out rather than pictured: light scattered by air, clouds
-with depth, mountains, and water that carries real waves, so notes make rings
-that cross and bend the light. The mountains are drawn once, in small pieces, before it appears.
+with depth, mountains, and water that carries real waves, so a click, or
+a note in the rain, makes rings that cross and bend the light. At night the stars are
+real ones, down to magnitude 7.2 (`stars.js`, made by `tools/stars.mjs` from d3-celestial's
+catalogue), with the Milky Way behind them. The sky turns faster as you play, on an axis
+chosen to keep the Milky Way in view. The mountains are drawn once, in small pieces, before it appears.
 The two looks are chosen on the first page or under Weather, and each keeps its own detail.
 
 The sun and moon can be to the side, behind you, behind cloud or ahead (Weather).

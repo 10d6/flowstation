@@ -31,7 +31,8 @@ PRs. README.md says what it does and how it's put together.
   pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 - New scenery goes in at every level of detail (`LEVELS` in lake.js
   and photo.js), and should
-  answer the playing somehow: weather, wind, rings, or notes.
+  answer the playing somehow: weather, wind, the turning sky. Notes don't touch the
+  water unless it's raining or it was clicked (the owner's choice).
 - A world is also `step`, `draw`, `setDetail`, `takeGpu`, `ready` and `end`. `main.js` fades from one
   to the next once it's `ready`, playing to both. Slow setting-up goes in `jobs`, a piece a frame.
 - `noise.js` has the same noise in JavaScript and GLSL. Change both or neither.
