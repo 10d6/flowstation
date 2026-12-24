@@ -7,6 +7,8 @@ import { Folder } from "./folder.js";
 
 const isOn = (b) => (b[0] & 0xf0) === 0x90 && b[2] > 0, isOff = (b) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && !b[2]);
 
+export const NOT_THERE = "No folder chosen. Chrome won't open Desktop or Downloads themselves: pick a folder inside one, or use Downloads in Setup.";
+
 export class Ideas {
   constructor({ engine, say, changed, playNote, stopNotes }) {
     Object.assign(this, { engine, say, changed, playNote, stopNotes });
@@ -77,7 +79,7 @@ export class Ideas {
   // The audio, the MIDI and the piano's preset. True once they're written.
   async save(idea) {
     try {
-      if (!(await this.folder.ready())) { this.say("Not saved. It's still on your shelf."); return false; }
+      if (!(await this.folder.ready())) { this.say(NOT_THERE, 8000); return false; }
       this.say("Saving…", 20000);
       const part = slice(idea), s = await this.engine.render(part, idea.sound.patch);
       const where = await this.folder.write(this.fileName(idea), [
