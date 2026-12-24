@@ -38,7 +38,7 @@ const step = (s) => console.log("·", s);
 
   await page.evaluate(() => { const f = window.flowstation, a = (window.meter = f.engine.ctx.createAnalyser()); a.fftSize = 8192; f.engine.out.connect(a);
     window.peak = () => { const d = new Float32Array(8192); a.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); };
-    window.phrase = async (notes, len = 220, gap = 260) => { for (const n of notes) { sendMidi(0x90, n, 88); await new Promise((r) => setTimeout(r, len)); sendMidi(0x80, n, 60); await new Promise((r) => setTimeout(r, gap - len)); } }; f.tracker.pause = 0.8; });
+    window.phrase = async (notes, len = 220, gap = 260) => { for (const n of notes) { sendMidi(0x90, n, 88); await new Promise((r) => setTimeout(r, len)); sendMidi(0x80, n, 60); await new Promise((r) => setTimeout(r, gap - len)); } }; f.tracker.pause = 2; });
   await page.evaluate(() => { sendMidi(0x90, 60, 100); sendMidi(0x90, 64, 100); sendMidi(0x90, 67, 100); });
   let live = 0;
   for (let i = 0; i < 20 && live <= 0.01; i++) { await page.waitForTimeout(100); live = await page.evaluate(() => window.peak()); }
@@ -151,6 +151,27 @@ const step = (s) => console.log("·", s);
   for (const l of ["medium", "high", "ultra", "light"]) await page.evaluate(async (l) => { const f = window.flowstation; f.detail.choose(l); f.world.draw(); if (f.world.gl.getError()) throw new Error(`WebGL error at ${l}`); }, l);
   assert.equal(errors.length, errorsBefore);
   step("every level of detail paints");
+  // The photograph, and back. (Slow here: there's no graphics card.)
+  await page.evaluate(() => window.flowstation.setLook("photo"));
+  await page.waitForFunction(() => window.flowstation.world.ready && document.querySelectorAll("#world canvas").length === 1, null, { timeout: 280000 });
+  await page.evaluate(() => { const f = window.flowstation; if (f.world.constructor.name !== "Photo") throw new Error("not the photograph"); f.world.note(60, 90, null, 1); });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(out, "5-photo.png") });
+  assert.equal(await page.evaluate(() => window.flowstation.world.gl.getError()), 0);
+  await page.evaluate(() => window.flowstation.setLook("painted"));
+  await page.waitForFunction(() => document.querySelectorAll("#world canvas").length === 1 && window.flowstation.world.ready, null, { timeout: 120000 });
+  assert.deepEqual(errors, []);
+  step("the photograph develops, and gives way to the painting again");
+  // Changing your mind before it's ready, and a card that can't do it, both leave the painting up.
+  await page.evaluate(() => { const f = window.flowstation; f.was = f.world; f.setLook("photo"); f.setLook("painted"); if (f.world !== f.was) throw new Error("the painting was lost"); });
+  await page.evaluate(() => {
+    const f = window.flowstation, get = WebGL2RenderingContext.prototype.getExtension;
+    WebGL2RenderingContext.prototype.getExtension = function (n) { return n === "EXT_color_buffer_float" ? null : get.call(this, n); };
+    f.setLook("photo"); WebGL2RenderingContext.prototype.getExtension = get;
+    if (f.world !== f.was || document.querySelectorAll("#world canvas").length !== 1) throw new Error("the painting was lost");
+  });
+  assert.equal(errors.filter((e) => !/can't draw the photograph/.test(e)).length, 0); errors.length = 0;
+  step("the painting stays if the photograph can't be drawn");
   await page.getByRole("button", { name: /Still/ }).click();
   await page.waitForFunction(() => document.getElementById("welcome").classList.contains("gone"), null, { timeout: 60000 });
   await page.evaluate(() => { const f = window.flowstation; f.bar.show(f.ideas.list[0]); });

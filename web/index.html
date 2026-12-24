@@ -10,12 +10,13 @@
 <link rel="stylesheet" href="{{APP}}/style.css">
 </head>
 <body data-app="{{APP}}" data-engine="{{ENGINE}}" data-wasm-size="{{WASM_SIZE}}">
-<canvas id="world" aria-label="A painted lake that moves with what you play" role="img"></canvas>
+<div id="world" aria-label="A lake that moves with what you play" role="img"></div>
 
 <main id="welcome">
   <h1>flowStation</h1>
   <p id="lead">Choose the weather, then play.</p>
   <div id="moods" role="group" aria-label="Mood"></div>
+  <div id="looks" class="levels" role="group" aria-label="Look"></div>
   <p id="load" role="status">Bringing in the piano…</p>
   <p class="hint">Play a MIDI keyboard, the A–K keys, or touch the water.</p>
 </main>

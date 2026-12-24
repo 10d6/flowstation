@@ -34,7 +34,7 @@ Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
 |---|---|
 | `web/js/phrases.js` | capture: notes into phrases, phrases into ideas, cutting |
 | `web/js/feel.js` | playing into weather: how busy, how open, how warm |
-| `web/js/world/` | the lake: its state (`lake.js`), its painting (`shaders.js`) |
+| `web/js/world/` | the lake, drawn two ways: painted (`lake.js`, `shaders.js`) and as a photograph (`photo.js`, `photo-shaders.js`). They share the weather (`moods.js`) and the willow and reeds (`plants.js`) |
 | `web/js/engine.js` | the instrument: live, and playing ideas back, in synthkit's AudioWorklet; rendered to audio in a worker (`web/engine/render.js`) only while saving |
 | `web/js/detail.js` | how richly to paint: four levels, or Auto |
 | `web/js/bar.js`, `strip.js` | what Keep shows, the same in every world |
@@ -47,6 +47,11 @@ piano when you want to hear or save it. The lake is brush strokes, each fixed to
 something in the scene (a cloud, a fir, a patch of water, a ring from a note), so
 they travel with it, and each leaves its thickness for the light to catch. Notes act at once, wind and light over seconds, the time of day
 over minutes.
+
+The photograph is worked out rather than pictured: light scattered by air, clouds
+with depth, mountains, and water that carries real waves, so notes make rings
+that cross and bend the light. The mountains are drawn once, in small pieces, before it appears.
+The two looks are chosen on the first page or under Weather, and each keeps its own detail.
 
 **Detail** (Setup) is Light, Medium, High, Ultra or Auto. Auto starts modestly and
 steps up while the graphics card has time to spare; late frames or a sound dropout

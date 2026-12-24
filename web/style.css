@@ -5,7 +5,9 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: linear-gradient(#54759c, #f0b67c 48%, #4d5f7d 50%, #243650); overscroll-behavior: none; }
-#world { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#world { position: fixed; inset: 0; touch-action: none; }
+#world canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.5s ease-in-out; }
+#world canvas.up { opacity: 1; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 1px solid transparent; border-radius: 999px; padding: .5rem 1rem; min-height: 40px; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
@@ -21,6 +23,8 @@ h1 { font-weight: 400; font-size: clamp(2.6rem, 8vw, 5rem); letter-spacing: -.02
 .mood:hover, .mood[aria-pressed="true"] { border-color: var(--lamp); background: #1a2338d9; }
 .mood b { font-weight: 400; font-size: 1.2rem; }
 .mood span { font-size: .88rem; color: var(--soft); line-height: 1.3; }
+#looks { margin-bottom: 1rem; justify-content: center; }
+#looks button { background: #1a233899; }
 #load { font-size: .95rem; min-height: 1.5em; font-variant-numeric: tabular-nums; }
 .hint { font-size: .95rem; color: var(--soft); }
 
