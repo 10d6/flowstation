@@ -1,8 +1,9 @@
 // The one thing shown when you keep an idea, the same in every world: its
 // notes, Play and Save. Playing anything puts it away; so does the cross.
-import { h, time } from "./dom.js";
+import { h, store, time } from "./dom.js";
 import { slice, keyOf } from "./phrases.js";
 import { Strip } from "./strip.js";
+import { changes } from "./tempo.js";
 
 export class Bar {
   constructor(el, ideas) {
@@ -26,14 +27,31 @@ export class Bar {
     this.strip = new Strip(idea, {
       seek: (t) => { if (I.playing) I.play(idea, t); },
       trimming: () => { I.stop(); this.text.textContent = this.facts(); },
-      trimmed: () => I.touch(idea),
+      trimmed: () => { I.touch(idea); this.count(); },
     });
-    this.el.replaceChildren(this.play, h("div", { className: "body" }, h("p", {}, h("input", { className: "title", value: idea.name, "aria-label": "Name", maxLength: 60, spellcheck: false, onchange: (e) => { idea.name = e.target.value.trim() || idea.name; e.target.value = idea.name; I.touch(idea); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } }), this.text), this.strip.el), this.save,
+    this.el.replaceChildren(this.play, h("div", { className: "body" }, h("p", {}, h("input", { className: "title", value: idea.name, "aria-label": "Name", maxLength: 60, spellcheck: false, onchange: (e) => { idea.name = e.target.value.trim() || idea.name; e.target.value = idea.name; I.touch(idea); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } }), this.text), this.strip.el, this.beat = h("div", { className: "tempo" })), this.save,
       h("button", { type: "button", className: "close", "aria-label": "Close", onclick: () => this.hide() }, "×"));
     this.text.textContent = this.facts();
     this.el.hidden = false;
     this.update();
     this.strip.draw();
+    this.count();
+  }
+  // The tempo, once it's worked out, and whether to hold it. As it was played
+  // is always there to go back to.
+  async count() {
+    const idea = this.idea, I = this.ideas, was = `${idea.from} ${idea.to} ${idea.times || 1}`, el = this.beat;
+    if (!el.firstChild) el.textContent = "Listening for the beat…";
+    const t = await I.tempo(idea);
+    if (this.idea !== idea || this.beat !== el || was !== `${idea.from} ${idea.to} ${idea.times || 1}`) return;
+    this.strip.beats = t ? t.beats.map((b) => b + idea.from) : []; this.strip.draw();
+    if (!t) { el.replaceChildren(h("span", { className: "facts" }, "No clear beat, so it's saved just as you played it")); return; }
+    const again = (set) => { const on = I.playing, at = this.strip.at; I.stop(); set(); I.touch(idea); this.count().then(() => { if (on && this.idea === idea) I.play(idea, at); }); };
+    const pick = (steady, name, title) => h("button", { type: "button", title, "aria-pressed": String(!!idea.steady === steady), onclick: () => again(() => { idea.steady = steady; store.set("holdTempo", steady); }) }, name);
+    const times = (by, name, title) => h("button", { type: "button", className: "times", title, "aria-label": title, disabled: (idea.times || 1) * by > 2 || (idea.times || 1) * by < 0.5, onclick: () => again(() => { idea.times = (idea.times || 1) * by; }) }, name);
+    el.replaceChildren(h("b", {}, `${t.sure ? "" : "Maybe "}${t.bpm} BPM`), times(0.5, "½", "Count it half as fast"), times(2, "×2", "Count it twice as fast"),
+      h("span", { className: "facts" }, changes(t, (b) => time(b)).join(" · ")),
+      h("div", { className: "levels", role: "group", "aria-label": "Tempo" }, pick(false, "As played", "Every bend in the tempo as you played it"), pick(true, "Steady", "Drift taken out. Where you meant to slow down or speed up, it still does")));
   }
   // Something about the idea changed elsewhere (a phrase earlier, it stopped).
   update() {

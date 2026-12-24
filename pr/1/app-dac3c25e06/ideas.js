@@ -2,6 +2,7 @@
 import { store } from "./dom.js";
 import { slice } from "./phrases.js";
 import { wavFile, midiFile } from "./files.js";
+import { between, onBeats, steadyBeats } from "./tempo.js";
 import { loadIdeas, putIdea, dropIdea } from "./shelf.js";
 import { Folder } from "./folder.js";
 
@@ -15,6 +16,7 @@ export class Ideas {
     this.list = [];           // newest first
     this.playing = null;
     this.folder = new Folder();
+    this.tempos = new WeakMap();   // idea → { key, tempo }, as last worked out
     this.loaded = loadIdeas().then((l) => { this.list = [...this.list, ...l]; this.changed(); }).catch((err) => { console.error(err); this.lost(); });
   }
   lost() { this.say("This browser isn't storing ideas. Save the ones you want before you close the page.", 8000); }
@@ -24,7 +26,7 @@ export class Ideas {
     if (this.has(idea)) return;
     const n = store.get("count", 0) + 1;
     store.set("count", n);
-    Object.assign(idea, { id: `i${Date.now().toString(36)}${n}`, name: `Idea ${n}`, created: Date.now(), saved: 0 });
+    Object.assign(idea, { id: `i${Date.now().toString(36)}${n}`, name: `Idea ${n}`, created: Date.now(), saved: 0, steady: store.get("holdTempo", false) });
     this.list.unshift(idea);
     this.touch(idea);
   }
@@ -36,6 +38,27 @@ export class Ideas {
     this.changed();
   }
 
+  // ---- tempo ---------------------------------------------------------------
+  // The tempo of the kept part, in its own seconds; null if there's no telling.
+  // Worked out in a worker, once for each place the ends are put.
+  async tempo(idea) {
+    const key = `${idea.from} ${idea.to} ${idea.times || 1}`, had = this.tempos.get(idea);
+    if (had?.key === key) return had.tempo;
+    this.reader ??= new Worker(new URL("./tempo-worker.js", import.meta.url), { type: "module" });
+    const w = this.reader, id = (this.asked = (this.asked || 0) + 1);
+    clearTimeout(this.resting);
+    const tempo = await new Promise((resolve) => {
+      const done = (t) => { w.removeEventListener("message", heard); w.removeEventListener("error", broke); resolve(t); };
+      const heard = ({ data }) => { if (data.id === id) done(data.tempo); }, broke = (e) => { console.error(e.message || "The tempo worker stopped"); done(null); };
+      w.addEventListener("message", heard); w.addEventListener("error", broke);
+      w.postMessage({ id, events: slice(idea).events, times: idea.times || 1 });
+    });
+    this.resting = setTimeout(() => { this.reader?.terminate(); this.reader = null; }, 5000);
+    this.tempos.set(idea, { key, tempo });
+    return tempo;
+  }
+  known(idea) { const had = this.tempos.get(idea); return had?.key === `${idea.from} ${idea.to} ${idea.times || 1}` ? had.tempo : null; }
+
   // ---- playing back --------------------------------------------------------
   // Through the piano itself, from any point, so it starts at once and nothing
   // is rendered. It stops where the idea ends (or, from beyond that, at the
@@ -46,11 +69,19 @@ export class Ideas {
     if (from >= to - 0.02) from = idea.from;
     const part = slice({ ...idea, from, to });
     this.engine.borrow(idea.sound.patch);
-    this.playing = { idea, from, seconds: part.seconds, events: part.events, at: 0, t0: performance.now() / 1000 + 0.02, down: new Set() };
+    // Held steady, it's the same notes at other times; the playhead still follows them as they were played.
+    const tempo = idea.steady ? this.known(idea) : null, z = from - idea.from;
+    let back = (t) => from + t;
+    if (tempo) {
+      const s = steadyBeats(tempo), on = between(tempo.beats, s), off = between(s, tempo.beats), zero = on(z);
+      part.events = part.events.map(([t, b]) => [Math.max(0, on(z + t) - zero), b]); part.seconds = on(z + part.seconds) - zero;
+      back = (t) => idea.from + off(zero + t);
+    }
+    this.playing = { idea, from, back, seconds: part.seconds, events: part.events, at: 0, t0: performance.now() / 1000 + 0.02, down: new Set() };
     this.engine.ticking(() => this.tick());
     this.changed();
   }
-  get time() { const p = this.playing; return p ? p.from + Math.max(0, performance.now() / 1000 - p.t0) : 0; }
+  get time() { const p = this.playing; return p ? p.back(Math.max(0, performance.now() / 1000 - p.t0)) : 0; }
   tick() {
     const p = this.playing;
     if (!p) return;
@@ -75,14 +106,15 @@ export class Ideas {
   }
 
   // ---- saving --------------------------------------------------------------
-  fileName(idea) { const d = new Date(idea.created || Date.now()), z = (n) => String(n).padStart(2, "0"); return `${idea.name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim() || "Idea"} ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
+  fileName(idea, bpm) { const d = new Date(idea.created || Date.now()), z = (n) => String(n).padStart(2, "0"); return `${idea.name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim() || "Idea"} ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}${bpm ? ` ${bpm} BPM` : ""}`; }
   // The audio, the MIDI and the piano's preset. True once they're written.
   async save(idea) {
     try {
       if (!(await this.folder.ready())) { this.say(NOT_THERE, 8000); return false; }
       this.say("Saving…", 20000);
-      const part = slice(idea), s = await this.engine.render(part, idea.sound.patch);
-      const where = await this.folder.write(this.fileName(idea), [
+      // With a beat, both files begin on one, so they line up with each other and with the bars.
+      const tempo = await this.tempo(idea), part = tempo ? onBeats(slice(idea), tempo, !!idea.steady) : slice(idea), s = await this.engine.render(part, idea.sound.patch);
+      const where = await this.folder.write(this.fileName(idea, tempo?.bpm), [
         [wavFile(s.left, s.right, s.sampleRate), "audio/wav", ".wav"],
         [midiFile(part, idea.name), "audio/midi", ".mid"],
         [JSON.stringify(idea.sound.patch, null, 2) + "\n", "application/json", ".json"],

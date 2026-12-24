@@ -16,6 +16,7 @@ export class Strip {
     this.p = h("button", { type: "button", className: "head", role: "slider", "aria-label": "Playhead", onkeydown: (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); this.step("at", d); } } });
     this.el = h("div", { className: "strip" }, this.canvas, this.p, this.a, this.b);
     this.notes = [];
+    this.beats = [];          // when each beat fell, if that's known
     const down = [];
     for (const [t, b] of idea.events) {
       if (isOn(b)) { const n = { t, e: t + 0.1, n: b[1], v: b[2] }; this.notes.push(n); down.push(n); }
@@ -62,6 +63,11 @@ export class Strip {
     const g = c.getContext("2d");
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, hh);
     g.fillStyle = "#ffb45424"; g.fillRect(this.x(i.from), 0, this.x(i.to) - this.x(i.from), hh);
+    // Beats, thinned out where they'd run together.
+    const room = this.beats.length > 1 ? (this.x(this.beats.at(-1)) - this.x(this.beats[0])) / (this.beats.length - 1) : 0, every = room >= 5 ? 1 : room * 4 >= 5 ? 4 : 0;
+    g.fillStyle = "#f8f1e4"; g.globalAlpha = 0.2;
+    if (every) for (let k = 0; k < this.beats.length; k += every) if (this.beats[k] >= i.from - 0.05 && this.beats[k] <= i.to + 0.05) g.fillRect(this.x(this.beats[k]) - 0.5, 0, 1, hh);
+    g.globalAlpha = 1;
     let lo = 55, hi = 67;
     for (const n of this.notes) { lo = Math.min(lo, n.n); hi = Math.max(hi, n.n); }
     for (const n of this.notes) {
