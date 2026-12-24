@@ -67,6 +67,9 @@ saved as played, or Steady: drift taken out, meant changes and the feel between 
 kept. The recording itself is never changed. The MIDI file carries the tempo either way,
 so notes land on the bar lines, and the file's name says the BPM.
 
+**Sleep**: after five minutes with nobody there (Setup) the scene dims, slows and stops,
+and nothing is painted until a note, a key or the mouse. The piano stays ready.
+
 **Detail** (Setup) is Light, Medium, High, Ultra or Auto. Auto starts modestly and
 steps up while there's time to spare; late frames or a sound dropout bring it down.
 Thirty frames a second is enough: a card that can't paint for every refresh paints

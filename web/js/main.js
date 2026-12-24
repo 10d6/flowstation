@@ -7,6 +7,7 @@ import { Ideas, NOT_THERE } from "./ideas.js";
 import { Input, keepName } from "./input.js";
 import { Bar } from "./bar.js";
 import { Tracker, slice } from "./phrases.js";
+import { Sleep } from "./sleep.js";
 import { Lake } from "./world/lake.js";
 import { LIGHTS, MOODS } from "./world/moods.js";
 import { Photo } from "./world/photo.js";
@@ -18,6 +19,15 @@ engine.wasmSize = Number(body.dataset.wasmSize) || 0;
 feel.response = store.get("response", 1);
 engine.steady = store.get("steady", false);
 let open = false, panel = null, mood = store.get("mood", "soothing"), lastSeen = 0;
+
+// ---- is anyone there ---------------------------------------------------------
+const sleep = new Sleep(store.get("sleep", 5) * 60, now());
+let painting = true;
+function stir() {
+  if (sleep.stir(now())) body.classList.remove("asleep");
+  if (!painting) { painting = true; requestAnimationFrame(frame); }
+}
+for (const t of ["pointermove", "pointerdown", "keydown", "wheel", "resize", "focus"]) addEventListener(t, (e) => { if (t !== "pointermove" || e.movementX || e.movementY || e.pointerType !== "mouse") stir(); }, { capture: true, passive: true });
 
 // ---- small messages -----------------------------------------------------------
 let toastTimer;
@@ -76,6 +86,7 @@ function handOver() {
 }
 
 function visit(b, at, source = 0) {   // a MIDI message, as the world and its weather feel it
+  stir();
   const st = b[0] & 0xf0, key = (source << 12) | ((b[0] & 15) << 7) | b[1];
   if (st === 0x90 && b[2] > 0) { for (const w of [world, leaving]) w?.note(b[1], b[2], at, key); feel.note(b[1], b[2]); }
   else if (st === 0x80 || st === 0x90) { for (const w of [world, leaving]) w?.release(key); feel.off(b[1]); }
@@ -190,6 +201,9 @@ const PANELS = {
       h("h3", {}, "Picture"),
       h("div", { className: "levels", role: "group", "aria-label": "Detail" }, ["auto", ...LEVELS].map((l) => h("button", { type: "button", "aria-pressed": String(detail.choice === l), onclick: () => { store.set(`detail-${look}`, l); detail.choose(l, store.get(`autoLevel-${look}`, 1)); show("setup"); } }, l[0].toUpperCase() + l.slice(1)))),
       h("p", {}, detail.choice === "auto" ? `Auto paints as richly as this computer can without troubling the sound. Now: ${LEVELS[detail.level]}.` : "This stays as you set it. If the picture stutters or the sound crackles, choose a lower one, or Auto."),
+      h("h3", {}, "When you're away"),
+      h("div", { className: "levels", role: "group", "aria-label": "Sleep after" }, [[2, "2 min"], [5, "5 min"], [15, "15 min"], [0, "Never"]].map(([m, name]) => h("button", { type: "button", "aria-pressed": String(sleep.after === m * 60), onclick: () => { sleep.after = m * 60; store.set("sleep", m); show("setup"); } }, name))),
+      h("p", {}, "The scene goes dark and stops, to rest the computer. A note, a key or the mouse brings it back, and that first note is heard and kept like any other."),
       h("h3", {}, "Sound"),
       h("label", { className: "setting" }, h("div", {}, h("div", {}, "Steadier sound"), h("span", {}, "If it crackles. Adds a little delay, after a reload.")), h("input", { type: "checkbox", checked: engine.steady, onchange: (e) => { store.set("steady", e.target.checked); say("Reload the page to change it"); } })),
       h("p", {}, !engine.dropouts ? "This browser doesn't report dropouts." : engine.dropouts.count ? `The sound has dropped out ${engine.dropouts.count === 1 ? "once" : `${engine.dropouts.count} times`} since you came in, ${(engine.dropouts.seconds * 1000).toFixed(0)} ms in all.` : "No dropouts since you came in."),
@@ -271,7 +285,7 @@ async function enter(id) {
 }
 
 // ---- time passing ------------------------------------------------------------
-setInterval(() => { tracker.tick(now()); if (body.classList.contains("playing") && now() - lastSeen > tracker.pause + 4) body.classList.remove("playing"); }, 200);
+setInterval(() => { if (sleep.tick(now(), !!ideas.playing)) body.classList.add("asleep"); tracker.tick(now()); if (body.classList.contains("playing") && now() - lastSeen > tracker.pause + 4) body.classList.remove("playing"); }, 200);
 
 // Fast screens are drawn on every second or third refresh (60 to 90 a second):
 // the rest would only take from the piano.
@@ -294,10 +308,13 @@ if (world) { world.settings.light = store.get("light", "side"); world.setMood(mo
 showLooks();
 engine.onDropout = (s) => { console.info(`The sound dropped out for ${(s * 1000).toFixed(0)} ms`); detail.dropout(); };
 function frame(t) {
+  // Asleep and still: paint nothing. The canvas keeps its last picture.
+  painting = !sleep.still(now());
+  if (!painting) return;
   requestAnimationFrame(frame);
   pace(t);
   if (turn++ % (every * detail.skip)) return;
-  const raw = t - last, dt = Math.min(0.1, raw / 1000 || 0.016);
+  const raw = t - last, dt = Math.min(0.1, raw / 1000 || 0.016) * sleep.speed(now());
   last = t;
   bar.frame();
   feel.step(dt);
@@ -312,4 +329,4 @@ requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { detail.frames = detail.late = detail.calm = 0; });
 
 // For the browser test, and for poking at from the console.
-window.flowstation = { engine, tracker, ideas, get world() { return world; }, setLook, feel, input, bar, detail, play, keep, enter };
+window.flowstation = { engine, tracker, ideas, get world() { return world; }, setLook, feel, input, bar, detail, sleep, get painting() { return painting; }, play, keep, enter };
