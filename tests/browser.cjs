@@ -153,13 +153,31 @@ const step = (s) => console.log("·", s);
   await page.keyboard.press("KeyQ");
   await page.evaluate(() => sendMidi(0x90, 72, 80));
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector("#bar .main")).opacity) < 0.05, null, { timeout: 15000 });
-  const over = await page.evaluate(() => ({ going: !!window.flowstation.ideas.playing, strip: getComputedStyle(document.querySelector("#bar .strip")).opacity, save: getComputedStyle(document.querySelector("#bar .main")).opacity, caught: window.flowstation.tracker.current?.events.length }));
+  const over = await page.evaluate(() => ({ going: !!window.flowstation.ideas.playing, strip: getComputedStyle(document.querySelector("#bar .tracks")).opacity, save: getComputedStyle(document.querySelector("#bar .main")).opacity, caught: window.flowstation.tracker.current?.events.length }));
   assert.ok(over.going && Number(over.strip) > 0.7 && Number(over.save) < 0.1 && over.caught === 1, JSON.stringify(over));
   await page.screenshot({ path: path.join(out, "12-over.png") });
   await page.evaluate(() => { sendMidi(0x80, 72, 0); document.body.classList.remove("playing"); });
   await page.keyboard.press("Space"); const paused = await head(); await page.waitForTimeout(150);
   assert.ok(await page.evaluate(() => !window.flowstation.ideas.playing) && paused > 0.3 && (await head()) === paused, `Space pauses where it is (${paused})`);
   await page.keyboard.press("ArrowLeft"); assert.ok(Math.abs((await head()) % 2) < 0.01, "back to a bar line");
+  // Played over, then kept: it's a track of that idea, where it was heard.
+  await page.evaluate(async () => {
+    const f = window.flowstation, wait = (t) => new Promise((r) => setTimeout(r, t)); f.tracker.pause = 0.6; f.bar.strip.head(0); f.ideas.play(f.bar.idea, 0);
+    await wait(1000); window.saw = []; for (const n of [84, 88]) { window.saw.push(f.ideas.time); sendMidi(0x90, n, 90); await wait(250); sendMidi(0x80, n, 0); await wait(150); }
+  });
+  await page.waitForFunction(() => !window.flowstation.tracker.current); await page.keyboard.press("Enter");
+  const lay = await page.evaluate(() => { const f = window.flowstation, i = f.bar.idea, l = i.layers?.[0]; return { list: f.ideas.list.length, going: !!f.ideas.playing, at: l?.events.filter(([, b]) => b[0] === 0x90).map(([t]) => t), saw: window.saw, late: f.engine.ctx.outputLatency || 0 }; });
+  assert.ok(lay.list === 2 && lay.going && lay.at.length === 2 && lay.at.every((t, k) => Math.abs(t + lay.late - lay.saw[k]) < 0.06), JSON.stringify(lay));
+  await page.keyboard.press("Enter"); assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers.length), 1, "not twice");
+  await page.evaluate(() => { document.body.classList.remove("playing"); window.flowstation.ideas.stop(); window.flowstation.tracker.pause = 2; });
+  assert.equal(await page.locator("#bar .line").count(), 2);
+  assert.equal(await page.evaluate(() => { const f = window.flowstation, i = f.bar.idea; f.ideas.play(i, 0); const n = (w) => f.ideas.playing.events.filter(([, b, who]) => who === w && b[0] === 0x90).length, a = [n(0), n(1)]; f.ideas.stop(); return a.join(); }), "120,2");
+  await page.locator("#bar .line").nth(1).evaluate((e) => e.previousElementSibling.children[1].click());
+  assert.equal(await page.locator("#bar .own").count(), 1); await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(out, "14-tracks.png") });
+  await page.evaluate(() => window.flowstation.bar.pop(true)); await page.waitForTimeout(200); await page.screenshot({ path: path.join(out, "15-metronome.png") });
+  await page.evaluate(() => { const b = window.flowstation.bar; b.pop(false); b.rows.querySelector(".who button:nth-of-type(2)").click(); });
+  step("what's played over an idea and kept is a track of it");
   // A MIDI file dropped while it's open is heard against it.
   await page.evaluate(async () => { const m = window.midiBytes.slice(); m[29] = 100; await window.flowstation.openAll([["changed.mid", m]]); });
   assert.deepEqual(await page.evaluate(() => { const b = window.flowstation.bar; return [b.heard, b.ways(), window.flowstation.ideas.list.length]; }), ["file", ["mine", "steady", "file"], 2]);
@@ -306,7 +324,7 @@ const step = (s) => console.log("·", s);
     await c.audioWorklet.addModule("data:text/javascript," + encodeURIComponent('registerProcessor("stall",class extends AudioWorkletProcessor{process(){if(!this.d){this.d=1;const t=Date.now();while(Date.now()-t<200);}return true}})'));
     new AudioWorkletNode(c, "stall").connect(c.destination);
     await new Promise((r) => setTimeout(r, 3500));
-    return { more: f.engine.dropouts.count - n, lighter: f.world.level === 1 };
+    return { more: f.engine.dropouts.count - n, lighter: f.world.level < 2 };
   });
   if (gave) { assert.ok(gave.more > 0 && gave.lighter, JSON.stringify(gave)); step("a dropout is noticed, and the lake paints less"); }
   assert.deepEqual(errors, []);

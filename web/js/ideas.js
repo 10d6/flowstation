@@ -1,8 +1,8 @@
 // Kept ideas: the shelf they're on, playing one back, saving it and opening it again.
 import { store } from "./dom.js";
-import { slice } from "./phrases.js";
+import { slice, tracksOf } from "./phrases.js";
 import { readZip, wavFile } from "./files.js";
-import { clean, filesOf, openFiles } from "./piece.js";
+import { clean, filesOf, openFiles, together, trackName } from "./piece.js";
 import { between, givenTempo, onBeats, steadyBeats } from "./tempo.js";
 import { loadIdeas, putIdea, dropIdea } from "./shelf.js";
 import { Folder } from "./folder.js";
@@ -13,6 +13,20 @@ export const NOT_THERE = "No folder chosen. Chrome won't open Desktop or Downloa
 
 // What's stored: not a file that was brought in to compare, nor what's being heard.
 const lean = ({ file, hearing, ...idea }) => idea;
+
+// One piano shared by several tracks: a key or pedal stays down until every
+// track that holds it has let go.
+export class Voice {
+  constructor(send) { this.send = send; this.keys = new Map(); this.pedals = new Map(); }
+  take(b, who) {
+    const n = b[1];
+    if (isOn(b)) { const s = this.keys.get(n) || new Set(); s.add(who); this.keys.set(n, s); this.send(b); }
+    else if (isOff(b)) { const s = this.keys.get(n); if (s) { s.delete(who); if (s.size) return; this.keys.delete(n); } this.send(b); }
+    else if ((b[0] & 0xf0) === 0xb0 && n >= 64 && n <= 67) { const m = this.pedals.get(n) || new Map(); m.set(who, b[2]); this.pedals.set(n, m); this.send([b[0], n, Math.max(...m.values())]); }
+    else this.send(b);
+  }
+  quiet() { for (const n of this.keys.keys()) this.send([0x80, n, 64]); for (const c of [64, 66, 67]) this.send([0xb0, c, 0]); this.keys.clear(); this.pedals.clear(); }
+}
 
 export class Ideas {
   constructor({ engine, click, say, changed, playNote, stopNotes }) {
@@ -71,7 +85,10 @@ export class Ideas {
   // Through a piano of its own, from any point, so it starts at once and
   // nothing is rendered. It stops where the idea ends (or, from beyond that, at
   // the end of what was played). Until that piano is ready the player's own is lent.
-  prepare(idea) { if (this.engine.running) this.engine.second(idea.sound.patch); }
+  // Not while something plays: it stops the audio thread for a moment.
+  prepare(idea) { if (!this.playing && this.engine.running) this.engine.second(this.sounds(idea).map((s) => s.patch)); }
+  // The different sounds in an idea, its own first.
+  sounds(idea) { const seen = new Map(); for (const t of tracksOf(idea)) { const k = JSON.stringify(t.sound.patch); if (!seen.has(k)) seen.set(k, { key: k, ...t.sound }); } return [...seen.values()]; }
   // What's heard from one point to another, as { events, seconds, beats, back }.
   // back(t) says where in the idea, as it was played, that moment is.
   heard(idea, from, to) {
@@ -83,19 +100,22 @@ export class Ideas {
       const part = slice({ events: v.events, before: [], from: zero, to: v.length });
       return { ...part, beats: (v.beats || []).map((t) => t - zero), back: (t) => idea.from + off(zero + t) };
     }
-    const part = slice({ ...idea, from, to });
+    // Every track that's to be heard, as one list that says whose each event is.
+    const on = tracksOf(idea).map((t, who) => ({ ...t, who })).filter((t) => !t.muted), part = { seconds: Math.max(0.05, to - from), events: on.flatMap((t) => slice({ ...t, from, to }).events.map(([at, b]) => [at, b, t.who])).sort((a, b) => a[0] - b[0]) };
     if (!tempo || !idea.steady) return { ...part, beats: (tempo?.beats || []).map((t) => t - z), back: (t) => from + t };
     // Held steady, it's the same notes at other times; the playhead still follows them as they were played.
-    const s = steadyBeats(tempo), on = between(tempo.beats, s), off = between(s, tempo.beats), zero = on(z);
-    return { ...part, events: part.events.map(([t, b]) => [Math.max(0, on(z + t) - zero), b]), seconds: on(z + part.seconds) - zero, beats: s.map((t) => t - zero), back: (t) => idea.from + off(zero + t) };
+    const s = steadyBeats(tempo), move = between(tempo.beats, s), off = between(s, tempo.beats), zero = move(z);
+    return { ...part, events: part.events.map(([t, b, w]) => [Math.max(0, move(z + t) - zero), b, w]), seconds: move(z + part.seconds) - zero, beats: s.map((t) => t - zero), back: (t) => idea.from + off(zero + t) };
   }
   play(idea, from = idea.from) {
     this.stop(true);
     const to = from < idea.to - 0.02 ? idea.to : idea.length;
     if (from >= to - 0.02) from = idea.from;
-    const h = this.heard(idea, from, to), e = this.engine, other = e.other;
-    if (other) other.use(idea.sound.patch); else e.borrow(idea.sound.patch);
-    this.playing = { idea, from, ...h, at: 0, beat: Math.max(0, h.beats.findIndex((t) => t >= -0.01)), t0: performance.now() / 1000 + 0.02, down: new Set(), send: other ? other.midi : (b) => e.midi(b), lent: !other };
+    const h = this.heard(idea, from, to), e = this.engine, sounds = this.sounds(idea), pianos = (e.others || []).slice(0, sounds.length);
+    // Tracks with the same sound share a piano. With no piano to spare, the player's own is lent.
+    if (!pianos.length) { e.borrow(idea.sound.patch); pianos.push({ midi: (b) => e.midi(b) }); } else pianos.forEach((p, i) => p.use(sounds[i].patch));
+    const whose = tracksOf(idea).map((t) => Math.min(pianos.length - 1, sounds.findIndex((s) => s.key === JSON.stringify(t.sound.patch))));
+    this.playing = { idea, from, ...h, at: 0, beat: Math.max(0, h.beats.findIndex((t) => t >= -0.01)), t0: performance.now() / 1000 + 0.02, voices: pianos.map((p) => new Voice(p.midi)), whose, lent: !e.others?.length };
     if (h.beats.length && h.beats.at(-1) < 0) this.playing.beat = h.beats.length;
     e.ticking("ideas", () => this.tick());
     this.changed();
@@ -106,9 +126,8 @@ export class Ideas {
     if (!p) return;
     const t = performance.now() / 1000 - p.t0;
     for (; p.at < p.events.length && p.events[p.at][0] <= t; p.at++) {
-      const b = p.events[p.at][1];
-      if (isOn(b)) p.down.add(b[1]); else if (isOff(b)) p.down.delete(b[1]);
-      p.send(b); this.playNote(b);
+      const [, b, who = 0] = p.events[p.at];
+      p.voices[p.whose[who] ?? 0].take(b, who); this.playNote(b);
     }
     for (; p.beat < p.beats.length && p.beats[p.beat] <= Math.min(t + 0.06, p.seconds); p.beat++) if (this.clicking) this.click.hit(p.beats[p.beat] - t, p.beat % (p.idea.meter || 4) === 0);
     if (t >= p.seconds) this.stop(false, true);
@@ -119,8 +138,7 @@ export class Ideas {
     if (!p) return;
     this.playing = null; this.ended = ended;
     this.engine.ticking("ideas", null);
-    for (const n of p.down) p.send([0x80, n, 64]);
-    for (const c of [64, 66, 67]) p.send([0xb0, c, 0]);
+    for (const v of p.voices) v.quiet();
     this.stopNotes();
     if (p.lent) this.engine.giveBack();
     if (!quiet) this.changed();
@@ -133,9 +151,13 @@ export class Ideas {
     try {
       if (!(await this.folder.ready())) { this.say(NOT_THERE, 8000); return false; }
       this.say("Saving…", 20000);
-      const tempo = await this.tempo(idea), steady = !!(tempo && idea.steady), part = tempo ? onBeats(slice(idea), tempo, steady) : slice(idea), s = await this.engine.render(part, idea.sound.patch);
-      const files = [...filesOf(idea, tempo), [`${clean(idea.name)}${steady ? ` steady ${tempo.bpm} BPM` : ""}.wav`, wavFile(s.left, s.right, s.sampleRate)]];
-      const where = await this.folder.write(clean(idea.name), idea.id, files);
+      const tempo = await this.tempo(idea), steady = !!(tempo && idea.steady), n = clean(idea.name), as = steady ? ` steady ${tempo.bpm} BPM` : "", all = tracksOf(idea), done = [];
+      // Each track through a piano of its own, then together: what's silenced here is left out of that.
+      for (const t of all) { const part = slice({ ...t, from: idea.from, to: idea.to }); done.push(await this.engine.render(tempo ? onBeats(part, tempo, steady) : part, t.sound.patch)); }
+      const wav = (s) => wavFile(s.left, s.right, s.sampleRate), files = filesOf(idea, tempo);
+      if (all.length > 1) all.forEach((t, i) => files.push([`${trackName(n, i, t.name)}${as}.wav`, wav(done[i])]));
+      files.push([`${n}${as}.wav`, wav(together(done.filter((_, i) => !all[i].muted)))]);
+      const where = await this.folder.write(n, idea.id, files);
       idea.saved = Date.now();
       this.touch(idea);
       this.say(where ? `Saved to ${where}` : "Saved to your downloads, as a zip");
@@ -162,7 +184,7 @@ export class Ideas {
       for (const idea of fresh) {
         // Already here and the same? Then that's the one. If it differs, both are kept.
         const here = idea.id && this.list.find((i) => i.id === idea.id);
-        if (here && JSON.stringify(here.events) === JSON.stringify(idea.events)) { here.file = idea.file; show = here; continue; }
+        if (here && JSON.stringify([here.events, here.layers || []]) === JSON.stringify([idea.events, idea.layers || []])) { here.file = idea.file; show = here; continue; }
         const { name, created } = idea; let k = name;
         for (let n = 2; this.list.some((i) => i.name === k); n++) k = `${name} ${n}`;
         this.add(idea, { name: k, created: created || Date.now(), steady: idea.steady }); show = idea;

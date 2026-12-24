@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filesOf, openFiles, clean } from "../web/js/piece.js";
+import { filesOf, openFiles, clean, together } from "../web/js/piece.js";
 import { readMidi, midiFile, zipFile, readZip } from "../web/js/files.js";
 import { readTempo, givenTempo, onBeats } from "../web/js/tempo.js";
 import { slice } from "../web/js/phrases.js";
@@ -55,3 +55,10 @@ test("zips open again, squeezed or not", async () => {
   assert.deepEqual(back.map(([n, b]) => [n, [...b]]), files.map(([n, b]) => [n, [...b]]));
 });
 test("names that a disk will take", () => { assert.equal(clean('a/b:c*"?  d.'), "a b c d"); assert.equal(clean("..."), "Idea"); });
+test("tracks come back too, each with its own files", () => {
+  const idea = { ...played(), layers: [{ name: "Knight", events: [[6, [0x90, 80, 70]], [7, [0x80, 80, 0]]], before: [], length: 7, sound: { name: "Knight", patch: { a: 1 } }, muted: true }] }, tempo = readTempo(slice(idea).events), files = filesOf(idea, tempo);
+  assert.deepEqual(files.map(([n]) => n).filter((n) => n.endsWith(".mid")), ["Rain at 5 1 Felt.mid", `Rain at 5 1 Felt steady ${tempo.bpm} BPM.mid`, "Rain at 5 2 Knight.mid", `Rain at 5 2 Knight steady ${tempo.bpm} BPM.mid`]);
+  const { ideas: [back] } = openFiles(files, { patch: {} }); assert.deepEqual(back.layers, idea.layers); assert.deepEqual(back.events, idea.events); assert.equal(back.file.about.track, 0);
+  const one = notes(readMidi(files.find(([n]) => n === "Rain at 5 2 Knight.mid")[1]).events); assert.ok(Math.abs(one[0][0] - 1) < 0.02, "lined up with the first track");
+});
+test("mixing never clips, and leaves a lone track alone", () => { const s = (v) => ({ left: new Float32Array(4).fill(v), right: new Float32Array(4).fill(v), sampleRate: 48000 }); const a = s(0.7); assert.equal(together([a]), a); const m = together([a, s(0.6)]); assert.ok(Math.abs(m.left[0] - 0.98) < 1e-6); assert.ok(Math.abs(together([s(0.2), s(0.3)]).left[0] - 0.5) < 1e-6); });

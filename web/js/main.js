@@ -8,7 +8,7 @@ import { Input, keepName } from "./input.js";
 import { Bar } from "./bar.js";
 import { Click } from "./click.js";
 import { clickControls } from "./click-panel.js";
-import { Tracker, slice } from "./phrases.js";
+import { Tracker, addTrack, slice, trackFrom } from "./phrases.js";
 import { Sleep } from "./sleep.js";
 import { Aurora } from "./world/aurora.js";
 import { Lake } from "./world/lake.js";
@@ -109,10 +109,28 @@ function play(b, { at, time: stamp } = {}) {
 function keep() {
   if (!open) return;
   // With its bar up, Keep reaches back a phrase; otherwise it brings the bar back.
-  const last = tracker.phrases.at(-1), r = tracker.keep(now(), { reach: !!bar.idea && bar.idea === last?.idea });
+  const last = tracker.phrases.at(-1);
+  if (!tracker.current && last?.kept) { if (!ideas.has(last.kept)) return say("That was let go of"); if (bar.idea !== last.kept) bar.show(last.kept); return say(`Already a track in ${last.kept.name}`); }
+  const r = tracker.keep(now(), { reach: !!bar.idea && bar.idea === last?.idea });
   if (!r) return say("Nothing to keep yet. Play something first.");
   if (r.waiting) { $("keep").classList.add("waiting"); $("keep").textContent = "Keeping"; return; }
+  if (!r.reached && asTrack(tracker.phrases.at(-1))) return;
   kept(r, bar.idea === r.idea && !r.reached);
+}
+// Played over an idea that was playing back? Then it's a track of that idea, with
+// the rest of what was played over it that time through.
+function asTrack(p) {
+  const idea = p?.over?.idea;
+  if (!idea || p.kept || !ideas.has(idea) || (p.idea && ideas.has(p.idea))) return false;
+  p.idea = null;
+  const { track, used } = trackFrom(tracker.phrases, p);
+  addTrack(idea, track);
+  for (const u of used) { u.kept = idea; u.over = null; }
+  ideas.touch(idea); world?.kept();
+  if (bar.idea === idea) { bar.tracks(); bar.count(); } else if (!tracker.current && !ideas.playing) { show(null); body.classList.remove("playing"); bar.show(idea); }
+  ideas.prepare(idea);
+  say(`Added to ${idea.name} as a track`);
+  return true;
 }
 function kept({ idea, reached }, end) {
   const fresh = !ideas.has(idea);
@@ -124,7 +142,7 @@ function kept({ idea, reached }, end) {
 }
 tracker.onEnd = (p) => {
   $("keep").classList.remove("waiting"); $("keep").textContent = "Keep";
-  if (p.keep) queueMicrotask(() => { if (!p.idea) { p.idea = tracker.ideaOf(p); kept({ idea: p.idea }); } });
+  if (p.keep) queueMicrotask(() => { if (!p.idea && !p.kept && !asTrack(p)) { p.idea = tracker.ideaOf(p); kept({ idea: p.idea }); } });
 };
 
 const input = new Input({ play, keep, note: say });
@@ -141,6 +159,8 @@ const ideas = new Ideas({
 });
 
 const bar = new Bar($("bar"), ideas, click);
+// What's heard now left the page a moment ago, and it's what's heard that's played along to.
+tracker.over = () => { const p = ideas.playing, late = engine.ctx?.outputLatency || 0; return p && (p.token ??= { idea: p.idea, at: (t) => p.back(t - p.t0 - late) }); };
 
 // ---- opening things -----------------------------------------------------------
 async function openAll(files) {
