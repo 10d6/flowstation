@@ -130,6 +130,16 @@ const step = (s) => console.log("·", s);
   step(`the files are good (${(frames / rate).toFixed(1)} s, peak ${peak.toFixed(2)}, first sound at ${((first / rate) * 1000).toFixed(0)} ms)`);
 
   // Kept ideas are still there after a reload.
+  // Left alone it goes dark and stops painting; a note wakes it, and is kept.
+  await page.evaluate(() => { const f = window.flowstation; f.sleep.after = 0.4; });
+  await page.waitForFunction(() => !window.flowstation.painting, null, { timeout: 30000 });
+  const asleep = await page.evaluate(async () => { const w = window.flowstation.world, t = w.time; await new Promise((r) => setTimeout(r, 600)); return { still: w.time === t, dark: getComputedStyle(document.body, "::after").opacity, dropped: window.flowstation.engine.ctx.state }; });
+  assert.ok(asleep.still && Number(asleep.dark) > 0.8 && asleep.dropped === "running", JSON.stringify(asleep));
+  await page.screenshot({ path: path.join(out, "9-asleep.png") });
+  await page.evaluate(() => { const f = window.flowstation; f.sleep.after = 300; f.play([0x90, 64, 80]); setTimeout(() => f.play([0x80, 64, 0]), 200); });
+  await page.waitForTimeout(700);
+  assert.ok(await page.evaluate(() => { const f = window.flowstation; return f.painting && !document.body.classList.contains("asleep") && !!(f.tracker.current?.notes || f.tracker.phrases.at(-1)?.notes); }));
+  step("left alone it sleeps; the note that wakes it is kept");
   await page.reload();
   await page.evaluate(() => window.flowstation.ideas.loaded);
   assert.equal(await page.evaluate(() => window.flowstation.ideas.list.length), 1);

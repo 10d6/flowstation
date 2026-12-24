@@ -42,6 +42,10 @@ body.playing #controls, body.playing #keep { opacity: 0; }
 body.playing #keep { pointer-events: none; }
 body.playing #controls:focus-within, body.playing #keep:focus-visible, body.playing #keep.waiting { opacity: 1; }
 body.playing { cursor: none; }
+/* Asleep: nearly dark over everything, slow to come and quick to go. */
+body::after { content: ""; position: fixed; inset: 0; z-index: 99; background: #04060c; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .7s, visibility .7s; }
+body.asleep::after { opacity: .88; visibility: visible; transition-duration: 5.5s; }
+body.asleep { cursor: none; }
 
 #bar { position: fixed; left: max(1.5rem, env(safe-area-inset-left)); right: calc(max(1.5rem, env(safe-area-inset-right)) + 8rem); bottom: max(1.5rem, env(safe-area-inset-bottom)); max-width: 62rem; margin: 0 auto; display: flex; align-items: center; gap: .9rem; padding: .7rem .8rem .8rem; background: var(--glass); border: 1px solid var(--line); border-radius: 18px; animation: rise .28s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
