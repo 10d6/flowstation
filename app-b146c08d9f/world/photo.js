@@ -1,10 +1,10 @@
 // The lake as a photograph: the same place, weather and inputs as lake.js,
 // drawn from how light behaves (photo-shaders.js). A note is a finger in the
 // water: low notes send long waves, high ones short.
-import { hash, vnoise } from "./noise.js";
+import { skyAt, starField } from "./night.js";
+import { vnoise } from "./noise.js";
 import { MOODS, ease, turned, weather, windTo } from "./moods.js";
 import { growReeds, growStrands, sway } from "./plants.js";
-import { STARS } from "./stars.js";
 import * as S from "./photo-shaders.js";
 
 const TAN = 0.89, EYE = 1.6, HZ = 0.5, GY = 0.34, POOL = 512, STEP = 1 / 120, SPEED = 0.95, DROPS = 24;
@@ -26,34 +26,6 @@ function through(el, haze) {
   return [[5.8e-3, 0.65e-3], [13.5e-3, 1.88e-3], [33.1e-3, 0.085e-3]].map(([br, bo]) => k * Math.exp(-(br * r + haze * 1.1 * m + bo * o)));
 }
 
-// Which way the night sky is turned: a matrix from directions here to galactic
-// ones. It turns on an axis of its own, not the Earth's, 8 degrees from the
-// galaxy's pole, so the Milky Way always stands in view, setting to the right.
-const SKY = (() => {
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], el = 15 * rad, az = 6 * rad, tilt = 55 * rad, off = 8 * rad;
-  const P = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], right = [Math.cos(az), 0, -Math.sin(az)], up = cross(P, right);
-  const G = up.map((v, i) => v * Math.cos(tilt) + right[i] * Math.sin(tilt)), A = G.map((v, i) => v * Math.cos(off) + P[i] * Math.sin(off));
-  return { axes: [P, cross(P, G), G], A, cross };
-})();
-export function skyAt(turn) {
-  const c = Math.cos(turn), s = Math.sin(turn), { A } = SKY;
-  const [x, y, z] = SKY.axes.map((v) => { const k = SKY.cross(A, v), t = (A[0] * v[0] + A[1] * v[1] + A[2] * v[2]) * (1 - c); return v.map((e, i) => e * c + k[i] * s + A[i] * t); });
-  return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];   // by columns
-}
-
-// The catalogue ends where eyes do. A camera sees on: these are made up, crowded
-// along the Milky Way, and too faint to be missed or recognised.
-function withFaint(real, n = 56000) {
-  const out = new Uint8Array(real.length + n * 6), v = new DataView(out.buffer), r = (i, k) => hash(i % 997 + k * 13, Math.floor(i / 997) + k * 131);
-  out.set(real);
-  for (let i = 0, at = real.length; i < n; i++, at += 6) {
-    const spread = r(i, 1) < 0.3 ? 0.16 : 0.055, side = r(i, 2) < 0.5 ? -1 : 1, l = r(i, 3) < 0.45 ? 0.5 + (r(i, 4) + r(i, 5) + r(i, 6) - 1.5) * 0.3 : r(i, 4);
-    const b = r(i, 7) < 0.18 ? Math.asin(r(i, 8) * 2 - 1) / Math.PI : (side * spread * -Math.log(1 - r(i, 8) * 0.995)) / Math.PI;
-    v.setUint16(at, Math.round(clamp(l) * 65535), true); v.setUint16(at + 2, Math.round(clamp(0.5 + b) * 65535), true); out[at + 4] = (9.3 + 1.9 * Math.sqrt(r(i, 9))) * 22.8; out[at + 5] = (0.5 + 0.2 + r(i, 10)) * 80;
-  }
-  return out;
-}
-
 export class Photo {
   constructor(canvas, { reducedMotion = false } = {}) {
     this.canvas = canvas;
@@ -70,6 +42,8 @@ export class Photo {
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener("webglcontextrestored", () => { this.lost = false; this.fade = 0; this.build(); this.size = null; });
   }
+
+  get reach() { return 0.47; }   // how far up the view a click plays: the water
 
   // ---- what happens in it --------------------------------------------------
   setMood(id) { Object.assign(this.settings, MOODS[id]); }
@@ -179,7 +153,7 @@ export class Photo {
     const attr = (i, data, usage) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(i, 1); return b; };
     this.reedData = new Float32Array(this.reeds.length * 4); this.reedBuffer = attr(0, this.reedData, gl.DYNAMIC_DRAW);
     attr(1, new Float32Array(this.reeds.flatMap((e) => [e.seed, e.lean, e.depth, e.head])), gl.STATIC_DRAW);
-    const raw = withFaint(Uint8Array.from(atob(STARS), (c) => c.charCodeAt(0))), sb = gl.createBuffer(); this.starCount = raw.length / 6;
+    const raw = starField(), sb = gl.createBuffer(); this.starCount = raw.length / 6;
     this.starVAO = gl.createVertexArray(); gl.bindVertexArray(this.starVAO); gl.bindBuffer(gl.ARRAY_BUFFER, sb); gl.bufferData(gl.ARRAY_BUFFER, raw, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.UNSIGNED_SHORT, true, 6, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.UNSIGNED_BYTE, true, 6, 4);
     gl.bindVertexArray(null);
