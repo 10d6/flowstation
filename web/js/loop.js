@@ -112,8 +112,8 @@ export class Catcher {
     return take;
   }
 }
-// Is it more than a few stray notes? Half a round of playing is.
-export const worth = (take, cycle) => take.covers >= cycle * 0.5;
+// Is it more than a few stray notes? A quarter of a round of playing is.
+export const worth = (take, cycle) => take.covers >= cycle * 0.25;
 
 // Puts a take on a track that's being worked on, and chooses it: the last one
 // is the one, unless it was only a few notes.
