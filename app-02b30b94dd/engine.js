@@ -89,11 +89,29 @@ export class Engine {
   borrow(patch) { const same = (a, b) => JSON.stringify(a) === JSON.stringify(b); if (!same(patch, this.lent || this.patch)) this.sendPatch(patch); this.lent = same(patch, this.patch) ? null : patch; }
   giveBack() { if (this.lent) { this.lent = null; this.sendPatch(this.patch); } }
 
-  // Calls fn every few milliseconds, whatever the page is busy painting; null stops.
-  ticking(fn) {
-    if (!this.clock) { if (!fn) return; this.clock = new Worker(`${this.base}/tick.js`); this.clock.onmessage = () => this.onTick?.(); }
-    this.onTick = fn;
-    this.clock.postMessage(!!fn);
+  // Calls fn every few milliseconds, whatever the page is busy painting; null stops. who: each has one.
+  ticking(who, fn) {
+    this.ticks ??= new Map();
+    if (fn) this.ticks.set(who, fn); else this.ticks.delete(who);
+    if (!this.clock) { if (!fn) return; this.clock = new Worker(`${this.base}/tick.js`); this.clock.onmessage = () => { for (const f of [...this.ticks.values()]) f(); }; }
+    this.clock.postMessage(this.ticks.size > 0);
+  }
+
+  // A second piano, for playing back: what's played over an idea then can't cut
+  // its notes off, and may have another sound. Made the first time an idea is
+  // opened, while nobody's playing: the audio thread stops for a moment to prepare it.
+  second(patch) {
+    return (this.making ??= (async () => {
+      const r = await fetch(`${this.base}/piano.wasm`);
+      if (!r.ok) throw new Error(`piano.wasm: ${r.status}`);
+      const bytes = await r.arrayBuffer();
+      this.excused = 5;
+      const node = new AudioWorkletNode(this.ctx, "synthkit", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm: bytes, patch: JSON.stringify(patch), transport: { bpm: 120, playing: false } } });
+      await new Promise((yes, no) => { const t = setTimeout(() => no(new Error("The second piano didn't start")), 25000); node.onprocessorerror = () => { this.other = null; no(new Error("The second piano stopped")); }; node.port.onmessage = (e) => { if (e.data.t === "meter") { clearTimeout(t); yes(); } }; });
+      node.connect(this.out);
+      this.other = { midi: (b) => node.port.postMessage({ t: "midi", d: b }), use: (p) => { const j = JSON.stringify(p); if (j !== this.otherPatch) { this.otherPatch = j; node.port.postMessage({ t: "patch", json: j }); } } };
+      this.otherPatch = JSON.stringify(patch);
+    })().catch((err) => { console.info(err.message); }));
   }
 
   // { events, seconds } played with a patch → { left, right, sampleRate }.
@@ -122,7 +140,9 @@ export class Engine {
     this.dropouts = { count: 0, seconds: 0 };
     setInterval(() => {
       if (wait-- > 0) return;
-      from ??= { n: stats.underrunEvents, s: stats.underrunDuration };
+      // Getting the second piano ready isn't the picture's fault.
+      if (this.excused > 0) { this.excused--; from = null; return; }
+      from ??= { n: stats.underrunEvents - this.dropouts.count, s: stats.underrunDuration - this.dropouts.seconds };
       const count = stats.underrunEvents - from.n, seconds = stats.underrunDuration - from.s, more = seconds - this.dropouts.seconds;
       this.dropouts = { count, seconds };
       if (more > 0.001) this.onDropout?.(more);

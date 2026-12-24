@@ -6,6 +6,8 @@ import { Feel } from "./feel.js";
 import { Ideas, NOT_THERE } from "./ideas.js";
 import { Input, keepName } from "./input.js";
 import { Bar } from "./bar.js";
+import { Click } from "./click.js";
+import { clickControls } from "./click-panel.js";
 import { Tracker, slice } from "./phrases.js";
 import { Sleep } from "./sleep.js";
 import { Aurora } from "./world/aurora.js";
@@ -19,6 +21,8 @@ const engine = new Engine(body.dataset.engine), feel = new Feel(), tracker = new
 engine.wasmSize = Number(body.dataset.wasmSize) || 0;
 feel.response = store.get("response", 1);
 engine.steady = store.get("steady", false);
+const click = new Click(engine, { sound: store.get("clickSound", "wood"), volume: store.get("clickVolume", 0.6), bpm: store.get("clickBpm", 90), meter: store.get("clickMeter", 4) });
+tracker.click = () => click.beat;
 let open = false, panel = null, mood = store.get("mood", "soothing"), lastSeen = 0;
 
 // ---- is anyone there ---------------------------------------------------------
@@ -100,7 +104,7 @@ function play(b, { at, time: stamp } = {}) {
   engine.midi(b[0] === 0x91 || b[0] === 0x81 ? [b[0] - 1, b[1], b[2]] : b);
   tracker.midi(stamp ? stamp / 1000 : now(), b[0] === 0x91 || b[0] === 0x81 ? [b[0] - 1, b[1], b[2]] : b);
   visit(b, at);
-  if ((b[0] & 0xf0) === 0x90 && b[2] > 0) { bar.hide(); lastSeen = now(); if (!panel) body.classList.add("playing"); }
+  if ((b[0] & 0xf0) === 0x90 && b[2] > 0) { if (!ideas.playing) bar.hide(); lastSeen = now(); if (!panel) body.classList.add("playing"); }
 }
 function keep() {
   if (!open) return;
@@ -130,13 +134,46 @@ input.water($("world"), () => open, () => world?.reach);
 input.onMidi = () => { if (panel === "setup") show("setup"); if (input.midi.state === "on") say(`${input.midi.names[0]} is ready`); };
 
 const ideas = new Ideas({
-  engine, say,
+  engine, click, say,
   changed: () => { bar.update(); if (panel === "ideas") show("ideas"); },
   playNote: (b) => visit(b, undefined, 1),
   stopNotes: () => { if (world) { for (const w of [world, leaving]) if (w) { for (const r of w.ripples) if (r.key >> 12 === 1) r.held = false; w.setPedal(false); } } feel.held.clear(); },
 });
 
-const bar = new Bar($("bar"), ideas);
+const bar = new Bar($("bar"), ideas, click);
+
+// ---- opening things -----------------------------------------------------------
+async function openAll(files) {
+  if (!files.length) return;
+  if (!open) return say("Choose a mood first, then drop it again.");
+  const p = engine.info.presets.find((x) => x.id === store.get("sound", "init")) || engine.info.presets[0], beside = bar.idea;
+  const idea = await ideas.open(files, { beside, sound: { name: soundName(p), patch: p.patch } });
+  if (!idea) return;
+  const at = bar.strip?.at, was = ideas.playing;
+  show(null); body.classList.remove("playing");
+  if (idea === beside) { bar.count(); if (was) ideas.play(idea, at); } else bar.show(idea);
+}
+const bytesOf = async (f) => new Uint8Array(await f.arrayBuffer());
+const picker = h("input", { type: "file", multiple: true, accept: ".mid,.midi,.zip,.json", hidden: true, onchange: async () => { const l = [...picker.files]; picker.value = ""; openAll(await Promise.all(l.map(async (f) => [f.name, await bytesOf(f)]))); } });
+body.append(picker);
+// A folder that's dropped, with what's in it. Audio is left where it is.
+async function inside(entry, path = "") {
+  if (entry.isFile) return /\.(midi?|json|zip)$/i.test(entry.name) ? [[path + entry.name, await bytesOf(await new Promise((y, n) => entry.file(y, n)))]] : [];
+  const r = entry.createReader(), out = [];
+  for (let l; (l = await new Promise((y, n) => r.readEntries(y, n))).length; ) for (const e of l) out.push(...await inside(e, `${path}${entry.name}/`));
+  return out;
+}
+let over = 0;
+const files = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+addEventListener("dragenter", (e) => { if (files(e)) { over++; body.classList.add("dropping"); $("drop").textContent = bar.idea ? "Drop a MIDI file to hear it against this one, or a piece to open it" : "Drop a piece's folder or zip, or a MIDI file"; } });
+addEventListener("dragleave", (e) => { if (files(e) && --over <= 0) { over = 0; body.classList.remove("dropping"); } });
+addEventListener("dragover", (e) => { if (files(e)) e.preventDefault(); });
+addEventListener("drop", async (e) => {
+  if (!files(e)) return;
+  e.preventDefault(); over = 0; body.classList.remove("dropping");
+  const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  try { openAll((await Promise.all(entries.map((x) => inside(x)))).flat()); } catch (err) { console.error(err); say(`Couldn't read that. ${err.message}`, 6000); }
+});
 
 // ---- panels -----------------------------------------------------------------
 const slider = (name, value, min, max, step, fmt, set) => {
@@ -151,6 +188,7 @@ const link = (t, u) => h("a", { href: u, target: "_blank", rel: "noopener" }, t)
 const CREDITS = () => h("details", {}, h("summary", {}, "Where the pianos come from"),
   h("p", {}, "Modelled from recordings, changed into measurements and short strike sounds: ", link("Salamander Grand Piano V3", "https://github.com/sfzinstruments/SalamanderGrandPiano"), " by Alexander Holm (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); ", link("The bitKlavier Grand", "https://bitklavier.com/the-bitklavier-grand/"), " by Daniel Trueman, Andrés Villalta, Matthew Wang, Jeffrey Gordon, Katie Chou and Christien Ayers (", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "); prepared piano samples by Kurt James Werner (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); the University of Iowa Musical Instrument Samples; and the Versilian Community Sample Library, with the Knight upright by Simon Dalzell (CC0)."));
 
+const SHORTCUTS = [["Space", "Play or pause"], ["Shift Space", "Play from the start"], ["Enter", "Keep what I just played"], ["Q", "My timing or Steady, without stopping"], ["R", "Metronome"], ["← →", "Back or on a bar"], ["↑ ↓", "Open the window out, or close it up"], ["Esc", "Put things away"]];
 const PANELS = {
   world: () => {
     const s = world?.settings || { ...MOODS[mood] };
@@ -172,7 +210,12 @@ const PANELS = {
   },
   sound: () => {
     const id = store.get("sound", "init"), all = engine.info?.presets || [], pick = (p) => h("button", { type: "button", "aria-pressed": String(p.id === id), onclick: () => { setSound(p); show("sound"); } }, soundName(p));
+    const run = h("button", { type: "button", className: "small", "aria-pressed": String(!!click.free), onclick: () => { metronome(); show("sound"); } }, click.free ? "On" : "Off");
     return [h("h2", {}, "Sound"), slider("Volume", engine.volume, 0, 1, 0.01, pct, (v) => { engine.setVolume(v); store.set("volume", v); }),
+      h("div", { className: "setting" }, h("h3", {}, "Metronome"), run),
+      slider("Beats a minute", click.bpm, 40, 208, 1, (v) => String(v), (v) => { click.setBpm(v); store.set("clickBpm", v); }),
+      ...clickControls(click, click.meter, (m) => { click.meter = m; store.set("clickMeter", m); }),
+      h("p", {}, "To play along to. It's never recorded, and what you play to it knows its tempo."),
       h("h3", {}, "Pianos and rooms"), h("div", { className: "choices" }, FEATURED.map((f) => all.find((p) => p.id === f)).filter(Boolean).map(pick)),
       h("h3", {}, "Stranger"), h("div", { className: "choices" }, all.filter((p) => !FEATURED.includes(p.id)).map(pick))];
   },
@@ -182,15 +225,15 @@ const PANELS = {
       return h("div", { className: "shelf" }, h("button", { type: "button", className: "open", onclick: () => { show(null); bar.show(i); } }, h("b", {}, i.name), h("span", {}, `${time(i.to - i.from)} · ${i.sound.name}`)), away);
     };
     const fresh = ideas.list.filter((i) => !i.saved), saved = ideas.list.filter((i) => i.saved);
-    return [h("h2", {}, "Ideas"), ideas.list.length ? null : h("p", {}, "What you keep waits here."), ...fresh.map(row),
+    return [h("div", { className: "setting" }, h("h2", {}, "Ideas"), h("button", { type: "button", className: "small", title: "A MIDI file, or a piece's zip or files. You can also drop them, or its whole folder, on the picture", onclick: () => picker.click() }, "Open…")), ideas.list.length ? null : h("p", {}, "What you keep waits here."), ...fresh.map(row),
       saved.length ? h("section", { className: "saved" }, h("h3", {}, "Saved"), ...saved.map(row)) : null];
   },
   setup: () => {
     const m = input.midi, words = { on: `Playing: ${m.names.join(", ")}`, none: "No MIDI keyboard found. Plug one in and it will connect by itself.", blocked: "MIDI was blocked. Allow it for this page in the browser's site settings, then reload.", unsupported: "This browser has no MIDI. Chrome, Edge and Firefox do.", off: "Not connected yet." };
     const learn = h("button", { type: "button", className: "small", onclick: () => { learn.textContent = "Press it now…"; input.learning = (k) => { store.set("keepBy", k); show("setup"); say(`${keepName(k)} now keeps ideas, and doesn't sound`); }; } }, input.keepBy ? "Change" : "Choose a key or pedal");
     return [h("h2", {}, "Setup"), h("p", {}, words[m.state]),
-      h("div", { className: "setting" }, h("div", {}, h("div", {}, "Keep from the keyboard"), h("span", {}, input.keepBy ? `${keepName(input.keepBy)}, or the space bar` : "The space bar works too")), learn),
-      input.keepBy ? h("button", { type: "button", className: "small", onclick: () => { input.keepBy = null; store.set("keepBy", null); show("setup"); } }, "Use only the space bar") : null,
+      h("div", { className: "setting" }, h("div", {}, h("div", {}, "Keep from the keyboard"), h("span", {}, input.keepBy ? `${keepName(input.keepBy)}, or Enter` : "Enter works too")), learn),
+      input.keepBy ? h("button", { type: "button", className: "small", onclick: () => { input.keepBy = null; store.set("keepBy", null); show("setup"); } }, "Use only Enter") : null,
       ...(ideas.folder.can ? [h("div", { className: "setting" }, h("div", {}, h("div", {}, "Save ideas to"), h("span", {}, ideas.folder.name || "You'll choose a folder the first time")),
         h("div", { className: "two" },
           h("button", { type: "button", className: "small", onclick: async () => { try { await ideas.folder.choose(); } catch (err) { say(err.name === "AbortError" ? NOT_THERE : `That folder can't be used. ${err.message}`, 7000); } if (panel === "setup") show("setup"); } }, "Choose"),
@@ -209,6 +252,8 @@ const PANELS = {
       h("label", { className: "setting" }, h("div", {}, h("div", {}, "Steadier sound"), h("span", {}, "If it crackles. Adds a little delay, after a reload.")), h("input", { type: "checkbox", checked: engine.steady, onchange: (e) => { store.set("steady", e.target.checked); say("Reload the page to change it"); } })),
       h("p", {}, !engine.dropouts ? "This browser doesn't report dropouts." : engine.dropouts.count ? `The sound has dropped out ${engine.dropouts.count === 1 ? "once" : `${engine.dropouts.count} times`} since you came in, ${(engine.dropouts.seconds * 1000).toFixed(0)} ms in all.` : "No dropouts since you came in."),
       h("p", {}, "On the computer: A–K play, Z and X change octave, C and V touch, M is the sustain pedal."),
+      h("h3", {}, "Shortcuts"),
+      h("dl", { className: "keys" }, SHORTCUTS.flatMap(([k, what]) => [h("dt", {}, k), h("dd", {}, what)])),
       CREDITS()];
   },
 };
@@ -241,7 +286,21 @@ function demo() {
 for (const b of document.querySelectorAll("[data-panel]")) b.addEventListener("click", () => { show(panel === b.dataset.panel ? null : b.dataset.panel); });
 $("keep").addEventListener("click", (e) => { keep(); if (e.detail) $("keep").blur(); });
 $("world").addEventListener("pointerdown", () => { if (panel) show(null); });
-addEventListener("keydown", (e) => { if (e.key === "Escape") { if (panel) show(null); else bar.hide(); } });
+function metronome() { if (click.free) click.stop(); else click.start(now()); return !!click.free; }
+const taken = (t) => t.matches?.("input:not([type=range]):not([type=checkbox]), textarea, select, summary, a, button:not([role=slider])") && t.id !== "keep";
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { if (panel) show(null); else if (bar.settings) bar.pop(false); else bar.hide(); return; }
+  if (!open || e.ctrlKey || e.metaKey || e.altKey || taken(e.target)) return;
+  const at = e.target === body || e.target.id === "keep", k = e.code;
+  if (k === "Space") {
+    e.preventDefault(); if (e.repeat) return;
+    if (!bar.idea) { if (!ideas.list.length) return say("Nothing kept to play yet"); show(null); body.classList.remove("playing"); bar.show(ideas.list[0]); }
+    if (e.shiftKey) bar.toggle(bar.idea.from); else bar.toggle();
+  } else if (k === "KeyQ" && !e.repeat) { if (bar.idea) { const n = bar.next(); say(n || "There's only one way to hear this one"); } }
+  else if (k === "KeyR" && !e.repeat) { if (bar.idea) say(!bar.tempo ? "No clear beat here for the metronome" : bar.tick() ? "Metronome on, over playback" : "Metronome off"); else { say(metronome() ? `Metronome: ${click.bpm}` : "Metronome off"); if (panel === "sound") show("sound"); } }
+  else if (at && bar.idea && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); bar.skip(k === "ArrowLeft" ? -1 : 1); }
+  else if (at && bar.idea && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); bar.expand(k === "ArrowUp"); }
+});
 for (const t of ["pointermove", "pointerdown"]) addEventListener(t, (e) => { if (e.pointerType === "mouse" && (e.movementX || e.movementY || t === "pointerdown") && !input.touches.size) body.classList.remove("playing"); });
 
 function setMood(id) { mood = id; store.set("mood", id); world?.setMood(id); feel.played = 0; }
@@ -281,13 +340,13 @@ async function enter(id) {
     open = true;
     $("welcome").classList.add("gone"); $("controls").hidden = false; $("keep").hidden = false;
     document.activeElement?.blur();
-    say("Play. When you like something, press Keep or the space bar.", 6000);
+    say("Play. When you like something, press Keep or Enter.", 6000);
     input.connect();
   } catch (err) { console.error(err); entering = false; $("load").textContent = `The piano couldn't start. ${err.message}`; }
 }
 
 // ---- time passing ------------------------------------------------------------
-setInterval(() => { if (sleep.tick(now(), !!ideas.playing)) body.classList.add("asleep"); tracker.tick(now()); if (body.classList.contains("playing") && now() - lastSeen > tracker.pause + 4) body.classList.remove("playing"); }, 200);
+setInterval(() => { if (sleep.tick(now(), !!ideas.playing)) { body.classList.add("asleep"); click.stop(); } tracker.tick(now()); if (body.classList.contains("playing") && now() - lastSeen > tracker.pause + 4) body.classList.remove("playing"); }, 200);
 
 // Fast screens are drawn on every second or third refresh (60 to 90 a second):
 // the rest would only take from the piano.
@@ -331,4 +390,4 @@ requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { detail.frames = detail.late = detail.calm = 0; });
 
 // For the browser test, and for poking at from the console.
-window.flowstation = { engine, tracker, ideas, get world() { return world; }, setLook, feel, input, bar, detail, sleep, get painting() { return painting; }, play, keep, enter };
+window.flowstation = { engine, tracker, ideas, get world() { return world; }, setLook, feel, input, bar, click, openAll, detail, sleep, get painting() { return painting; }, play, keep, enter };

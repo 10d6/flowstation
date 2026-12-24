@@ -3,6 +3,8 @@
 // audio code here, so it can be tested on its own (tests/phrases.test.mjs).
 // Times are in seconds, on any clock that only goes forward.
 
+import { beatsAcross } from "./click.js";
+
 const CONTEXT = 300;      // seconds of playing an idea remembers from before its start
 const HISTORY = 1800;     // seconds of phrases remembered to reach back into
 const PEDAL_WAIT = 8;     // keys up but the pedal still down: the phrase ends after this long
@@ -37,6 +39,7 @@ export class Tracker {
     this.sound = null;        // { name, patch } as the next phrase will be played
     this.nextId = 1;
     this.lastEvent = 0;
+    this.click = null;        // () => { bpm, at }: the beat of a metronome that's running, if one is
     this.onStart = this.onEnd = null;
   }
 
@@ -52,7 +55,7 @@ export class Tracker {
     this.tick(t);
     const key = ((b[0] & 15) << 7) | b[1];
     if (isOn(b) && !this.current) {
-      this.current = { id: this.nextId++, start: t, end: t, before: this.controls.snapshot(), events: [], notes: 0, sound: this.sound };
+      this.current = { id: this.nextId++, start: t, end: t, before: this.controls.snapshot(), events: [], notes: 0, sound: this.sound, click: this.click?.() || null };
       this.controls.take(b);
       this.current.events.push([t, b]);
       this.current.notes = 1;
@@ -82,6 +85,7 @@ export class Tracker {
     if (!p) return;
     this.current = null;
     p.end = Math.max(t, p.start + 0.05);
+    if (p.click && this.click?.()?.bpm !== p.click.bpm) p.click = null;   // it changed on the way
     this.held.clear();
     this.phrases.push(p);
     while (this.phrases.length && this.phrases[0].end < p.end - HISTORY) this.phrases.shift();
@@ -130,7 +134,9 @@ export function ideaFrom(phrases, phrase) {
     }
     for (const b of down.values()) events.push([r(p.end), [0x80 | (b[0] & 15), b[1], 64]]);
   }
-  return { events, before: used[0].before, starts: used.map((p) => r(p.start)), from: r(phrase.start), to: r(phrase.end), length: r(phrase.end), sound: phrase.sound };
+  // Played to a metronome, its tempo is known.
+  const c = phrase.click, given = c ? beatsAcross({ bpm: c.bpm, at: c.at - zero }, 0, r(phrase.end)).map((t) => Math.round(t * 1e4) / 1e4) : null;
+  return { ...(given ? { given } : {}), events, before: used[0].before, starts: used.map((p) => r(p.start)), from: r(phrase.start), to: r(phrase.end), length: r(phrase.end), sound: phrase.sound };
 }
 
 // Moves the start back one phrase. False if there's nothing earlier.
