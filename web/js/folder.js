@@ -3,10 +3,12 @@ import { download, store } from "./dom.js";
 import { getKV, setKV } from "./shelf.js";
 
 export class Folder {
-  constructor() { this.can = typeof window.showDirectoryPicker === "function"; this.handle = null; this.name = store.get("folder", ""); }
+  constructor() { this.can = typeof window.showDirectoryPicker === "function"; this.handle = null; this.name = store.get("folder", ""); this.plain = store.get("downloads", false); if (this.plain) this.name = "Downloads"; }
+  // Chrome never opens the Downloads folder itself to a page, but it does download there.
+  async useDownloads() { await this.forget(); this.plain = true; this.name = "Downloads"; store.set("downloads", true); }
   async choose() {
     this.handle = await window.showDirectoryPicker({ id: "flowstation", mode: "readwrite", startIn: "music" });
-    this.name = this.handle.name;
+    this.name = this.handle.name; this.plain = false; store.set("downloads", false);
     store.set("folder", this.name);
     await setKV("folder", this.handle).catch(() => {});
   }
@@ -24,7 +26,7 @@ export class Folder {
   // Call from the click: the browser may ask for the folder, or for leave to
   // write to it again. False if the player said no.
   async ready() {
-    if (!this.can) return true;
+    if (!this.can || this.plain) return true;
     try {
       await this.recall();
       if (!this.handle) { await this.choose(); return true; }

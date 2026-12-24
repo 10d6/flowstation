@@ -80,6 +80,10 @@ input[type="range"] { width: 100%; accent-color: var(--lamp); height: 24px; marg
 .strip .head { pointer-events: none; }
 .strip .head::before { content: ""; position: absolute; left: 10px; top: 0; bottom: 0; width: 2px; background: var(--ink); }
 .strip .head::after { content: ""; position: absolute; left: 5px; top: 0; border: 6px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
+.levels { display: flex; flex-wrap: wrap; gap: .3rem; }
+.levels button { border-color: var(--line); padding: .3rem .8rem; min-height: 36px; font-size: .95rem; }
+.levels button[aria-pressed="true"] { border-color: var(--lamp); background: #ffb45422; }
+.two { display: flex; gap: .4rem; flex: none; }
 .setting { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 44px; }
 .setting span { color: var(--soft); font-size: .95rem; }
 

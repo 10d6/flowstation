@@ -23,8 +23,8 @@ choose in Setup) keeps the phrase you just played, and a bar shows its notes:
   is there, dimmed, and nothing outside the bars is thrown away.
 - **A click** anywhere else moves the playhead, before the start too.
 - **Save** writes a 24-bit WAV, a MIDI file and the preset (which the Piano
-  plugin can import) into a folder you choose once. Browsers other than Chrome
-  and Edge download them.
+  plugin can import) into a folder you choose once, or to Downloads. (Chrome
+  won't open Desktop or Downloads themselves to a page; a folder inside is fine.)
 
 Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
 
@@ -36,6 +36,7 @@ Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
 | `web/js/feel.js` | playing into weather: how busy, how open, how warm |
 | `web/js/world/` | the lake: its state (`lake.js`), its painting (`shaders.js`) |
 | `web/js/engine.js` | the instrument: live, and playing ideas back, in synthkit's AudioWorklet; rendered to audio in a worker (`web/engine/render.js`) only while saving |
+| `web/js/detail.js` | how richly to paint: four levels, or Auto |
 | `web/js/bar.js`, `strip.js` | what Keep shows, the same in every world |
 | `web/js/ideas.js`, `shelf.js`, `folder.js` | playing back, storing and saving ideas |
 | `web/js/input.js`, `main.js` | the ways to play, the page |
@@ -43,9 +44,14 @@ Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
 
 Only notes are recorded, never audio: an idea is played again through the same
 piano when you want to hear or save it. The lake is brush strokes, each fixed to
-something in the scene (a cloud, a patch of water, a ring from a note), so they
-travel with it. Notes act at once, wind and light over seconds, the time of day
+something in the scene (a cloud, a fir, a patch of water, a ring from a note), so
+they travel with it, and each leaves its thickness for the light to catch. Notes act at once, wind and light over seconds, the time of day
 over minutes.
+
+**Detail** (Setup) is Light, Medium, High, Ultra or Auto. Auto starts modestly and
+steps up while the graphics card has time to spare; late frames or a sound dropout
+bring it down for the rest of the visit. Between levels the old picture melts into
+the new one.
 
 ## Building
 

@@ -1,8 +1,9 @@
 // flowStation: puts the instrument, the capture and the world together.
 import { h, time, store } from "./dom.js";
+import { Detail, LEVELS } from "./detail.js";
 import { Engine } from "./engine.js";
 import { Feel } from "./feel.js";
-import { Ideas } from "./ideas.js";
+import { Ideas, NOT_THERE } from "./ideas.js";
 import { Input, keepName } from "./input.js";
 import { Bar } from "./bar.js";
 import { Tracker, slice } from "./phrases.js";
@@ -125,11 +126,17 @@ const PANELS = {
     return [h("h2", {}, "Setup"), h("p", {}, words[m.state]),
       h("div", { className: "setting" }, h("div", {}, h("div", {}, "Keep from the keyboard"), h("span", {}, input.keepBy ? `${keepName(input.keepBy)}, or the space bar` : "The space bar works too")), learn),
       input.keepBy ? h("button", { type: "button", className: "small", onclick: () => { input.keepBy = null; store.set("keepBy", null); show("setup"); } }, "Use only the space bar") : null,
-      ideas.folder.can ? h("div", { className: "setting" }, h("div", {}, h("div", {}, "Save ideas to"), h("span", {}, ideas.folder.name || "You'll choose a folder the first time")),
-        h("button", { type: "button", className: "small", onclick: async () => { try { await ideas.folder.choose(); } catch (err) { if (err.name !== "AbortError") say(`That folder can't be used. ${err.message}`, 6000); } if (panel === "setup") show("setup"); } }, ideas.folder.name ? "Change" : "Choose")) : null,
+      ...(ideas.folder.can ? [h("div", { className: "setting" }, h("div", {}, h("div", {}, "Save ideas to"), h("span", {}, ideas.folder.name || "You'll choose a folder the first time")),
+        h("div", { className: "two" },
+          h("button", { type: "button", className: "small", onclick: async () => { try { await ideas.folder.choose(); } catch (err) { say(err.name === "AbortError" ? NOT_THERE : `That folder can't be used. ${err.message}`, 7000); } if (panel === "setup") show("setup"); } }, "Choose"),
+          ideas.folder.name === "Downloads" && ideas.folder.plain ? null : h("button", { type: "button", className: "small", onclick: async () => { await ideas.folder.useDownloads(); show("setup"); } }, "Downloads"))),
+        h("p", {}, "Chrome won't let a page into Desktop or Downloads themselves. A folder inside one is fine.")] : []),
       h("h3", {}, "Phrases"),
       slider("Pause", tracker.pause, 0.6, 6, 0.1, (v) => `${v.toFixed(1)} s`, (v) => { tracker.pause = v; store.set("pause", v); }),
       h("p", {}, "How long you stop before a phrase ends. Longer suits slow playing."),
+      h("h3", {}, "Picture"),
+      h("div", { className: "levels", role: "group", "aria-label": "Detail" }, ["auto", ...LEVELS].map((l) => h("button", { type: "button", "aria-pressed": String(detail.choice === l), onclick: () => { store.set("detail", l); detail.choose(l, store.get("detailLevel", 1)); show("setup"); } }, l[0].toUpperCase() + l.slice(1)))),
+      h("p", {}, detail.choice === "auto" ? `Auto paints as richly as this computer can without troubling the sound. Now: ${LEVELS[detail.level]}.` : "This stays as you set it. If the picture stutters or the sound crackles, choose a lower one, or Auto."),
       h("h3", {}, "Sound"),
       h("label", { className: "setting" }, h("div", {}, h("div", {}, "Steadier sound"), h("span", {}, "If it crackles. Adds a little delay, after a reload.")), h("input", { type: "checkbox", checked: engine.steady, onchange: (e) => { store.set("steady", e.target.checked); say("Reload the page to change it"); } })),
       h("p", {}, !engine.dropouts ? "This browser doesn't report dropouts." : engine.dropouts.count ? `The sound has dropped out ${engine.dropouts.count === 1 ? "once" : `${engine.dropouts.count} times`} since you came in, ${(engine.dropouts.seconds * 1000).toFixed(0)} ms in all.` : "No dropouts since you came in."),
@@ -214,14 +221,22 @@ setInterval(() => { tracker.tick(now()); if (body.classList.contains("playing") 
 
 // Fast screens are drawn on every second or third refresh (60 to 90 a second):
 // the rest would only take from the piano.
-let last = 0, slow = 0, frames = 0, every = 1, turn = 0;
+let last = 0, every = 1, turn = 0;
 const gaps = [];
 let before = 0;
 function pace(t) {
   if (gaps.length < 40) { if (before && t - before < 60) gaps.push(t - before); before = t; if (gaps.length === 40) { gaps.sort((a, b) => a - b); every = Math.max(1, Math.round(1000 / gaps[20] / 70)); } }
 }
-function lighter(k) { if (world && world.quality > 0.2) { world.quality *= k; world.size = null; frames = 0; slow = 16; } }
-engine.onDropout = (s) => { console.info(`The sound dropped out for ${(s * 1000).toFixed(0)} ms`); lighter(0.75); };
+// How richly to paint. A level that has held for a while is where the next visit starts.
+let holding;
+const detail = new Detail((level) => {
+  world?.setDetail(level);
+  clearTimeout(holding);
+  if (store.get("detail", "auto") === "auto") holding = setTimeout(() => store.set("detailLevel", level), level > store.get("detailLevel", 1) ? 12000 : 0);
+  if (panel === "setup") show("setup");
+}, { choice: store.get("detail", "auto"), start: store.get("detailLevel", 1) });
+$("world").addEventListener("webglcontextlost", () => detail.less("the graphics card"));
+engine.onDropout = (s) => { console.info(`The sound dropped out for ${(s * 1000).toFixed(0)} ms`); detail.dropout(); };
 function frame(t) {
   requestAnimationFrame(frame);
   pace(t);
@@ -233,11 +248,10 @@ function frame(t) {
   if (!world) return;
   world.step(dt, feel);
   world.draw();
-  // Too slow for a second and a half: paint with fewer strokes on a smaller canvas.
-  if (raw < 250) { slow = slow * 0.96 + raw * 0.04; if (++frames > 90 && slow > 21) lighter(0.72); }
+  if (gaps.length === 40) detail.frame(raw, gaps[20] * every, world.takeGpu());
 }
 requestAnimationFrame(frame);
-document.addEventListener("visibilitychange", () => { frames = 0; slow = 16; });
+document.addEventListener("visibilitychange", () => { detail.frames = detail.late = detail.calm = 0; });
 
 // For the browser test, and for poking at from the console.
-window.flowstation = { engine, tracker, ideas, world, feel, input, bar, play, keep, enter };
+window.flowstation = { engine, tracker, ideas, world, feel, input, bar, detail, play, keep, enter };

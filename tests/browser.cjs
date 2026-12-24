@@ -23,6 +23,7 @@ const step = (s) => console.log("·", s);
   page.on("console", (m) => { if (m.type() === "error" && !/favicon/.test(m.text())) errors.push(m.text()); });
   // A MIDI keyboard to play.
   await page.addInitScript(() => {
+    if (!localStorage.getItem("flowstation:detail")) localStorage.setItem("flowstation:detail", '"light"');   // no graphics card here
     const port = { id: "test", name: "Test keyboard", state: "connected", onmidimessage: null };
     window.sendMidi = (...d) => port.onmidimessage({ data: new Uint8Array(d), timeStamp: performance.now() });
     window.midiReady = () => !!port.onmidimessage;
@@ -134,11 +135,22 @@ const step = (s) => console.log("·", s);
   // If reading the folder back ever took the page down, it's let go of and asked for again.
   const again = await page.evaluate(async () => { const f = window.flowstation.ideas.folder, name = f.name; localStorage.setItem("flowstation:recalling", "true"); await f.recall(); return [name, f.name, f.handle, localStorage.getItem("flowstation:recalling")]; });
   assert.deepEqual(again, ["Ableton", "", null, "false"]);
+  const downloads = [];
+  page.on("download", (d) => downloads.push(d.suggestedFilename()));
+  assert.ok(await page.evaluate(async () => { const f = window.flowstation; await f.ideas.folder.useDownloads(); return f.ideas.save(f.ideas.list[0]); }));
+  for (let i = 0; i < 50 && downloads.length < 3; i++) await page.waitForTimeout(100);
+  assert.equal(downloads.length, 3, downloads.join());
+  step("Downloads works without a folder");
   step("a saved folder is only read when saving, and let go of if that fails");
   await page.setViewportSize({ width: 390, height: 780 });
   await page.waitForFunction(() => /ready/.test(document.getElementById("load").textContent), null, { timeout: 60000 });
   await page.waitForTimeout(600);
   await page.screenshot({ path: path.join(out, "6-phone.png") });
+  // Every level paints, and melts into the next.
+  const errorsBefore = errors.length;
+  for (const l of ["medium", "high", "ultra", "light"]) await page.evaluate(async (l) => { const f = window.flowstation; f.detail.choose(l); f.world.draw(); if (f.world.gl.getError()) throw new Error(`WebGL error at ${l}`); }, l);
+  assert.equal(errors.length, errorsBefore);
+  step("every level of detail paints");
   await page.getByRole("button", { name: /Still/ }).click();
   await page.waitForFunction(() => document.getElementById("welcome").classList.contains("gone"), null, { timeout: 60000 });
   await page.evaluate(() => { const f = window.flowstation; f.bar.show(f.ideas.list[0]); });
@@ -147,12 +159,13 @@ const step = (s) => console.log("·", s);
   // The lake gives way when the sound drops out.
   const gave = await page.evaluate(async () => {
     await new Promise((r) => setTimeout(r, 5000));
-    const f = window.flowstation, c = f.engine.ctx, q = f.world.quality, n = f.engine.dropouts?.count;
+    const f = window.flowstation, c = f.engine.ctx, n = f.engine.dropouts?.count;
     if (n === undefined) return null;   // an older Chromium, without a count
+    f.detail.choose("auto", 2); f.detail.frame = () => {};   // only the sound can bring it down
     await c.audioWorklet.addModule("data:text/javascript," + encodeURIComponent('registerProcessor("stall",class extends AudioWorkletProcessor{process(){if(!this.d){this.d=1;const t=Date.now();while(Date.now()-t<200);}return true}})'));
     new AudioWorkletNode(c, "stall").connect(c.destination);
     await new Promise((r) => setTimeout(r, 3500));
-    return { more: f.engine.dropouts.count - n, lighter: f.world.quality < q || q <= 0.2 };
+    return { more: f.engine.dropouts.count - n, lighter: f.world.level === 1 };
   });
   if (gave) { assert.ok(gave.more > 0 && gave.lighter, JSON.stringify(gave)); step("a dropout is noticed, and the lake paints less"); }
   assert.deepEqual(errors, []);
