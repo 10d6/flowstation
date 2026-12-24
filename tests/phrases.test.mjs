@@ -116,3 +116,16 @@ test("files are well formed", () => {
   assert.equal(w.length, 56);
   assert.deepEqual([...w.slice(50)], [255, 255, 127, 1, 0, 128]);
 });
+test("what's played over an idea becomes a track on its clock", async () => {
+  const { trackFrom, addTrack, tracksOf } = await import("../web/js/phrases.js");
+  const t = new Tracker({ pause: 1 }); t.setSound({ name: "Felt", patch: {} }, 0);
+  t.midi(1, [0x90, 60, 80]); t.midi(2, [0x80, 60, 0]); t.tick(4);
+  const idea = t.keep(4).idea, over = { idea, at: (s) => (s - 10) / 2 };   // playing back at half speed from 10
+  t.over = () => over;
+  t.midi(11, [0x90, 64, 80]); t.midi(12, [0x80, 64, 0]); t.tick(14); t.midi(15, [0x90, 67, 80]); t.midi(17, [0x80, 67, 0]); t.tick(20); t.over = null;
+  const { track, used } = trackFrom(t.phrases, t.phrases.at(-1));
+  assert.equal(used.length, 2, "both phrases of that time through");
+  assert.deepEqual(track.events.map(([s, b]) => [s, b[1]]), [[0.5, 64], [1, 64], [2.5, 67], [3.5, 67]]);
+  addTrack(idea, track); assert.equal(track.name, "Felt 2"); assert.equal(idea.to, 3.5); assert.equal(tracksOf(idea).length, 2);
+  const cut = { ...idea, layers: [], to: 0.5, length: 1 }; addTrack(cut, { ...track, name: "Felt" }); assert.equal(cut.to, 0.5, "an end that was cut stays"); assert.equal(cut.length, 3.5);
+});

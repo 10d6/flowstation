@@ -79,6 +79,11 @@ notes move to fit it) or a file brought in to compare. Compare draws what was ta
 drift and what for meant (`compare.js`). Played over, only the line stays. Playback has a
 second piano of its own, so playing over it can't cut its notes off.
 
+**Tracks**: play over an idea while it plays back, press Keep, and what you played is a
+track of it, where you heard it, with the sound you used. Tracks share one display until you
+give one its own. Playback has two pianos at most (each takes 350 MB), so a third different
+sound borrows the second's while you listen; the saved audio gives every track its own.
+
 **The metronome** (`click.js`) follows an idea's beats in playback, or runs by itself (Sound).
 What's played to it knows its tempo. It never goes through the piano or into a file.
 
