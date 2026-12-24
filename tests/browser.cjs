@@ -25,6 +25,7 @@ const step = (s) => console.log("·", s);
   await page.addInitScript(() => {
     if (!localStorage.getItem("flowstation:detail")) localStorage.setItem("flowstation:detail", '"light"');   // no graphics card here
     if (!localStorage.getItem("flowstation:look")) localStorage.setItem("flowstation:look", '"painted"');   // the quicker one
+    if (!localStorage.getItem("flowstation:windowOpen")) localStorage.setItem("flowstation:windowOpen", "true");
     const port = { id: "test", name: "Test keyboard", state: "connected", onmidimessage: null };
     window.sendMidi = (...d) => port.onmidimessage({ data: new Uint8Array(d), timeStamp: performance.now() });
     window.midiReady = () => !!port.onmidimessage;
@@ -54,11 +55,11 @@ const step = (s) => console.log("·", s);
   await page.evaluate(() => window.phrase([48, 50, 52]));
   await page.waitForFunction(() => window.flowstation.tracker.phrases.length === 2, null, { timeout: 15000 });
   await page.evaluate(() => window.phrase([72, 74, 76, 79]));
-  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
   let got = await page.evaluate(() => { const i = window.flowstation.ideas.list; return { n: i.length, notes: i[0]?.events.filter(([t, b]) => (b[0] & 0xf0) === 0x90 && t >= i[0].from - 1e-3).map(([, b]) => b[1]) }; });
   assert.deepEqual(got, { n: 1, notes: [72, 74, 76, 79] });
   step("Keep takes the last phrase and nothing before it");
-  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
   got = await page.evaluate(() => { const i = window.flowstation.ideas.list; return { n: i.length, notes: i[0].events.filter(([t, b]) => (b[0] & 0xf0) === 0x90 && t >= i[0].from - 1e-3).map(([, b]) => b[1]) }; });
   assert.deepEqual(got, { n: 1, notes: [48, 50, 52, 72, 74, 76, 79] });
   step("Keep again reaches back a phrase");
@@ -113,12 +114,12 @@ const step = (s) => console.log("·", s);
   await page.evaluate(() => { const f = window.flowstation; f.bar.show(f.ideas.list[0]); });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.waitForFunction(() => !window.flowstation.bar.idea, null, { timeout: 60000 });
-  const wrote = await page.evaluate(async () => { const o = {}; for await (const [n, f] of window.dir.entries()) { const b = new Uint8Array(await (await f.getFile()).arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); o[n] = btoa(s); } return { o, asked: window.asked }; });
+  const wrote = await page.evaluate(async () => { const o = {}, dirs = []; for await (const [d, dir] of window.dir.entries()) { dirs.push(d); for await (const [n, f] of dir.entries()) { const b = new Uint8Array(await (await f.getFile()).arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); o[n] = btoa(s); } } return { o, dirs, asked: window.asked }; });
   assert.equal(wrote.asked, 1);
-  assert.equal(Object.keys(wrote.o).length, 6, Object.keys(wrote.o).join());
+  assert.deepEqual(wrote.dirs, ["Idea 1"], "saved twice, it's still one folder");
+  assert.deepEqual(Object.keys(wrote.o).sort(), ["Idea 1 sound.json", "Idea 1.mid", "Idea 1.wav", "piece.json"]);
   const saved = {};
   for (const [n, d] of Object.entries(wrote.o)) { fs.writeFileSync(path.join(out, n), Buffer.from(d, "base64")); saved[path.extname(n)] = Buffer.from(d, "base64"); }
-  assert.deepEqual(Object.keys(saved).sort(), [".json", ".mid", ".wav"]);
   assert.equal(await page.evaluate(() => window.flowstation.engine.worker), null, "the renderer goes away again");
   const wav = saved[".wav"], rate = wav.readUInt32LE(24), frames = (wav.length - 44) / 6;
   let peak = 0, first = -1;
@@ -126,10 +127,44 @@ const step = (s) => console.log("·", s);
   assert.ok(peak > 0.01 && peak < 1, `WAV level (${peak})`);
   assert.ok(first / rate < 0.05, `the WAV starts on the first note (${first / rate}s)`);
   assert.equal(saved[".mid"].toString("latin1", 0, 4), "MThd");
-  assert.equal(JSON.parse(saved[".json"]).synth, "piano");
+  assert.equal(JSON.parse(Buffer.from(wrote.o["piece.json"], "base64")).tracks[0].instrument.synth, "piano"); assert.equal(JSON.parse(Buffer.from(wrote.o["Idea 1 sound.json"], "base64")).synth, "piano");
   step(`the files are good (${(frames / rate).toFixed(1)} s, peak ${peak.toFixed(2)}, first sound at ${((first / rate) * 1000).toFixed(0)} ms)`);
 
   // Kept ideas are still there after a reload.
+  // Shortcuts, the metronome over playback, and playing over it.
+  await page.evaluate(() => { const f = window.flowstation; f.bar.show(f.ideas.list[0]); window.hits = []; f.click.hit = (w, first) => window.hits.push(first); });
+  await page.waitForFunction(() => window.flowstation.engine.other, null, { timeout: 60000 });
+  await page.keyboard.press("ArrowDown"); assert.ok(await page.evaluate(() => document.getElementById("bar").classList.contains("slim") && document.querySelector(".strip").offsetHeight === 20));
+  await page.screenshot({ path: path.join(out, "11-slim.png") });
+  await page.keyboard.press("ArrowUp");
+  // A piece with a known beat, from a MIDI file.
+  await page.evaluate(async () => {
+    const f = window.flowstation, v = (n) => (n > 127 ? [(n >> 7) | 128, n & 127] : [n]), ev = [0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20]; let gap = 0;
+    for (let i = 0; i < 120; i++) { ev.push(...v(gap), 0x90, 60 + (i % 8), 90, ...v(200), 0x80, 60 + (i % 8), 0); gap = 40; }
+    ev.push(0, 0xff, 0x2f, 0); const m = new Uint8Array([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0, 0x4d, 0x54, 0x72, 0x6b, 0, 0, ev.length >> 8, ev.length & 255, ...ev]);
+    f.bar.hide(); await f.openAll([["Two four.mid", m]]); window.midiBytes = m;
+  });
+  await page.waitForFunction(() => window.flowstation.bar.tempo?.bpm === 120);
+  assert.equal(await page.evaluate(() => window.flowstation.bar.idea.name), "Two four");
+  await page.keyboard.press("KeyR"); await page.keyboard.press("Space");
+  await page.waitForFunction(() => window.hits.length >= 3, null, { timeout: 20000 });
+  assert.equal(await page.evaluate(() => window.hits[0]), true, "the first beat of the bar");
+  await page.keyboard.press("KeyQ"); assert.ok(await page.evaluate(() => window.flowstation.bar.heard === "steady" && !!window.flowstation.ideas.playing), "swapped without stopping");
+  await page.keyboard.press("KeyQ");
+  await page.evaluate(() => sendMidi(0x90, 72, 80));
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector("#bar .main")).opacity) < 0.05, null, { timeout: 15000 });
+  const over = await page.evaluate(() => ({ going: !!window.flowstation.ideas.playing, strip: getComputedStyle(document.querySelector("#bar .strip")).opacity, save: getComputedStyle(document.querySelector("#bar .main")).opacity, caught: window.flowstation.tracker.current?.events.length }));
+  assert.ok(over.going && Number(over.strip) > 0.7 && Number(over.save) < 0.1 && over.caught === 1, JSON.stringify(over));
+  await page.screenshot({ path: path.join(out, "12-over.png") });
+  await page.evaluate(() => { sendMidi(0x80, 72, 0); document.body.classList.remove("playing"); });
+  await page.keyboard.press("Space"); const paused = await head(); await page.waitForTimeout(150);
+  assert.ok(await page.evaluate(() => !window.flowstation.ideas.playing) && paused > 0.3 && (await head()) === paused, `Space pauses where it is (${paused})`);
+  await page.keyboard.press("ArrowLeft"); assert.ok(Math.abs((await head()) % 2) < 0.01, "back to a bar line");
+  // A MIDI file dropped while it's open is heard against it.
+  await page.evaluate(async () => { const m = window.midiBytes.slice(); m[29] = 100; await window.flowstation.openAll([["changed.mid", m]]); });
+  assert.deepEqual(await page.evaluate(() => { const b = window.flowstation.bar; return [b.heard, b.ways(), window.flowstation.ideas.list.length]; }), ["file", ["mine", "steady", "file"], 2]);
+  await page.evaluate(() => { const f = window.flowstation; f.bar.hide(); f.ideas.remove(f.ideas.list.find((i) => i.name === "Two four")); delete f.click.hit; f.ideas.clicking = false; localStorage.removeItem("flowstation:clicking"); localStorage.removeItem("flowstation:holdTempo"); });
+  step("the window: shortcuts, metronome, playing over it, and a file to compare");
   // Left alone it goes dark and stops painting; a note wakes it, and is kept.
   await page.evaluate(() => { const f = window.flowstation; f.sleep.after = 0.4; });
   await page.waitForFunction(() => !window.flowstation.painting, null, { timeout: 30000 });
@@ -150,8 +185,8 @@ const step = (s) => console.log("·", s);
   const downloads = [];
   page.on("download", (d) => downloads.push(d.suggestedFilename()));
   assert.ok(await page.evaluate(async () => { const f = window.flowstation; await f.ideas.folder.useDownloads(); return f.ideas.save(f.ideas.list[0]); }));
-  for (let i = 0; i < 50 && downloads.length < 3; i++) await page.waitForTimeout(100);
-  assert.equal(downloads.length, 3, downloads.join());
+  for (let i = 0; i < 50 && downloads.length < 1; i++) await page.waitForTimeout(100);
+  assert.deepEqual(downloads, ["Idea 1.zip"]);
   step("Downloads works without a folder");
   step("a saved folder is only read when saving, and let go of if that fails");
   // An idea with a beat that wanders and slows at the end: its tempo is found, and it can be held steady.
@@ -169,7 +204,7 @@ const step = (s) => console.log("·", s);
   await page.waitForFunction(() => /BPM/.test(document.querySelector(".tempo").textContent), null, { timeout: 20000 });
   const row = await page.locator(".tempo").textContent();
   assert.match(row, /^9[5-7] BPM/); assert.match(row, /slows at the end/);
-  assert.equal(await page.getByRole("button", { name: "As played" }).getAttribute("aria-pressed"), "true");
+  assert.equal(await page.getByRole("button", { name: "My timing" }).getAttribute("aria-pressed"), "true");
   await page.getByRole("button", { name: "Steady", exact: true }).click();
   await page.waitForFunction(() => window.swaying.steady && document.querySelector('.tempo [aria-pressed="true"]').textContent === "Steady");
   await page.screenshot({ path: path.join(out, "8-tempo.png") });
@@ -180,13 +215,26 @@ const step = (s) => console.log("·", s);
     return { even: Math.max(...even) - Math.min(...even), own: Math.max(...own) - Math.min(...own), n, at };
   });
   assert.ok(held.even < held.own * 0.55, JSON.stringify(held)); assert.ok(held.at > 0.3 && held.at < 6, `the playhead follows (${held.at})`);
-  downloads.length = 0;
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.waitForFunction(() => !window.flowstation.bar.idea, null, { timeout: 60000 });
-  for (let i = 0; i < 50 && downloads.length < 3; i++) await page.waitForTimeout(100);
-  assert.ok(downloads.length === 3 && downloads.every((n) => / 9[5-7] BPM\./.test(n)), downloads.join());
-  await page.evaluate(() => { const { ideas } = window.flowstation; ideas.remove(window.swaying); localStorage.removeItem("flowstation:holdTempo"); });
+  // Saved, it opens again as it was, with the saved file to hear against it.
+  const files = await page.evaluate(async () => {
+    const f = window.flowstation, i = window.swaying, folder = f.ideas.folder; let got = null;
+    const write = folder.write; folder.write = async (n, id, l) => { got = l.map(([m, b]) => [`${n}/${m}`, b]); return ""; }; await f.ideas.save(i); folder.write = write;
+    window.savedFiles = got; f.bar.hide(); f.ideas.remove(i); return got.map(([n]) => n);
+  });
+  assert.equal(files.length, 5); assert.ok(files.some((n) => / steady 9[5-7] BPM\.mid$/.test(n)) && files.some((n) => / steady 9[5-7] BPM\.wav$/.test(n)), files.join());
+  await page.evaluate(() => { const { ideas } = window.flowstation; localStorage.removeItem("flowstation:holdTempo"); });
   step(`the tempo is found and held (${row.match(/\d+ BPM/)[0]}, unevenness ${(held.own * 1000).toFixed(0)} to ${(held.even * 1000).toFixed(0)} ms)`);
+  const reopened = await page.evaluate(async () => {
+    const f = window.flowstation, sound = f.ideas.list[0].sound, was = window.swaying, i = await f.ideas.open(window.savedFiles, { sound });
+    f.bar.comparing = true; f.bar.show(i); await f.ideas.tempo(i); await new Promise((r) => setTimeout(r, 300));
+    const out = { same: JSON.stringify(i.events) === JSON.stringify(was.events) && i.from === was.from && i.to === was.to && i.name === was.name, steady: i.steady, file: i.file?.file, ways: f.bar.ways(), list: f.ideas.list.length };
+    const twice = await f.ideas.open(window.savedFiles, { sound }); out.once = twice === f.ideas.list.find((x) => x.id === twice.id) && f.ideas.list.length; return out;
+  });
+  assert.ok(reopened.same && reopened.steady && / steady /.test(reopened.file) && reopened.ways.length === 3, JSON.stringify(reopened));
+  await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(out, "13-compare.png") });
+  await page.evaluate(() => { const f = window.flowstation, i = f.bar.idea; f.bar.comparing = false; localStorage.removeItem("flowstation:comparing"); f.bar.hide(); while (f.ideas.list.length > 1) f.ideas.remove(f.ideas.list.find((x) => x.name.startsWith(i.name))); });
+  step("a saved piece opens again just as it was");
   await page.setViewportSize({ width: 390, height: 780 });
   await page.waitForFunction(() => /ready/.test(document.getElementById("load").textContent), null, { timeout: 60000 });
   await page.waitForTimeout(600);
@@ -249,6 +297,7 @@ const step = (s) => console.log("·", s);
   await page.waitForTimeout(1800);
   await page.screenshot({ path: path.join(out, "7-phone-kept.png") });
   // The lake gives way when the sound drops out.
+  await page.waitForFunction(() => !window.flowstation.engine.making || (window.flowstation.engine.other && !(window.flowstation.engine.excused > 0)), null, { timeout: 60000 });   // the second piano's start is excused
   const gave = await page.evaluate(async () => {
     await new Promise((r) => setTimeout(r, 5000));
     const f = window.flowstation, c = f.engine.ctx, n = f.engine.dropouts?.count;

@@ -160,7 +160,22 @@ export function readTempo(events, times = 1) {
   return whole(T, { sure: each < 0.85 });
 }
 
-// In words, for the bar. at(beat) gives the time to show.
+// The same for beats that are known rather than listened for: a metronome that
+// was running, or a file's own tempo. beats are on the idea's clock, and may
+// not reach as far as its ends.
+export function givenTempo(beats, from, to, times = 1) {
+  if (!beats || beats.length < 2) return null;
+  const T = beats.map((t) => t - from), first = T[1] - T[0], last = T.at(-1) - T.at(-2);
+  while (T[0] > 0.02) T.unshift(T[0] - first);
+  while (T.length > 2 && T[1] <= 0.02) T.shift();
+  while (T.at(-1) < to - from) T.push(T.at(-1) + last);
+  while (T.length > 3 && T.at(-2) >= to - from) T.pop();
+  if (T.length < 3) T.push(T.at(-1) + last);
+  const all = times === 2 ? T.slice(0, -1).flatMap((t, i) => [t, (t + T[i + 1]) / 2]).concat(T.at(-1)) : times === 0.5 && T.length > 5 ? T.filter((_, i) => i % 2 === 0) : T;
+  return whole(all, { sure: true });
+}
+
+// In words, for the window. at(beat) gives the time to show.
 export function changes(tempo, at) {
   const last = tempo.beats.length - 1, out = [];
   for (const p of tempo.parts) {
