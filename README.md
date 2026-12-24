@@ -1,3 +1,98 @@
 # flowStation
 
-A place to play. What you play is caught; what you like, you keep.
+A place to play. You choose the weather, a painted lake opens, and what you play
+moves it. Everything is caught as you go; when you like something, you keep it,
+and it's yours as audio, MIDI and the piano's preset.
+
+- **Play it:** `main` is at <https://10d6.github.io/flowstation/>, and each PR
+  at `https://10d6.github.io/flowstation/pr/<number>/` (linked on the PR). Pages
+  has to be turned on once: Settings → Pages → Deploy from a branch →
+  `gh-pages` / root.
+- **With:** a MIDI keyboard (Chrome, Edge or Firefox), the computer keyboard
+  (A–K play, Z/X octave, C/V touch, B/N/M pedals), or by touching the water.
+
+## Keeping an idea
+
+There's no record button. Playing is caught as notes and splits into phrases
+where you pause. **Keep** (the button, the space bar, or a key, pad or pedal you
+choose in Setup) keeps the phrase you just played, and a bar shows its notes:
+
+- **Play anything and the bar goes away.** The idea is kept as it is.
+- **Keep again** starts it a phrase earlier, as often as you like.
+- **The amber bars** are its start and end; they land on notes. What came before
+  is there, dimmed, and nothing outside the bars is thrown away.
+- **A click** anywhere else moves the playhead, before the start too.
+- **Save** writes a 24-bit WAV, a MIDI file and the preset (which the Piano
+  plugin can import) into a folder you choose once, or to Downloads. (Chrome
+  won't open Desktop or Downloads themselves to a page; a folder inside is fine.)
+
+Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
+
+## How it works
+
+| | |
+|---|---|
+| `web/js/phrases.js` | capture: notes into phrases, phrases into ideas, cutting |
+| `web/js/feel.js` | playing into weather: how busy, how open, how warm |
+| `web/js/world/` | the lake, drawn two ways: painted (`lake.js`, `shaders.js`) and as a photograph (`photo.js`, `photo-shaders.js`). They share the weather (`moods.js`) and the willow and reeds (`plants.js`) |
+| `web/js/engine.js` | the instrument: live, and playing ideas back, in synthkit's AudioWorklet; rendered to audio in a worker (`web/engine/render.js`) only while saving |
+| `web/js/detail.js` | how richly to paint: four levels, or Auto |
+| `web/js/bar.js`, `strip.js` | what Keep shows, the same in every world |
+| `web/js/tempo.js` | the beat in free playing, and holding it steady (runs in `tempo-worker.js`) |
+| `web/js/ideas.js`, `shelf.js`, `folder.js` | playing back, storing and saving ideas |
+| `web/js/input.js`, `main.js` | the ways to play, the page |
+| `instruments/piano` | [10d6/piano](https://github.com/10d6/piano), pinned; its own synthkit supplies the build and the worklet |
+
+Only notes are recorded, never audio: an idea is played again through the same
+piano when you want to hear or save it. The lake is brush strokes, each fixed to
+something in the scene (a cloud, a fir, a patch of water, a ring), so
+they travel with it, and each leaves its thickness for the light to catch. Notes act at once, wind and light over seconds, the time of day
+over minutes.
+
+The photograph is worked out rather than pictured: light scattered by air, clouds
+with depth, mountains, and water that carries real waves, so a click, or
+a note in the rain, makes rings that cross and bend the light. At night the stars are
+real ones, down to magnitude 7.2 (`stars.js`, made by `tools/stars.mjs` from d3-celestial's
+catalogue), with the Milky Way behind them. The sky turns faster as you play, on an axis
+chosen to keep the Milky Way in view. The mountains are drawn once, in small pieces, before it appears.
+The two looks are chosen on the first page or under Weather, and each keeps its own detail.
+
+The sun and moon can be to the side, behind you, behind cloud or ahead (Weather).
+Notes a second set the pace of the weather: play fast and the wind gets up and the
+clouds race.
+
+**Tempo** is worked out when an idea is kept: where each beat fell, which changes of
+tempo were meant (far enough, one way, and fast enough) and which were drift. An idea is
+saved as played, or Steady: drift taken out, meant changes and the feel between beats
+kept. The recording itself is never changed. The MIDI file carries the tempo either way,
+so notes land on the bar lines, and the file's name says the BPM.
+
+**Detail** (Setup) is Light, Medium, High, Ultra or Auto. Auto starts modestly and
+steps up while there's time to spare; late frames or a sound dropout bring it down.
+Thirty frames a second is enough: a card that can't paint for every refresh paints
+for every other one, steadily. Between levels the old picture melts into
+the new one.
+
+## Building
+
+```
+git clone --recursive https://github.com/10d6/flowstation && cd flowstation
+instruments/piano/synthkit/tools/ci/deps.sh web   # once (Ubuntu)
+tools/build.sh                                    # → dist/ ("page" skips the piano)
+python3 -m http.server -d dist                    # needs a server, not file://
+node --test tests/*.test.mjs                      # the musical logic
+node tests/browser.cjs                            # the whole thing, in Chromium
+```
+
+To move to a newer Piano: `git -C instruments/piano checkout <commit>`, then
+`git submodule update --init --recursive`, and commit.
+
+## Credits
+
+The pianos are modelled from recordings: the Salamander Grand Piano V3 by
+Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), The
+bitKlavier Grand by Daniel Trueman and others
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), prepared piano
+samples by Kurt James Werner (CC BY 3.0), the University of Iowa Musical
+Instrument Samples and the Versilian Community Sample Library. What was changed,
+and the details: [Piano's README](https://github.com/10d6/piano#measurement-data).

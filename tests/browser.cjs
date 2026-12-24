@@ -1,0 +1,239 @@
+// Plays the built page in headless Chromium: sound comes out, phrases form,
+// Keep keeps the right one, it plays back and its files are good.
+//   node tests/browser.cjs [dist] [test-out]
+const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert/strict");
+let pw; try { pw = require("playwright"); } catch { pw = require("/opt/npm-tools/node_modules/playwright"); }
+const dist = path.resolve(process.argv[2] || "dist"), out = path.resolve(process.argv[3] || "test-out");
+fs.mkdirSync(out, { recursive: true });
+const types = { ".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json" };
+const server = http.createServer((q, r) => {
+  const f = path.join(dist, decodeURI(q.url.split("?")[0]).replace(/^\/preview\//, "/").replace(/\/$/, "/index.html"));
+  fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); r.end(e ? "" : d); });
+});
+const step = (s) => console.log("·", s);
+(async () => {
+  await new Promise((r) => server.listen(0, r));
+  const url = `http://localhost:${server.address().port}/preview/`;   // in a folder, as on Pages
+  const exe = "/opt/pw-browsers/chromium";
+  const browser = await pw.chromium.launch({ ...(fs.existsSync(exe) ? { executablePath: exe } : { channel: "chromium" }),   // the full browser: its headless shell closed itself on reload in CI
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=user-gesture-required"] });
+  const page = await browser.newPage({ viewport: { width: 960, height: 560 }, acceptDownloads: true });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !/favicon/.test(m.text())) errors.push(m.text()); });
+  // A MIDI keyboard to play.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("flowstation:detail")) localStorage.setItem("flowstation:detail", '"light"');   // no graphics card here
+    if (!localStorage.getItem("flowstation:look")) localStorage.setItem("flowstation:look", '"painted"');   // the quicker one
+    const port = { id: "test", name: "Test keyboard", state: "connected", onmidimessage: null };
+    window.sendMidi = (...d) => port.onmidimessage({ data: new Uint8Array(d), timeStamp: performance.now() });
+    window.midiReady = () => !!port.onmidimessage;
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([["test", port]]), onstatechange: null });
+  });
+  await page.goto(url);
+  await page.waitForFunction(() => /ready/.test(document.getElementById("load").textContent), null, { timeout: 60000 });
+  await page.screenshot({ path: path.join(out, "1-welcome.png") });
+  await page.getByRole("button", { name: /Soothing/ }).click();
+  await page.waitForFunction(() => document.getElementById("welcome").classList.contains("gone") && window.midiReady(), null, { timeout: 60000 });
+  step("the piano starts from the first click");
+
+  await page.evaluate(() => { const f = window.flowstation, a = (window.meter = f.engine.ctx.createAnalyser()); a.fftSize = 8192; f.engine.out.connect(a);
+    window.peak = () => { const d = new Float32Array(8192); a.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); };
+    window.phrase = async (notes, len = 220, gap = 260) => { for (const n of notes) { sendMidi(0x90, n, 88); await new Promise((r) => setTimeout(r, len)); sendMidi(0x80, n, 60); await new Promise((r) => setTimeout(r, gap - len)); } }; f.tracker.pause = 2; });
+  await page.evaluate(() => { sendMidi(0x90, 60, 100); sendMidi(0x90, 64, 100); sendMidi(0x90, 67, 100); });
+  let live = 0;
+  for (let i = 0; i < 20 && live <= 0.01; i++) { await page.waitForTimeout(100); live = await page.evaluate(() => window.peak()); }
+  assert.ok(live > 0.01, `sound comes out (peak ${live})`);
+  assert.ok(await page.evaluate(() => document.body.classList.contains("playing")), "the controls step aside");
+  await page.waitForFunction(() => ["controls", "keep"].every((id) => getComputedStyle(document.getElementById(id)).opacity === "0"), null, { timeout: 8000 });
+  await page.screenshot({ path: path.join(out, "2-playing.png") });
+  await page.evaluate(() => { for (const n of [60, 64, 67]) sendMidi(0x80, n, 60); });
+  step(`sound comes out (peak ${live.toFixed(2)})`);
+
+  await page.waitForFunction(() => window.flowstation.tracker.phrases.length === 1, null, { timeout: 15000 });
+  await page.evaluate(() => window.phrase([48, 50, 52]));
+  await page.waitForFunction(() => window.flowstation.tracker.phrases.length === 2, null, { timeout: 15000 });
+  await page.evaluate(() => window.phrase([72, 74, 76, 79]));
+  await page.keyboard.press("Space");
+  let got = await page.evaluate(() => { const i = window.flowstation.ideas.list; return { n: i.length, notes: i[0]?.events.filter(([t, b]) => (b[0] & 0xf0) === 0x90 && t >= i[0].from - 1e-3).map(([, b]) => b[1]) }; });
+  assert.deepEqual(got, { n: 1, notes: [72, 74, 76, 79] });
+  step("Keep takes the last phrase and nothing before it");
+  await page.keyboard.press("Space");
+  got = await page.evaluate(() => { const i = window.flowstation.ideas.list; return { n: i.length, notes: i[0].events.filter(([t, b]) => (b[0] & 0xf0) === 0x90 && t >= i[0].from - 1e-3).map(([, b]) => b[1]) }; });
+  assert.deepEqual(got, { n: 1, notes: [48, 50, 52, 72, 74, 76, 79] });
+  step("Keep again reaches back a phrase");
+
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(out, "3-kept.png") });
+  assert.ok(await page.locator("#bar").isVisible(), "the bar shows what was kept");
+
+  // The strip: a click moves the playhead and nothing else, before the start too.
+  const ends = () => page.evaluate(() => { const i = window.flowstation.bar.idea; return [i.from, i.to]; }), head = () => page.evaluate(() => window.flowstation.bar.strip.at);
+  const was = await ends(), box = await page.locator(".strip").boundingBox();
+  const mid = async (k) => { const a = await page.locator(".grip.from").boundingBox(), b = await page.locator(".grip.to").boundingBox(); return a.x + 11 + (b.x - a.x) * k; };
+  await page.mouse.click(await mid(0.5), box.y + 30);
+  assert.deepEqual(await ends(), was);
+  const there = await head();
+  assert.ok(there > was[0] && there < was[1], `playhead at ${there}`);
+  await page.mouse.click(box.x + 16, box.y + 30);
+  assert.ok((await head()) < was[0], "the playhead goes before the start");
+  assert.deepEqual(await ends(), was);
+  // Just before the idea's start, listening all the while (this machine may be slow to paint).
+  await page.evaluate(() => { const b = window.flowstation.bar; b.strip.head(b.idea.from - 0.3); window.most = 0; setInterval(() => { if (window.flowstation.ideas.playing) window.most = Math.max(window.most, window.peak()); }, 20); });
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForFunction(() => window.most > 0.01, null, { timeout: 20000, polling: 100 }).catch(() => {});
+  const back = await page.evaluate(() => window.most);
+  assert.ok(back > 0.01, `it plays from the playhead (peak ${back})`);
+  assert.equal(await page.evaluate(() => window.flowstation.tracker.current), null, "playback isn't captured");
+  step("a click moves the playhead; it plays from there, at once");
+  // Dragging a bar trims.
+  await page.evaluate(() => window.flowstation.ideas.stop());
+  const far = await mid(0.6), grip = await page.locator(".grip.from").boundingBox();
+  await page.mouse.move(grip.x + 11, grip.y + 30); await page.mouse.down(); await page.mouse.move(far, box.y + 30, { steps: 5 }); await page.mouse.up();
+  const cut = await ends();
+  assert.ok(cut[0] > was[0] + 0.2 && cut[1] === was[1], `the start moved (${was} to ${cut})`);
+  step("dragging a bar moves the start");
+
+  // Playing puts the bar away; Keep brings it back without reaching further.
+  await page.evaluate(() => { sendMidi(0x90, 50, 70); });
+  assert.ok(!(await page.locator("#bar").isVisible()), "playing puts the bar away");
+  await page.evaluate(() => { sendMidi(0x80, 50, 0); });
+  await page.waitForFunction(() => !window.flowstation.tracker.current);
+  assert.equal(await page.locator('[data-panel="ideas"]').textContent(), "Ideas");
+  await page.locator('[data-panel="ideas"]').click();
+  await page.screenshot({ path: path.join(out, "4-ideas.png") });
+  await page.locator(".shelf .open").first().click();
+  assert.deepEqual(await ends(), cut);
+  step("playing puts the bar away; the idea is on the shelf as it was left");
+
+  // Saving goes to the folder, once chosen, without overwriting.
+  assert.equal(await page.evaluate(async () => { const root = await navigator.storage.getDirectory(); window.dir = await root.getDirectoryHandle("Ableton", { create: true }); window.asked = 0; window.showDirectoryPicker = async () => { window.asked++; return window.dir; }; return window.flowstation.ideas.folder.can; }), true);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForFunction(() => !window.flowstation.bar.idea, null, { timeout: 60000 });
+  await page.evaluate(() => { const f = window.flowstation; f.bar.show(f.ideas.list[0]); });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForFunction(() => !window.flowstation.bar.idea, null, { timeout: 60000 });
+  const wrote = await page.evaluate(async () => { const o = {}; for await (const [n, f] of window.dir.entries()) { const b = new Uint8Array(await (await f.getFile()).arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); o[n] = btoa(s); } return { o, asked: window.asked }; });
+  assert.equal(wrote.asked, 1);
+  assert.equal(Object.keys(wrote.o).length, 6, Object.keys(wrote.o).join());
+  const saved = {};
+  for (const [n, d] of Object.entries(wrote.o)) { fs.writeFileSync(path.join(out, n), Buffer.from(d, "base64")); saved[path.extname(n)] = Buffer.from(d, "base64"); }
+  assert.deepEqual(Object.keys(saved).sort(), [".json", ".mid", ".wav"]);
+  assert.equal(await page.evaluate(() => window.flowstation.engine.worker), null, "the renderer goes away again");
+  const wav = saved[".wav"], rate = wav.readUInt32LE(24), frames = (wav.length - 44) / 6;
+  let peak = 0, first = -1;
+  for (let i = 0; i < frames; i++) { const v = Math.abs(wav.readIntLE(44 + i * 6, 3)) / 8388608; if (v > peak) peak = v; if (first < 0 && v > 0.002) first = i; }
+  assert.ok(peak > 0.01 && peak < 1, `WAV level (${peak})`);
+  assert.ok(first / rate < 0.05, `the WAV starts on the first note (${first / rate}s)`);
+  assert.equal(saved[".mid"].toString("latin1", 0, 4), "MThd");
+  assert.equal(JSON.parse(saved[".json"]).synth, "piano");
+  step(`the files are good (${(frames / rate).toFixed(1)} s, peak ${peak.toFixed(2)}, first sound at ${((first / rate) * 1000).toFixed(0)} ms)`);
+
+  // Kept ideas are still there after a reload.
+  await page.reload();
+  await page.evaluate(() => window.flowstation.ideas.loaded);
+  assert.equal(await page.evaluate(() => window.flowstation.ideas.list.length), 1);
+  step("ideas survive a reload");
+  // If reading the folder back ever took the page down, it's let go of and asked for again.
+  const again = await page.evaluate(async () => { const f = window.flowstation.ideas.folder, name = f.name; localStorage.setItem("flowstation:recalling", "true"); await f.recall(); return [name, f.name, f.handle, localStorage.getItem("flowstation:recalling")]; });
+  assert.deepEqual(again, ["Ableton", "", null, "false"]);
+  const downloads = [];
+  page.on("download", (d) => downloads.push(d.suggestedFilename()));
+  assert.ok(await page.evaluate(async () => { const f = window.flowstation; await f.ideas.folder.useDownloads(); return f.ideas.save(f.ideas.list[0]); }));
+  for (let i = 0; i < 50 && downloads.length < 3; i++) await page.waitForTimeout(100);
+  assert.equal(downloads.length, 3, downloads.join());
+  step("Downloads works without a folder");
+  step("a saved folder is only read when saving, and let go of if that fails");
+  // An idea with a beat that wanders and slows at the end: its tempo is found, and it can be held steady.
+  await page.evaluate(() => {
+    const f = window.flowstation, events = []; let t = 0;
+    for (let i = 0; i <= 64; i++) {
+      const beat = i / 2, ps = beat % 4 === 0 ? [36, 60, 67] : beat % 1 ? [62 + (i % 5) * 2] : [48, 64], v = beat % 4 === 0 ? 88 : beat % 1 ? 52 : 68;
+      for (const p of ps) events.push([t, [0x90, p, v]], [t + 0.24, [0x80, p, 0]]);
+      t += (60 / 96 / 2) * (1 + 0.035 * Math.sin(i / 7)) * (beat > 27 ? 1 + 0.12 * (beat - 27) : 1);
+    }
+    events.sort((a, b) => a[0] - b[0]);
+    const idea = { events, before: [], starts: [0], from: 0, to: events.at(-1)[0], length: events.at(-1)[0], sound: f.ideas.list[0].sound };
+    f.ideas.add(idea); f.bar.show(idea); window.swaying = idea;
+  });
+  await page.waitForFunction(() => /BPM/.test(document.querySelector(".tempo").textContent), null, { timeout: 20000 });
+  const row = await page.locator(".tempo").textContent();
+  assert.match(row, /^9[5-7] BPM/); assert.match(row, /slows at the end/);
+  assert.equal(await page.getByRole("button", { name: "As played" }).getAttribute("aria-pressed"), "true");
+  await page.getByRole("button", { name: "Steady", exact: true }).click();
+  await page.waitForFunction(() => window.swaying.steady && document.querySelector('.tempo [aria-pressed="true"]').textContent === "Steady");
+  await page.screenshot({ path: path.join(out, "8-tempo.png") });
+  const held = await page.evaluate(async () => {
+    const { ideas } = window.flowstation, i = window.swaying, gaps = () => { const o = [...new Set(ideas.playing.events.filter(([, b]) => b[0] === 0x90).map(([t]) => t))]; return o.slice(1, 40).map((t, k) => t - o[k]); };
+    ideas.play(i); const even = gaps(), n = ideas.playing.events.length; await new Promise((r) => setTimeout(r, 700)); const at = ideas.time; ideas.stop();
+    i.steady = false; ideas.play(i); const own = gaps(); ideas.stop(); i.steady = true;
+    return { even: Math.max(...even) - Math.min(...even), own: Math.max(...own) - Math.min(...own), n, at };
+  });
+  assert.ok(held.even < held.own * 0.55, JSON.stringify(held)); assert.ok(held.at > 0.3 && held.at < 6, `the playhead follows (${held.at})`);
+  downloads.length = 0;
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForFunction(() => !window.flowstation.bar.idea, null, { timeout: 60000 });
+  for (let i = 0; i < 50 && downloads.length < 3; i++) await page.waitForTimeout(100);
+  assert.ok(downloads.length === 3 && downloads.every((n) => / 9[5-7] BPM\./.test(n)), downloads.join());
+  await page.evaluate(() => { const { ideas } = window.flowstation; ideas.remove(window.swaying); localStorage.removeItem("flowstation:holdTempo"); });
+  step(`the tempo is found and held (${row.match(/\d+ BPM/)[0]}, unevenness ${(held.own * 1000).toFixed(0)} to ${(held.even * 1000).toFixed(0)} ms)`);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.waitForFunction(() => /ready/.test(document.getElementById("load").textContent), null, { timeout: 60000 });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(out, "6-phone.png") });
+  // Every level paints, and melts into the next.
+  const errorsBefore = errors.length;
+  for (const l of ["medium", "high", "ultra", "light"]) await page.evaluate(async (l) => { const f = window.flowstation; f.detail.choose(l); f.world.draw(); if (f.world.gl.getError()) throw new Error(`WebGL error at ${l}`); }, l);
+  assert.equal(errors.length, errorsBefore);
+  step("every level of detail paints");
+  // The photograph, and back. (Slow here: there's no graphics card.)
+  await page.evaluate(() => window.flowstation.setLook("photo"));
+  await page.waitForFunction(() => window.flowstation.world.ready && document.querySelectorAll("#world canvas").length === 1, null, { timeout: 280000 });
+  await page.evaluate(() => { const f = window.flowstation; if (f.world.constructor.name !== "Photo") throw new Error("not the photograph"); f.world.note(60, 90, null, 1); if (f.world.ripples.some((r) => r.level > 0)) throw new Error("a splash with no rain");
+    f.world.setMood("still"); f.world.now.day = 1; const was = f.world.sky; f.feel.pace = 1; for (let i = 0; i < 30; i++) f.world.step(0.1, f.feel); const fast = f.world.sky - was; if (!(fast > 0.02 && fast < 0.1)) throw new Error(`the sky turned ${fast}`); });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(out, "5-photo.png") });
+  assert.equal(await page.evaluate(() => window.flowstation.world.gl.getError()), 0);
+  await page.evaluate(() => window.flowstation.setLook("painted"));
+  await page.waitForFunction(() => document.querySelectorAll("#world canvas").length === 1 && window.flowstation.world.ready, null, { timeout: 120000 });
+  assert.deepEqual(errors, []);
+  step("the photograph develops, and gives way to the painting again");
+  // A note leaves dry water alone, in either look; a click, or a note in the rain, doesn't.
+  await page.evaluate(() => {
+    const w = window.flowstation.world, hit = (at, storm) => { for (const r of w.ripples) r.level = 0; w.now.storm = storm; w.note(60, 90, at, 1); return w.ripples.some((r) => r.level > 0); };
+    if (hit(null, 0) || !hit({ x: 0.5, y: 0.2 }, 0) || !hit(null, 0.85)) throw new Error("the water answers the wrong things");
+    w.now.storm = 0; for (const r of w.ripples) r.level = 0;
+  });
+  // The light can be put to the side, behind, or behind cloud, in either look.
+  await page.evaluate(() => { const f = window.flowstation; for (const l of ["behind", "cloud", "ahead", "side"]) { f.world.settings.light = l; f.world.step(5, f.feel); f.world.draw(); } if (Math.abs(f.world.now.turn - 1) > 0.1) throw new Error("the light didn't move"); });
+  // Changing your mind before it's ready, and a card that can't do it, both leave the painting up.
+  await page.evaluate(() => { const f = window.flowstation; f.was = f.world; f.setLook("photo"); f.setLook("painted"); if (f.world !== f.was) throw new Error("the painting was lost"); });
+  await page.evaluate(() => {
+    const f = window.flowstation, get = WebGL2RenderingContext.prototype.getExtension;
+    WebGL2RenderingContext.prototype.getExtension = function (n) { return n === "EXT_color_buffer_float" ? null : get.call(this, n); };
+    f.setLook("photo"); WebGL2RenderingContext.prototype.getExtension = get;
+    if (f.world !== f.was || document.querySelectorAll("#world canvas").length !== 1) throw new Error("the painting was lost");
+  });
+  assert.equal(errors.filter((e) => !/can't draw the photograph/.test(e)).length, 0); errors.length = 0;
+  step("the painting stays if the photograph can't be drawn");
+  await page.getByRole("button", { name: /Still/ }).click();
+  await page.waitForFunction(() => document.getElementById("welcome").classList.contains("gone"), null, { timeout: 60000 });
+  await page.evaluate(() => { const f = window.flowstation; f.bar.show(f.ideas.list[0]); });
+  await page.waitForTimeout(1800);
+  await page.screenshot({ path: path.join(out, "7-phone-kept.png") });
+  // The lake gives way when the sound drops out.
+  const gave = await page.evaluate(async () => {
+    await new Promise((r) => setTimeout(r, 5000));
+    const f = window.flowstation, c = f.engine.ctx, n = f.engine.dropouts?.count;
+    if (n === undefined) return null;   // an older Chromium, without a count
+    f.detail.choose("auto", 2); f.detail.frame = () => {};   // only the sound can bring it down
+    await c.audioWorklet.addModule("data:text/javascript," + encodeURIComponent('registerProcessor("stall",class extends AudioWorkletProcessor{process(){if(!this.d){this.d=1;const t=Date.now();while(Date.now()-t<200);}return true}})'));
+    new AudioWorkletNode(c, "stall").connect(c.destination);
+    await new Promise((r) => setTimeout(r, 3500));
+    return { more: f.engine.dropouts.count - n, lighter: f.world.level === 1 };
+  });
+  if (gave) { assert.ok(gave.more > 0 && gave.lighter, JSON.stringify(gave)); step("a dropout is noticed, and the lake paints less"); }
+  assert.deepEqual(errors, []);
+  step("no errors on the page");
+  await browser.close(); server.close();
+})().catch((e) => { console.error(e); process.exit(1); });

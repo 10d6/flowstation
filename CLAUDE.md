@@ -1,0 +1,46 @@
+# flowStation: notes for Claude
+
+An inspiration space for someone playing, not editing. The owner plays it from
+the preview link on each PR and gives feedback; Claude writes the code and opens
+PRs. README.md says what it does and how it's put together.
+
+## What to protect
+
+1. **Hands stay on the instrument.** No timeline, no waveform editing, no
+   mixer. A new control has to earn its place; most belong in a panel.
+2. **Nothing good gets lost.** Capture is always on. Cuts only move an idea's
+   ends; the notes around it stay.
+3. **Motion is the quality bar**, more than detail. Nothing jumps: values ease
+   (feel.js), things have weight (springs in lake.js), strokes are fixed to what
+   they paint. A note shows on the next frame.
+4. **Sound comes first.** Nothing the page does may disturb the audio thread.
+   Thirty steady frames a second are enough for the owner; richness comes before sixty.
+   On Auto the scene drops detail by itself when frames are slow or the sound
+   drops out; a level chosen by hand is left alone. Nothing may grow with how long, or how much, someone plays.
+5. **Silence looks beautiful too.** No flashing; honour reduced motion.
+
+## Boundaries
+
+- Controls are the same in every world. Scenery is never something to click; it
+  may react (`kept`). No counts or badges on the menu, and playing always puts
+  the interface away.
+- A world gets `note`, `release`, `setPedal`, `kept` and a `Feel`. It knows nothing of
+  sound or phrases, so a new world touches only `web/js/world/`.
+- Steady is a way of playing an idea back and saving it; its events are never rewritten. It never
+  quantises: only beats move. If the beat isn't clear, say so rather than guess.
+- `phrases.js`, `files.js`, `tempo.js` and `feel.js` have no page code, and have tests.
+- The instrument is used as built: worklet and wasi.js come from the piano's own
+  pinned synthkit, so they always match its WebAssembly. Don't fork them here.
+- New scenery goes in at every level of detail (`LEVELS` in lake.js
+  and photo.js), and should
+  answer the playing somehow: weather, wind, the turning sky. Notes don't touch the
+  water unless it's raining or it was clicked (the owner's choice).
+- A world is also `step`, `draw`, `setDetail`, `takeGpu`, `ready` and `end`. `main.js` fades from one
+  to the next once it's `ready`, playing to both. Slow setting-up goes in `jobs`, a piece a frame.
+- `noise.js` has the same noise in JavaScript and GLSL. Change both or neither.
+
+## Checking
+
+`tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs`.
+Look at the screenshots in `test-out/` after any visual change. The workspace
+has no GPU, so frame times there say nothing about a real one.
