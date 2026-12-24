@@ -45,6 +45,7 @@ const step = (s) => console.log("·", s);
   for (let i = 0; i < 20 && live <= 0.01; i++) { await page.waitForTimeout(100); live = await page.evaluate(() => window.peak()); }
   assert.ok(live > 0.01, `sound comes out (peak ${live})`);
   assert.ok(await page.evaluate(() => document.body.classList.contains("playing")), "the controls step aside");
+  await page.waitForFunction(() => ["controls", "keep"].every((id) => getComputedStyle(document.getElementById(id)).opacity === "0"), null, { timeout: 8000 });
   await page.screenshot({ path: path.join(out, "2-playing.png") });
   await page.evaluate(() => { for (const n of [60, 64, 67]) sendMidi(0x80, n, 60); });
   step(`sound comes out (peak ${live.toFixed(2)})`);
@@ -156,7 +157,7 @@ const step = (s) => console.log("·", s);
   await page.evaluate(() => window.flowstation.setLook("photo"));
   await page.waitForFunction(() => window.flowstation.world.ready && document.querySelectorAll("#world canvas").length === 1, null, { timeout: 280000 });
   await page.evaluate(() => { const f = window.flowstation; if (f.world.constructor.name !== "Photo") throw new Error("not the photograph"); f.world.note(60, 90, null, 1); if (f.world.ripples.some((r) => r.level > 0)) throw new Error("a splash with no rain");
-    f.world.setMood("still"); f.world.now.day = 1; const was = f.world.sky; f.feel.pace = 1; for (let i = 0; i < 30; i++) f.world.step(0.1, f.feel); const fast = f.world.sky - was; if (!(fast > 0.05 && fast < 0.2)) throw new Error(`the sky turned ${fast}`); });
+    f.world.setMood("still"); f.world.now.day = 1; const was = f.world.sky; f.feel.pace = 1; for (let i = 0; i < 30; i++) f.world.step(0.1, f.feel); const fast = f.world.sky - was; if (!(fast > 0.02 && fast < 0.1)) throw new Error(`the sky turned ${fast}`); });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.join(out, "5-photo.png") });
   assert.equal(await page.evaluate(() => window.flowstation.world.gl.getError()), 0);

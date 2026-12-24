@@ -103,7 +103,7 @@ export class Photo {
     this.wind = ease(this.wind, windTo(s, feel) * (this.reduced ? 0.4 : 1), dt, 0.9);
     this.rush = ease(this.rush, feel.pace * feel.pace * (this.reduced ? 0.15 : 1), dt, 0.6);
     // The stars turn too, but as something far heavier: slow to start, slow to stop, and well behind the clouds.
-    this.turning = ease(this.turning, 0.0012 + 0.05 * Math.pow(feel.pace, 1.4), dt, 2.2); this.sky = (this.sky + dt * this.turning * (this.reduced ? 0.15 : 1)) % (Math.PI * 2);
+    this.turning = ease(this.turning, 0.0009 + 0.03 * Math.pow(feel.pace, 1.4), dt, 2.2); this.sky = (this.sky + dt * this.turning * (this.reduced ? 0.15 : 1)) % (Math.PI * 2);
     this.response = feel.response;
     this.glow *= Math.exp(-dt / 2.5); this.shine = ease(this.shine, this.glow, dt, 0.35);
     this.open = clamp((feel.open + 0.3 * this.shine) * (1 - 0.45 * this.now.storm));
