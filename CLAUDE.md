@@ -35,6 +35,7 @@ PRs. README.md says what it does and how it's put together.
   and photo.js), and should
   answer the playing somehow: weather, wind, the turning sky. Notes don't touch the
   water unless it's raining or it was clicked (the owner's choice).
+- The night sky's stars and how they turn are shared (`night.js`). `reach` is how far up a world's view a click plays.
 - A world is also `step`, `draw`, `setDetail`, `takeGpu`, `ready` and `end`. `main.js` fades from one
   to the next once it's `ready`, playing to both. Slow setting-up goes in `jobs`, a piece a frame.
 - `noise.js` has the same noise in JavaScript and GLSL. Change both or neither.

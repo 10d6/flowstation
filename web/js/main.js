@@ -8,6 +8,7 @@ import { Input, keepName } from "./input.js";
 import { Bar } from "./bar.js";
 import { Tracker, slice } from "./phrases.js";
 import { Sleep } from "./sleep.js";
+import { Aurora } from "./world/aurora.js";
 import { Lake } from "./world/lake.js";
 import { LIGHTS, MOODS } from "./world/moods.js";
 import { Photo } from "./world/photo.js";
@@ -36,9 +37,9 @@ function say(text, ms = 2600) { $("toast").textContent = text; $("toast").classL
 let detail = null;
 
 // ---- the world --------------------------------------------------------------
-// The same place, drawn two ways. While one gives way to the other both are
-// played to, so no note goes missing.
-const LOOKS = { painted: { name: "Painted", make: Lake }, photo: { name: "Photograph", make: Photo } };
+// The lake, drawn two ways, and the night sky. While one gives way to another
+// both are played to, so no note goes missing.
+const LOOKS = { painted: { name: "Painted", make: Lake }, photo: { name: "Photograph", make: Photo }, aurora: { name: "Aurora", make: Aurora, night: true } };
 let world = null, leaving = null, look = null;
 // Each look keeps its own detail: the photograph is much the heavier.
 const chosen = (id) => store.get(`detail-${id}`, id === "painted" ? store.get("detail", "auto") : "auto");
@@ -64,18 +65,18 @@ function setLook(id, { keep = true } = {}) {
   detail.choose(chosen(id), store.get(`autoLevel-${id}`, 1));
   world.setDetail(detail.level);
 }
-// Back to the painting if it was the photograph that wouldn't develop.
+// Back to the painting if it was one of the heavier looks that wouldn't start.
 function failed(err, id) {
   console.error(err);
-  if (id === "photo") {
-    if (world?.look === "photo") { drop(world); world = leaving; leaving = null; look = world?.look ?? null; }
+  if (id !== "painted") {
+    if (world?.look === id) { drop(world); world = leaving; leaving = null; look = world?.look ?? null; }
     store.set("look", "painted");
     if (!world) setLook("painted");
     showLooks();
-    return say("This computer can't draw the photograph, so it's the painting for now.", 6000);
+    return say(`This computer can't draw the ${id === "photo" ? "photograph" : "aurora"}, so it's the painting for now.`, 6000);
   }
   drop(world); world = null;
-  $("lead").textContent = "This browser can't draw the lake (it needs WebGL 2), but you can still play and keep ideas.";
+  $("lead").textContent = "This browser can't draw the scene (it needs WebGL 2), but you can still play and keep ideas.";
 }
 // The new picture comes up once it's ready; then the old one goes.
 function handOver() {
@@ -125,7 +126,7 @@ tracker.onEnd = (p) => {
 const input = new Input({ play, keep, note: say });
 input.keepBy = store.get("keepBy", null);
 input.keyboard(() => open);
-input.water($("world"), () => open);
+input.water($("world"), () => open, () => world?.reach);
 input.onMidi = () => { if (panel === "setup") show("setup"); if (input.midi.state === "on") say(`${input.midi.names[0]} is ready`); };
 
 const ideas = new Ideas({
@@ -153,20 +154,20 @@ const CREDITS = () => h("details", {}, h("summary", {}, "Where the pianos come f
 const PANELS = {
   world: () => {
     const s = world?.settings || { ...MOODS[mood] };
-    const day = (v) => (v < 0.2 ? "Morning" : v < 0.5 ? "Gold" : v < 0.8 ? "Dusk" : "Night");
+    const sky = LOOKS[look]?.night, day = (v) => sky ? (v < 0.2 ? "Dusk" : v < 0.5 ? "Nightfall" : v < 0.8 ? "Night" : "Deep night") : (v < 0.2 ? "Morning" : v < 0.5 ? "Gold" : v < 0.8 ? "Dusk" : "Night");
     return [h("h2", {}, "Weather"),
       h("div", { className: "levels", role: "group", "aria-label": "Look" }, Object.entries(LOOKS).map(([id, l]) => h("button", { type: "button", "aria-pressed": String(id === look), onclick: () => { setLook(id); show("world"); } }, l.name))),
       h("h3", {}, "Mood"),
       h("div", { className: "choices" }, Object.entries(MOODS).map(([id, m]) => h("button", { type: "button", "aria-pressed": String(id === mood), onclick: () => { setMood(id); show("world"); } }, m.name))),
-      h("h3", {}, "Sun and moon"),
-      h("div", { className: "levels", role: "group", "aria-label": "Sun and moon" }, Object.entries(LIGHTS).map(([id, l]) => h("button", { type: "button", "aria-pressed": String(id === (s.light || "side")), onclick: () => { s.light = id; store.set("light", id); show("world"); } }, l.name))),
+      sky ? null : h("h3", {}, "Sun and moon"),
+      sky ? null : h("div", { className: "levels", role: "group", "aria-label": "Sun and moon" }, Object.entries(LIGHTS).map(([id, l]) => h("button", { type: "button", "aria-pressed": String(id === (s.light || "side")), onclick: () => { s.light = id; store.set("light", id); show("world"); } }, l.name))),
       h("h3", {}, "Shape it"),
       slider("Time of day", s.day, 0, 1, 0.01, day, (v) => { s.day = v; feel.played = 0; }),
-      slider("Cloud", s.cover, 0, 1, 0.01, pct, (v) => { s.cover = v; s.storm = Math.max(0, (v - 0.7) * 2.8); }),
+      slider("Cloud", s.cover, 0, 1, 0.01, pct, (v) => { s.cover = v; if (!sky) s.storm = Math.max(0, (v - 0.7) * 2.8); }),
       slider("Wind", s.wind, 0, 1, 0.01, pct, (v) => { s.wind = v; }),
       slider("Mist", s.mist, 0, 1, 0.01, pct, (v) => { s.mist = v; }),
       slider("Response", feel.response, 0, 2, 0.05, (v) => (v < 0.2 ? "Faint" : v < 0.75 ? "Gentle" : v < 1.3 ? "Natural" : v < 1.75 ? "Lively" : "Wild"), (v) => { feel.response = v; store.set("response", v); demo(); }),
-      h("p", {}, "How strongly the lake answers your playing: the wind, the clouds and the turning stars, which all quicken with the notes. Move it to see."),
+      h("p", {}, sky ? "How strongly the sky answers your playing: the light each note puts in the curtains, and how fast they move. Move it to see." : "How strongly the lake answers your playing: the wind, the clouds and the turning stars, which all quicken with the notes. Move it to see."),
       h("label", { className: "setting" }, h("span", {}, "The day passes as you play"), h("input", { type: "checkbox", checked: !s.hold, onchange: (e) => { s.hold = !e.target.checked; } }))];
   },
   sound: () => {
@@ -253,9 +254,10 @@ function setSound(p) {
 // ---- coming in --------------------------------------------------------------
 for (const [id, m] of Object.entries(MOODS)) {
   const b = h("button", { type: "button", className: "mood", onclick: () => enter(id), onpointerenter: () => { if (!open) world?.setMood(id); }, onfocus: () => { if (!open) world?.setMood(id); } }, h("b", {}, m.name), h("span", {}, m.about));
+  b.mood = m;
   $("moods").append(b);
 }
-const showLooks = () => $("looks").replaceChildren(...Object.entries(LOOKS).map(([id, l]) => h("button", { type: "button", "aria-pressed": String(id === look), onclick: () => { setLook(id); showLooks(); } }, l.name)));
+const showLooks = () => { for (const b of $("moods").children) b.lastChild.textContent = LOOKS[look]?.night ? b.mood.night : b.mood.about; $("looks").replaceChildren(...Object.entries(LOOKS).map(([id, l]) => h("button", { type: "button", "aria-pressed": String(id === look), onclick: () => { setLook(id); showLooks(); } }, l.name))); };
 
 engine.volume = store.get("volume", 0.9);
 engine.onError = (m) => say(m, 9000);

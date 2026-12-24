@@ -216,6 +216,23 @@ const step = (s) => console.log("·", s);
   });
   // The light can be put to the side, behind, or behind cloud, in either look.
   await page.evaluate(() => { const f = window.flowstation; for (const l of ["behind", "cloud", "ahead", "side"]) { f.world.settings.light = l; f.world.step(5, f.feel); f.world.draw(); } if (Math.abs(f.world.now.turn - 1) > 0.1) throw new Error("the light didn't move"); });
+  // The aurora: played anywhere on the sky, and a note lights it where its pitch is.
+  await page.evaluate(() => window.flowstation.setLook("aurora"));
+  await page.waitForFunction(() => window.flowstation.world.ready && document.querySelectorAll("#world canvas").length === 1, null, { timeout: 200000 });
+  const lit = await page.evaluate(() => {
+    const f = window.flowstation, w = f.world, where = () => w.lit.indexOf(Math.max(...w.lit)) / 128, clear = () => { w.lit.fill(0); w.warm.fill(0); for (const r of w.ripples) r.level = 0; };
+    clear(); w.note(36, 90, null, 1); w.step(0.03, f.feel); const low = where(), first = Math.max(...w.lit); w.step(0.03, f.feel); const next = Math.max(...w.lit);
+    clear(); w.note(96, 90, null, 2); w.step(0.03, f.feel); const high = where();
+    for (let i = 0; i < 400; i++) { w.note(60 + (i % 12), 120, null, 3); w.step(0.03, f.feel); } const most = Math.max(...w.warm, ...w.lit);
+    return { name: w.constructor.name, reach: w.reach, low, high, first, next, most, err: w.gl.getError() };
+  });
+  assert.ok(lit.name === "Aurora" && lit.reach === 1 && lit.err === 0 && lit.low < 0.35 && lit.high > 0.75 && lit.first > 0.1 && lit.next > lit.first && lit.next < 1 && lit.most < 1.4, JSON.stringify(lit));
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(out, "10-aurora.png") });
+  await page.evaluate(() => window.flowstation.setLook("painted"));
+  await page.waitForFunction(() => document.querySelectorAll("#world canvas").length === 1 && window.flowstation.world.ready, null, { timeout: 120000 });
+  assert.deepEqual(errors, []);
+  step("the aurora lights where the notes are");
   // Changing your mind before it's ready, and a card that can't do it, both leave the painting up.
   await page.evaluate(() => { const f = window.flowstation; f.was = f.world; f.setLook("photo"); f.setLook("painted"); if (f.world !== f.was) throw new Error("the painting was lost"); });
   await page.evaluate(() => {
