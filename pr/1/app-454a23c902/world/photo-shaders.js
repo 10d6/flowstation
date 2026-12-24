@@ -214,9 +214,13 @@ layout(location = 0) in vec2 aAt; layout(location = 1) in vec2 aLook; uniform ma
 void main(){ float l = aAt.x * 2. * PI, b = (aAt.y - .5) * PI; vec3 d = vec3(cos(l) * cos(b), sin(l) * cos(b), sin(b)) * uSky; gl_Position = vec4(2., 2., 0., 1.); gl_PointSize = 1.; vC = vec3(0.); vR = 1.;
   vec2 uv = plateUV(d); if (d.z < .1 || d.y < .004 || uv.x < 0. || uv.x > 1. || uv.y > 1.) return;
   float m = aLook.x * 10.2 - 2., bv = aLook.y * 3.1875 - .5, open = textureLod(uCloud, uv, 0.).a; vec2 g = vec2(uv.x, uv.y * PY / GY); if (g.y < 1.) open *= 1. - textureLod(uG1, g, 0.).a; if (open < .02) return;
-  // brighter stars are a little larger, as film and eyes have it, and never smaller than the plate can hold still
-  float F = pow(10., -.4 * m * .93), px = uWide / 3072., r = max(.9, (.8 + .6 * pow(F, .35)) * px); float tw = 1. + .22 * sin(uTime * (3. + fract(aAt.x * 977.) * 4.) + aAt.y * 900.) * smoothstep(.5, .06, d.y);
+  // About a third of them twinkle, each in its own uneven time; the rest are steady, but for a shimmer low down.
+  float who = fract(aAt.x * 7919. + aAt.y * 3571.), own = fract(who * 57.), lead = smoothstep(6., 3., m), some = smoothstep(.0, .08, who - mix(.64, .4, lead)), t = uTime * (1.6 + own * 2.6) + who * 600.;
+  float wave = sin(t) * .5 + sin(t * 1.73 + 2.) * .3 + sin(t * 2.91 + 5.) * .2, low = smoothstep(.5, .06, d.y), tw = mix(1. + wave * .16 * low, exp((wave - .25) * mix(1., 2.2, lead) * (1. + .3 * low)), some);   // bright ones are past what film can show, so theirs swings wider
+  // Brighter stars are a little larger, as film and eyes have it, and never smaller than the plate can hold still.
+  float F = pow(10., -.4 * m * .93), px = uWide / 3072., r = max(.9, (.8 + .6 * pow(F * tw, .35)) * px);
   vec3 c = mix(mix(vec3(.62, .75, 1.), vec3(1., .97, .93), smoothstep(-.25, .55, bv)), vec3(1., .68, .42), smoothstep(.6, 1.8, bv));
+  c *= 1. + vec3(.16, 0., -.16) * sin(t * 1.3 + 1.) * some;
   vC = c * F * tw * open * open * thick(d) * uNight * 2.6 * px * px / (r * r); vR = r; gl_PointSize = ceil(r * 7.); gl_Position = vec4(uv * 2. - 1., 0., 1.); }`;
 export const starFS = `#version 300 es
 precision highp float; in vec3 vC; flat in float vR; out vec4 o; void main(){ vec2 q = (gl_PointCoord - .5) * ceil(vR * 7.) / vR; float k = dot(q, q); o = vec4(vC * (exp(-k * .9) + .012 / (1. + k * 1.5)) * smoothstep(12., 7., k), 0.); }`;

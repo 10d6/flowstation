@@ -37,9 +37,10 @@ nav button:hover, nav button[aria-expanded="true"] { background: #1a233899; bord
 #keep:active { transform: scale(.96); }
 #keep.waiting { background: transparent; border-color: var(--lamp); color: var(--ink); }
 /* While you play, the page gets out of the way. */
-body.playing #controls { opacity: 0; }
-body.playing #keep { opacity: .55; }
-body.playing #controls:focus-within, body.playing #keep:focus-visible, body.playing #keep:hover { opacity: 1; }
+/* Out of sight, Keep lets a touch through to the water. Asked for from the piano, it shows until the keys are up. */
+body.playing #controls, body.playing #keep { opacity: 0; }
+body.playing #keep { pointer-events: none; }
+body.playing #controls:focus-within, body.playing #keep:focus-visible, body.playing #keep.waiting { opacity: 1; }
 body.playing { cursor: none; }
 
 #bar { position: fixed; left: max(1.5rem, env(safe-area-inset-left)); right: calc(max(1.5rem, env(safe-area-inset-right)) + 8rem); bottom: max(1.5rem, env(safe-area-inset-bottom)); max-width: 62rem; margin: 0 auto; display: flex; align-items: center; gap: .9rem; padding: .7rem .8rem .8rem; background: var(--glass); border: 1px solid var(--line); border-radius: 18px; animation: rise .28s ease-out; }
