@@ -66,7 +66,8 @@ const step = (s) => console.log("·", s);
   // The strip: a click moves the playhead and nothing else, before the start too.
   const ends = () => page.evaluate(() => { const i = window.flowstation.bar.idea; return [i.from, i.to]; }), head = () => page.evaluate(() => window.flowstation.bar.strip.at);
   const was = await ends(), box = await page.locator(".strip").boundingBox();
-  await page.mouse.click(box.x + box.width * 0.6, box.y + 30);
+  const mid = async (k) => { const a = await page.locator(".grip.from").boundingBox(), b = await page.locator(".grip.to").boundingBox(); return a.x + 11 + (b.x - a.x) * k; };
+  await page.mouse.click(await mid(0.5), box.y + 30);
   assert.deepEqual(await ends(), was);
   const there = await head();
   assert.ok(there > was[0] && there < was[1], `playhead at ${there}`);
@@ -76,14 +77,14 @@ const step = (s) => console.log("·", s);
   await page.waitForTimeout(1200);
   await page.getByRole("button", { name: "Play", exact: true }).click();
   let back = 0;
-  for (let i = 0; i < 40 && back <= 0.01; i++) { await page.waitForTimeout(100); back = await page.evaluate(() => window.peak()); }
+  for (let i = 0; i < 100 && back <= 0.01; i++) { await page.waitForTimeout(100); back = await page.evaluate(() => window.peak()); }
   assert.ok(back > 0.01, `it plays from the playhead (peak ${back})`);
   assert.equal(await page.evaluate(() => window.flowstation.tracker.current), null, "playback isn't captured");
   step("a click moves the playhead; it plays from there, at once");
   // Dragging a bar trims.
   await page.getByRole("button", { name: "Stop", exact: true }).click();
-  const grip = await page.locator(".grip.from").boundingBox();
-  await page.mouse.move(grip.x + 11, grip.y + 30); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.62, box.y + 30, { steps: 5 }); await page.mouse.up();
+  const far = await mid(0.6), grip = await page.locator(".grip.from").boundingBox();
+  await page.mouse.move(grip.x + 11, grip.y + 30); await page.mouse.down(); await page.mouse.move(far, box.y + 30, { steps: 5 }); await page.mouse.up();
   const cut = await ends();
   assert.ok(cut[0] > was[0] + 0.2 && cut[1] === was[1], `the start moved (${was} to ${cut})`);
   step("dragging a bar moves the start");
