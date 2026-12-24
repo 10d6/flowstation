@@ -51,8 +51,14 @@ body.asleep { cursor: none; }
 #bar { position: fixed; left: max(1.5rem, env(safe-area-inset-left)); bottom: max(1.5rem, env(safe-area-inset-bottom)); width: min(var(--wide, 62rem), calc(100vw - 3rem - 8rem)); display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; padding: .65rem .8rem .75rem; background: #1a2338b8; border: 1px solid var(--line); border-radius: 18px; animation: rise .28s ease-out; transition: background .5s, border-color .5s; }
 #bar.slim { flex-wrap: nowrap; padding: .3rem .5rem; background: #1a23387a; border-radius: 14px; }
 #bar > * { transition: opacity .5s; }
-#bar .strip { order: 2; flex: 1 0 100%; height: var(--lane, 68px); }
-#bar.slim .strip { order: 0; flex: 1 1 0; min-width: 4rem; border-radius: 5px; background: #0d142640; }
+#bar .tracks { order: 2; flex: 1 0 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px .6rem; align-items: center; } #bar .tracks.many { grid-template-columns: 10.5rem minmax(0, 1fr); }
+#bar .strip, #bar .own .lane { height: var(--lane, 68px); }
+#bar .who { display: flex; align-items: center; gap: .1rem; min-width: 0; font-size: .92rem; line-height: 20px; } #bar .who span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bar .tiny { width: 26px; height: 22px; min-height: 0; padding: 0; border-radius: 6px; display: grid; place-items: center; color: var(--soft); flex: none; } #bar .tiny:hover, #bar .tiny[aria-pressed="true"] { color: var(--lamp); } #bar .tiny.sure { background: var(--lamp); color: var(--on-lamp); }
+.lane { position: relative; height: 20px; border-radius: 5px; background: #0d142666; cursor: pointer; touch-action: none; } .lane canvas { width: 100%; height: 100%; display: block; border-radius: 5px; } .lane.muted canvas { opacity: .25; }
+.lane::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--at, 0); width: 1.5px; margin-left: -.75px; background: var(--ink); opacity: .7; }
+#bar.slim .tracks { order: 0; flex: 1 1 0; min-width: 4rem; grid-template-columns: minmax(0, 1fr); } #bar.slim .who, #bar.slim .line, #bar.slim .own { display: none; }
+#bar.slim .strip { border-radius: 5px; background: #0d142640; }
 #bar .tempo { order: 3; flex-basis: 100%; margin: 0; } #bar .compare { order: 4; flex-basis: 100%; }
 #bar.slim .title, #bar.slim .facts, #bar.slim .tempo, #bar.slim .compare, #bar.slim .quiet, #bar:not(.slim) > .bpm { display: none; }
 #bar .bpm { font-size: .92rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -62,9 +68,9 @@ body.asleep { cursor: none; }
 #bar .corner { position: absolute; right: -4px; top: -4px; width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 6px; cursor: nesw-resize; touch-action: none; }
 #bar .corner::before { content: ""; position: absolute; right: 7px; top: 7px; width: 7px; height: 7px; border: solid #f8f1e499; border-width: 1.5px 1.5px 0 0; border-top-right-radius: 5px; }
 /* Played over, it's only the line of light; out of the way altogether if nothing's playing back. */
-body.playing #bar { background: transparent; border-color: transparent; pointer-events: none; } body.playing #bar > * { opacity: 0; } body.playing #bar.going > .strip { opacity: .85; }
+body.playing #bar { background: transparent; border-color: transparent; pointer-events: none; } body.playing #bar > * { opacity: 0; } body.playing #bar.going > .tracks { opacity: .85; } body.playing #bar .who { opacity: 0; }
 body.playing #bar .grip { opacity: 0; }
-.pop { position: absolute; right: 0; bottom: calc(100% + .6rem); width: min(23rem, calc(100vw - 2rem)); background: var(--glass); border: 1px solid var(--line); border-radius: 16px; padding: .7rem 1rem; }
+.pop { z-index: 3; max-height: calc(100dvh - 24px); overflow: auto; position: absolute; right: 0; bottom: calc(100% + .6rem); width: min(23rem, calc(100vw - 2rem)); background: var(--glass); border: 1px solid var(--line); border-radius: 16px; padding: .7rem 1rem; }
 .pop b { font-weight: 400; font-size: 1.15rem; } .pop p { margin: .4rem 0 .2rem; font-size: .9rem; color: var(--soft); } .setting h2, .setting h3 { margin: 0 !important; }
 .small[aria-pressed="true"]:not(.quiet) { border-color: var(--lamp); background: #ffb4542e; }
 .compare .sides { display: flex; gap: .7rem; height: 15rem; padding-top: .6rem; border-top: 1px solid var(--line); }
@@ -138,7 +144,7 @@ summary { cursor: pointer; color: var(--soft); font-size: .95rem; padding: .4rem
 @media (max-width: 640px) {
   #moods { grid-template-columns: 1fr 1fr; }
   .mark { display: none; } #controls { justify-content: center; padding-inline: .5rem; } nav button { padding-inline: .8rem; }
-  #bar { left: .75rem; width: calc(100vw - 1.5rem); bottom: 6rem; } #bar { gap: .5rem .4rem; } #bar > .facts { display: none; } #bar .title { flex: 1 1 4rem; } #bar.slim .met, #bar.slim .bpm { display: none; } .compare .names { width: 5rem; } .compare .names span { display: none; }
+  #bar { left: .75rem; width: calc(100vw - 1.5rem); bottom: 6rem; } #bar { gap: .5rem .4rem; } #bar > .facts { display: none; } #bar .tracks.many { grid-template-columns: 6.5rem minmax(0, 1fr); } #bar .title { flex: 1 1 4rem; } #bar.slim .met, #bar.slim .bpm { display: none; } .compare .names { width: 5rem; } .compare .names span { display: none; }
   #bar:not([hidden]) ~ #toast { bottom: 21rem; }
   .tempo { flex-wrap: wrap; } .tempo .facts { order: 9; flex-basis: 100%; white-space: normal; }
   #toast { bottom: 6rem; max-width: calc(100vw - 2rem); border-radius: 16px; }

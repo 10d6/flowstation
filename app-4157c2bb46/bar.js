@@ -5,9 +5,11 @@
 import { h, store, time } from "./dom.js";
 import { Compare } from "./compare.js";
 import { clickControls } from "./click-panel.js";
-import { slice, keyOf } from "./phrases.js";
-import { Strip } from "./strip.js";
+import { slice, keyOf, tracksOf } from "./phrases.js";
+import { Lane, Strip, notesOf } from "./strip.js";
 import { changes } from "./tempo.js";
+
+const cache = new WeakMap(), noted = (events) => { if (!cache.has(events)) cache.set(events, notesOf(events)); return cache.get(events); };
 
 const icon = (d, size = 18) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); for (const [k, v] of Object.entries({ viewBox: "0 0 18 18", width: size, height: size, fill: "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) s.setAttribute(k, v); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); s.append(p); return s; };
 const HEARD = [["mine", "My timing", "Just as you played it. The tempo bends to follow you"], ["steady", "Steady", "Drift taken out. Where you meant to slow down or speed up, it still does"], ["file", "The file", ""]];
@@ -19,10 +21,10 @@ export class Bar {
     this.size = store.get("windowSize", {});
     el.addEventListener("click", (e) => { if (e.detail) e.target.closest?.("button")?.blur(); });   // so Space goes on meaning play
   }
-  facts() { const s = slice(this.idea), k = keyOf(this.idea); return [time(s.seconds), `${s.notes} ${s.notes === 1 ? "note" : "notes"}`, k && `around ${k.name}`].filter(Boolean).join(" · "); }
+  facts() { const s = slice(this.idea), k = keyOf(this.idea), n = tracksOf(this.idea).length; return [time(s.seconds), n > 1 ? `${n} tracks` : `${s.notes} ${s.notes === 1 ? "note" : "notes"}`, k && `around ${k.name}`].filter(Boolean).join(" · "); }
   show(idea) {
     if (this.idea && this.idea !== idea) this.ideas.stop();
-    this.idea = idea; this.tempo = undefined;
+    this.idea = idea; this.tempo = undefined; this.apart = new Set();   // tracks with a display of their own
     const I = this.ideas, btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids);
     I.prepare(idea);
     this.text = h("span", { className: "facts" });
@@ -46,14 +48,34 @@ export class Bar {
     this.panel = h("div", { className: "compare" });
     this.grip = btn({ className: "corner", "aria-label": "Resize", onpointerdown: (e) => this.resize(e) });
     this.el.replaceChildren(this.play, h("input", { className: "title", value: idea.name, "aria-label": "Name", maxLength: 60, spellcheck: false, onchange: (e) => { idea.name = e.target.value.trim() || idea.name; e.target.value = idea.name; I.touch(idea); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } }), this.text,
-      this.strip.el, this.bpm, this.cmp, this.met, this.save, this.fold, btn({ className: "icon close", "aria-label": "Close", onclick: () => this.hide() }, "×"), this.beat, this.panel, this.grip);
+      this.rows = h("div", { className: "tracks" }), this.bpm, this.cmp, this.met, this.save, this.fold, btn({ className: "icon close", "aria-label": "Close", onclick: () => this.hide() }, "×"), this.beat, this.panel, this.grip);
     this.text.textContent = this.facts();
     this.el.hidden = false; this.settings = null;
+    this.tracks();
     this.lay();
     this.update();
     this.count();
   }
   expand(open) { this.open = open; store.set("windowOpen", open); this.pop(false); this.lay(); }
+  // The tracks. Together they're one display, over which the ends are set. Any
+  // can be given its own; opened out, the rest have a line each as well.
+  tracks() {
+    const idea = this.idea, I = this.ideas, all = tracksOf(idea), many = all.length > 1, strip = this.strip, btn = (label, d, onclick, on) => h("button", { type: "button", className: "tiny", "aria-label": label, title: label, "aria-pressed": on === undefined ? undefined : String(on), onclick }, icon(d, 15));
+    this.apart = new Set([...this.apart].filter((i) => i < all.length && many));
+    const rest = all.map((t, i) => ({ ...t, i })).filter((t) => !this.apart.has(t.i)), own = all.map((t, i) => ({ ...t, i })).filter((t) => this.apart.has(t.i));
+    const mute = (t) => { const on = I.playing, to = t.i ? idea.layers[t.i - 1] : idea; if (t.muted) delete to.muted; else to.muted = true; I.touch(idea); this.tracks(); if (on) I.play(idea, I.time); };
+    const who = (t, tall) => {
+      const away = t.own ? null : btn(`Let go of ${t.name}`, "M5 5l8 8M13 5l-8 8", () => { if (away.dataset.sure) { I.stop(); idea.layers.splice(t.i - 1, 1); this.apart.clear(); I.touch(idea); this.tracks(); } else { away.dataset.sure = 1; away.classList.add("sure"); away.setAttribute("aria-label", "Really let go?"); away.title = "Press again to let go of it for good"; } });
+      return h("div", { className: "who" }, h("span", { title: t.name }, t.name), btn(tall ? `Put ${t.name} back with the rest` : `Give ${t.name} its own display`, tall ? "M15 9H4M8 5L4 9l4 4" : "M10 3h5v5M15 3l-6 6M7 4H3v11h11v-4", () => { if (tall) this.apart.delete(t.i); else this.apart.add(t.i); this.tracks(); }, tall), btn(t.muted ? `Hear ${t.name}` : `Silence ${t.name}`, t.muted ? "M3 7h3l4-3v10l-4-3H3zM13 7l3 4M16 7l-3 4" : "M3 7h3l4-3v10l-4-3H3zM13 6a4 4 0 0 1 0 6", () => mute(t), !!t.muted), away);
+    };
+    const row = (t, tall) => { const lane = new Lane(strip, t.events, t.muted); strip.lanes.push(lane); return [who(t, tall), h("div", { className: tall ? "own" : "line" }, lane.el)]; };
+    const one = rest.length === 1 && rest[0], label = one ? who(one, false) : h("div", { className: "who" }, h("span", {}, !rest.length ? "Start and end" : own.length ? "The rest" : "Together"));
+    strip.lanes = []; strip.notes = rest.length ? rest.filter((t) => !t.muted).flatMap((t) => noted(t.events)) : [];
+    this.rows.classList.toggle("many", many);
+    this.rows.replaceChildren(...(many ? [...own.flatMap((t) => row(t, true)), label, strip.el, ...(one ? [] : rest.flatMap((t) => row(t, false)))] : [strip.el]));
+    this.text.textContent = this.facts();
+    strip.redraw();
+  }
   // Everything that depends on whether it's opened out, and how big it is.
   lay() {
     if (!this.idea) return;
@@ -110,6 +132,8 @@ export class Bar {
         ...clickControls(this.click, this.idea.meter || 4, (m) => { this.idea.meter = m; I.touch(this.idea); }),
         h("p", {}, this.tempo ? "With My timing it clicks where it takes your beats to be, so you can hear whether it's right. With Steady it's even. It's never recorded or saved." : "There's no clear beat here for it to follow."));
       this.el.append(this.settings);
+      const top = this.settings.getBoundingClientRect().top;
+      if (top < 12) this.settings.style.transform = `translateY(${12 - top}px)`;   // a low window: over the notes rather than off the top
     }
     this.met?.setAttribute("aria-expanded", String(!!this.settings));
   }

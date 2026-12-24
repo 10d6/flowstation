@@ -40,6 +40,7 @@ export class Tracker {
     this.nextId = 1;
     this.lastEvent = 0;
     this.click = null;        // () => { bpm, at }: the beat of a metronome that's running, if one is
+    this.over = null;         // () => what's playing back, if anything: { idea, at(t) }, at giving a time in the idea
     this.onStart = this.onEnd = null;
   }
 
@@ -55,7 +56,7 @@ export class Tracker {
     this.tick(t);
     const key = ((b[0] & 15) << 7) | b[1];
     if (isOn(b) && !this.current) {
-      this.current = { id: this.nextId++, start: t, end: t, before: this.controls.snapshot(), events: [], notes: 0, sound: this.sound, click: this.click?.() || null };
+      this.current = { id: this.nextId++, start: t, end: t, before: this.controls.snapshot(), events: [], notes: 0, sound: this.sound, click: this.click?.() || null, over: this.over?.() || null };
       this.controls.take(b);
       this.current.events.push([t, b]);
       this.current.notes = 1;
@@ -138,6 +139,30 @@ export function ideaFrom(phrases, phrase) {
   const c = phrase.click, given = c ? beatsAcross({ bpm: c.bpm, at: c.at - zero }, 0, r(phrase.end)).map((t) => Math.round(t * 1e4) / 1e4) : null;
   return { ...(given ? { given } : {}), events, before: used[0].before, starts: used.map((p) => r(p.start)), from: r(phrase.start), to: r(phrase.end), length: r(phrase.end), sound: phrase.sound };
 }
+
+// What was played over an idea while it played back, as a track for it: every
+// phrase of that one time through, on the idea's own clock.
+export function trackFrom(phrases, last) {
+  const { over } = last, used = phrases.filter((p) => p.over === over && !p.idea && p.sound === last.sound), events = [], r = (t) => Math.max(0, Math.round(over.at(t) * 1e4) / 1e4);
+  let controls = new Controls();
+  for (const b of used[0].before) controls.take(b);
+  for (const p of used) {
+    for (const b of p.before) if (!controls.snapshot().some((c) => c.join() === b.join())) { events.push([r(p.start), b]); controls.take(b); }
+    const down = new Map();
+    for (const [t, b] of p.events) { const key = ((b[0] & 15) << 7) | b[1]; if (isOn(b)) down.set(key, b); else if (isOff(b)) down.delete(key); events.push([r(t), b]); controls.take(b); }
+    for (const b of down.values()) events.push([r(p.end), [0x80 | (b[0] & 15), b[1], 64]]);
+  }
+  return { track: { name: last.sound?.name || "Piano", events, before: used[0].before, length: Math.max(r(last.end), events.at(-1)[0]), sound: last.sound }, used };
+}
+// Adds it. If it goes on past the idea's end, so does the idea, unless its end was cut on purpose.
+export function addTrack(idea, track) {
+  const names = [idea.track || idea.sound.name, ...(idea.layers || []).map((l) => l.name)], name = track.name;
+  for (let k = 2; names.includes(track.name); k++) track.name = `${name} ${k}`;
+  (idea.layers ??= []).push(track);
+  if (track.length > idea.length) { if (idea.to >= idea.length - 1e-3) idea.to = track.length; idea.length = track.length; }
+}
+// All of an idea's tracks, its own first, each to be sliced with the idea's ends.
+export const tracksOf = (idea) => [{ name: idea.track || idea.sound.name, events: idea.events, before: idea.before, sound: idea.sound, muted: !!idea.muted, own: true }, ...(idea.layers || [])];
 
 // Moves the start back one phrase. False if there's nothing earlier.
 export function reachBack(idea) {

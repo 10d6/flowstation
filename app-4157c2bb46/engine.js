@@ -97,21 +97,27 @@ export class Engine {
     this.clock.postMessage(this.ticks.size > 0);
   }
 
-  // A second piano, for playing back: what's played over an idea then can't cut
-  // its notes off, and may have another sound. Made the first time an idea is
-  // opened, while nobody's playing: the audio thread stops for a moment to prepare it.
-  second(patch) {
-    return (this.making ??= (async () => {
-      const r = await fetch(`${this.base}/piano.wasm`);
-      if (!r.ok) throw new Error(`piano.wasm: ${r.status}`);
-      const bytes = await r.arrayBuffer();
-      this.excused = 5;
-      const node = new AudioWorkletNode(this.ctx, "synthkit", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm: bytes, patch: JSON.stringify(patch), transport: { bpm: 120, playing: false } } });
-      await new Promise((yes, no) => { const t = setTimeout(() => no(new Error("The second piano didn't start")), 25000); node.onprocessorerror = () => { this.other = null; no(new Error("The second piano stopped")); }; node.port.onmessage = (e) => { if (e.data.t === "meter") { clearTimeout(t); yes(); } }; });
-      node.connect(this.out);
-      this.other = { midi: (b) => node.port.postMessage({ t: "midi", d: b }), use: (p) => { const j = JSON.stringify(p); if (j !== this.otherPatch) { this.otherPatch = j; node.port.postMessage({ t: "patch", json: j }); } } };
-      this.otherPatch = JSON.stringify(patch);
-    })().catch((err) => { console.info(err.message); }));
+  // Pianos for playing back: what's played over an idea then can't cut its notes
+  // off, and may have another sound. Each takes 350 MB and a twentieth of a
+  // processor even when silent, so there are never more than two, made when
+  // first needed. Making one stops the audio thread for half a second, so that's
+  // done as an idea is opened, while nobody's playing.
+  second(patches) {
+    this.others ??= [];
+    const want = patches.slice(0, 2);
+    return (this.making = (this.making || Promise.resolve()).then(async () => { while (this.others.length < want.length) this.others.push(await this.another(want[this.others.length])); }).catch((err) => { console.info(err.message); }));
+  }
+  get other() { return this.others?.[0]; }
+  async another(patch) {
+    const r = await fetch(`${this.base}/piano.wasm`);
+    if (!r.ok) throw new Error(`piano.wasm: ${r.status}`);
+    const bytes = await r.arrayBuffer();
+    this.excused = 5;
+    const node = new AudioWorkletNode(this.ctx, "synthkit", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm: bytes, patch: JSON.stringify(patch), transport: { bpm: 120, playing: false } } });
+    await new Promise((yes, no) => { const t = setTimeout(() => no(new Error("Another piano didn't start")), 25000); node.onprocessorerror = () => { this.others = []; no(new Error("Another piano stopped")); }; node.port.onmessage = (e) => { if (e.data.t === "meter") { clearTimeout(t); yes(); } }; });
+    node.connect(this.out);
+    let now = JSON.stringify(patch);
+    return { midi: (b) => node.port.postMessage({ t: "midi", d: b }), use: (p) => { const j = JSON.stringify(p); if (j !== now) { now = j; node.port.postMessage({ t: "patch", json: j }); } } };
   }
 
   // { events, seconds } played with a patch → { left, right, sampleRate }.
