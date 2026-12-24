@@ -17,7 +17,7 @@ const notes = (ev) => ev.filter(([, b]) => (b[0] & 0xf0) === 0x90 && b[2]).map((
 
 test("a piece comes back from its folder just as it was", () => {
   const idea = played(), tempo = readTempo(slice(idea).events), files = filesOf(idea, tempo);
-  assert.deepEqual(files.map(([n]) => n), ["piece.json", "Rain at 5.mid", `Rain at 5 steady ${tempo.bpm} BPM.mid`]);
+  assert.deepEqual(files.map(([n]) => n), ["piece.json", "Rain at 5.mid", "Rain at 5 sound.json", `Rain at 5 steady ${tempo.bpm} BPM.mid`]);
   const { ideas, versions } = openFiles(files.map(([n, b]) => [`Rain/${n}`, b]), { patch: {} });
   assert.equal(ideas.length, 1); assert.equal(versions.length, 0);
   const { file, ...back } = ideas[0], { ...want } = idea;
@@ -26,14 +26,14 @@ test("a piece comes back from its folder just as it was", () => {
 });
 test("the files hold what was played, and what Steady makes of it", () => {
   const idea = played(), part = slice(idea), tempo = readTempo(part.events), files = filesOf(idea, tempo);
-  for (const [k, steady] of [[1, false], [2, true]]) {
+  for (const [k, steady] of [[1, false], [3, true]]) {
     const got = notes(readMidi(files[k][1]).events), want = notes(onBeats(part, tempo, steady).events);
     assert.equal(got.length, want.length);
     for (let i = 0; i < want.length; i++) { assert.ok(Math.abs(got[i][0] - want[i][0]) < 0.003, `${i} ${got[i][0]} ${want[i][0]}`); assert.deepEqual(got[i].slice(1), want[i].slice(1)); }
   }
 });
 test("one MIDI file alone brings its instrument and tempo", () => {
-  const idea = played(), tempo = readTempo(slice(idea).events), { ideas, versions, asIdea } = openFiles([filesOf(idea, tempo)[2]], { patch: {} });
+  const idea = played(), tempo = readTempo(slice(idea).events), { ideas, versions, asIdea } = openFiles([filesOf(idea, tempo)[3]], { patch: {} });
   assert.equal(ideas.length, 0); const one = asIdea(versions[0]);
   assert.deepEqual(one.sound, sound);
   const t = givenTempo(one.given, one.from, one.to); assert.equal(t.bpm, tempo.bpm); assert.ok(t.sure);

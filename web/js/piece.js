@@ -21,6 +21,8 @@ export function pieceOf(idea, tempo) {
 export function filesOf(idea, tempo) {
   const part = slice(idea), about = (steady) => ({ piece: idea.id, sound: idea.sound, steady }), n = clean(idea.name);
   const out = [["piece.json", enc(JSON.stringify(pieceOf(idea, tempo)) + "\n")], [`${n}.mid`, midiFile(tempo ? onBeats(part, tempo, false) : part, idea.name, about(false))]];
+  // The sound by itself, as the Piano opens it.
+  out.push([`${n} sound.json`, enc(JSON.stringify(idea.sound.patch, null, 2) + "\n")]);
   if (tempo) out.push([`${n} steady ${tempo.bpm} BPM.mid`, midiFile(onBeats(part, tempo, true), idea.name, about(true))]);
   return out;
 }

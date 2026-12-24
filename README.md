@@ -15,16 +15,16 @@ and it's yours as audio, MIDI and the piano's preset.
 
 There's no record button. Playing is caught as notes and splits into phrases
 where you pause. **Keep** (the button, Enter, or a key, pad or pedal you
-choose in Setup) keeps the phrase you just played, and a bar shows its notes:
+choose in Setup) keeps the phrase you just played, and a window shows its notes:
 
-- **Play anything and the bar goes away.** The idea is kept as it is.
+- **Play anything and the window goes away.** The idea is kept as it is.
 - **Keep again** starts it a phrase earlier, as often as you like.
 - **The amber bars** are its start and end; they land on notes. What came before
   is there, dimmed, and nothing outside the bars is thrown away.
 - **A click** anywhere else moves the playhead, before the start too.
-- **Save** writes a 24-bit WAV, a MIDI file and the preset (which the Piano
-  plugin can import) into a folder you choose once, or to Downloads. (Chrome
-  won't open Desktop or Downloads themselves to a page; a folder inside is fine.)
+- **Save** writes a folder into one you choose once, or a zip to Downloads: a 24-bit
+  WAV, MIDI files, the sound (which the Piano plugin can import), and `piece.json`.
+  (Chrome won't open Desktop or Downloads themselves to a page; a folder inside is fine.)
 
 Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
 

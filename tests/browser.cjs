@@ -117,7 +117,7 @@ const step = (s) => console.log("·", s);
   const wrote = await page.evaluate(async () => { const o = {}, dirs = []; for await (const [d, dir] of window.dir.entries()) { dirs.push(d); for await (const [n, f] of dir.entries()) { const b = new Uint8Array(await (await f.getFile()).arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); o[n] = btoa(s); } } return { o, dirs, asked: window.asked }; });
   assert.equal(wrote.asked, 1);
   assert.deepEqual(wrote.dirs, ["Idea 1"], "saved twice, it's still one folder");
-  assert.deepEqual(Object.keys(wrote.o).sort(), ["Idea 1.mid", "Idea 1.wav", "piece.json"]);
+  assert.deepEqual(Object.keys(wrote.o).sort(), ["Idea 1 sound.json", "Idea 1.mid", "Idea 1.wav", "piece.json"]);
   const saved = {};
   for (const [n, d] of Object.entries(wrote.o)) { fs.writeFileSync(path.join(out, n), Buffer.from(d, "base64")); saved[path.extname(n)] = Buffer.from(d, "base64"); }
   assert.equal(await page.evaluate(() => window.flowstation.engine.worker), null, "the renderer goes away again");
@@ -127,7 +127,7 @@ const step = (s) => console.log("·", s);
   assert.ok(peak > 0.01 && peak < 1, `WAV level (${peak})`);
   assert.ok(first / rate < 0.05, `the WAV starts on the first note (${first / rate}s)`);
   assert.equal(saved[".mid"].toString("latin1", 0, 4), "MThd");
-  assert.equal(JSON.parse(saved[".json"]).tracks[0].instrument.synth, "piano");
+  assert.equal(JSON.parse(Buffer.from(wrote.o["piece.json"], "base64")).tracks[0].instrument.synth, "piano"); assert.equal(JSON.parse(Buffer.from(wrote.o["Idea 1 sound.json"], "base64")).synth, "piano");
   step(`the files are good (${(frames / rate).toFixed(1)} s, peak ${peak.toFixed(2)}, first sound at ${((first / rate) * 1000).toFixed(0)} ms)`);
 
   // Kept ideas are still there after a reload.
@@ -221,7 +221,7 @@ const step = (s) => console.log("·", s);
     const write = folder.write; folder.write = async (n, id, l) => { got = l.map(([m, b]) => [`${n}/${m}`, b]); return ""; }; await f.ideas.save(i); folder.write = write;
     window.savedFiles = got; f.bar.hide(); f.ideas.remove(i); return got.map(([n]) => n);
   });
-  assert.equal(files.length, 4); assert.ok(files.some((n) => / steady 9[5-7] BPM\.mid$/.test(n)) && files.some((n) => / steady 9[5-7] BPM\.wav$/.test(n)), files.join());
+  assert.equal(files.length, 5); assert.ok(files.some((n) => / steady 9[5-7] BPM\.mid$/.test(n)) && files.some((n) => / steady 9[5-7] BPM\.wav$/.test(n)), files.join());
   await page.evaluate(() => { const { ideas } = window.flowstation; localStorage.removeItem("flowstation:holdTempo"); });
   step(`the tempo is found and held (${row.match(/\d+ BPM/)[0]}, unevenness ${(held.own * 1000).toFixed(0)} to ${(held.even * 1000).toFixed(0)} ms)`);
   const reopened = await page.evaluate(async () => {
