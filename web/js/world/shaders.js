@@ -7,12 +7,11 @@
 // Water is seen in perspective: screen height below the horizon is depth.
 import { NOISE_GLSL } from "./noise.js";
 
-export const RIPPLES = 36, LANTERNS = 14, DAUBS = 26, RING_STROKES = 72;
+export const RIPPLES = 36, DAUBS = 26, RING_STROKES = 72;
 
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 #define NR ${RIPPLES}
-#define NL ${LANTERNS}
 uniform float uAspect, uTime, uWind, uDrift, uCloudDrift, uCover, uOpen, uMist, uNight, uStorm, uWarm, uCalm;
 uniform vec2 uSun;
 uniform vec3 cTop, cLow, cSun, cLit, cShade, cFar, cNear, cWater, cReed;
@@ -222,21 +221,6 @@ void main(){ corner(); int n = gl_InstanceID / ${RING_STROKES}, i = gl_InstanceI
   vCol = vary(mix(u * mix(.62, 1.1, light), mix(cLit, cSun, .35), mix(.25, .85, light) * (1. - .25 * uNight)), rnd(sd, 3), rnd(sd, 4), .12);
   vA = min(1., B.x * (.35 + A.w) * 1.15) * fade * mix(.55, 1., rnd(sd, 5)); vS = vec4(rnd(sd, 6), .45, .85, .45);
   stroke(s0, clamp(len, .006, .09), .0056 / P.z * mix(.6, 1.4, rnd(sd, 7)) * (.75 + .5 * B.z), atan(d.y, d.x));
-}`;
-
-// Lanterns: a phrase each. uLA: x, z, lift, size. uLB: glow, kept, seed, playing.
-export const lanternVS = STROKE + `
-uniform vec4 uLA[NL], uLB[NL];
-void main(){ corner(); int n = gl_InstanceID / 12, i = gl_InstanceID % 12; vec4 A = uLA[n], B = uLB[n]; if (B.x < .004) { hide(); return; }
-  float z = A.y, s = A.w / z, sd = B.z, fl = .9 + .1 * sin(uTime * 7. + sd * 50.) * sin(uTime * 4.3 + sd * 20.); fl += B.w * .35 * (.6 + .4 * sin(uTime * 5.));
-  vec2 b = proj(vec3(A.x, A.z, z)); vec3 warm = mix(vec3(.8, .7, .55), vec3(1., .62, .24), .35 + .65 * B.y), hot = mix(vec3(.96, .88, .72), vec3(1., .9, .62), .4 + .6 * B.y);
-  float k = B.x; vec2 c = b; float l, w, an = 0.; vS = vec4(fract(sd * 7. + float(i) * .37), .3, .75, .3);
-  if (i == 0) { l = .15 * s; w = .13 * s; c.y += .045 * s; vA = (.12 + .26 * B.y + .2 * B.w) * k * fl; vCol = warm; vS.y = 1.; vS.z = 0.; }
-  else if (i < 6) { float f = float(i); c.y -= (.012 + f * .021) * s; c.x += sin(uTime * 1.7 + f * 1.9 + sd * 9.) * .004 * f * s * (1. + uWind); l = (.034 - f * .0033) * s; w = .0075 * s; vA = (.75 - f * .11) * k * fl * (.45 + .55 * B.y); vCol = mix(warm, hot, .3); }
-  else if (i == 6) { c.y += .004 * s; l = .044 * s; w = .0085 * s; vA = k; vCol = mix(cNear, warm, .25); }
-  else if (i < 11) { float f = float(i) - 7.; an = 1.5708 + (f - 1.5) * .07; c.x += (f - 1.5) * .0155 * s / uAspect; c.y += (.043 + .003 * sin(f * 9.)) * s; l = .036 * s; w = .0125 * s; vA = k * .96; vCol = mix(warm, hot, .75 - abs(f - 1.5) * .3) * (.72 + .3 * fl); }
-  else { c.y += .04 * s; l = .019 * s; w = .011 * s; an = 1.5708; vA = k * (.55 + .45 * B.y); vCol = vec3(1., .97, .82) * fl; vS.y = .8; }
-  stroke(c, l, w, an);
 }`;
 
 export const strokeFS = `#version 300 es

@@ -19,3 +19,7 @@ test("major is warmer than minor", () => {
   const f = (ch) => { const x = new Feel(); for (let i = 0; i < 30; i++) for (const n of ch) { x.note(n, 70); x.off(n); run(x, 0.3); } return x.warmth; };
   assert.ok(f([60, 64, 67, 65, 69, 72, 62, 71]) > 0.2); assert.ok(f([57, 60, 64, 62, 65, 69, 68, 71, 57]) < -0.1);
 });
+test("response sets how much the weather answers", () => {
+  const f = (r) => { const x = new Feel(); x.response = r; for (let i = 0; i < 20; i++) { x.note(60, 80); x.off(60); run(x, 0.2); } return x.energy; };
+  assert.ok(f(0) < 0.01); assert.ok(f(1) > 0.2); assert.ok(f(2) > f(1) * 1.3);
+});

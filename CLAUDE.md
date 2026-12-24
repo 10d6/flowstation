@@ -14,12 +14,16 @@ PRs. README.md says what it does and how it's put together.
    (feel.js), things have weight (springs in lake.js), strokes are fixed to what
    they paint. A note shows on the next frame.
 4. **Sound comes first.** Nothing the page does may disturb the audio thread.
-   The scene drops detail by itself when frames are slow.
+   The scene drops detail by itself when frames are slow or the sound drops
+   out. Nothing may grow with how long, or how much, someone plays.
 5. **Silence looks beautiful too.** No flashing; honour reduced motion.
 
 ## Boundaries
 
-- A world gets `note`, `release`, `setPedal` and a `Feel`. It knows nothing of
+- Controls are the same in every world. Scenery is never something to click; it
+  may react (`kept`). No counts or badges on the menu, and playing always puts
+  the interface away.
+- A world gets `note`, `release`, `setPedal`, `kept` and a `Feel`. It knows nothing of
   sound or phrases, so a new world touches only `web/js/world/`.
 - `phrases.js`, `files.js` and `feel.js` have no page code, and have tests.
 - The instrument is used as built: worklet and wasi.js come from the piano's own

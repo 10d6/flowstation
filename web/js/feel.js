@@ -13,6 +13,7 @@ export class Feel {
     this.depth = 0;      // -1..1 low to high register
     this.played = 0;     // seconds spent playing: the day moves on
     this.drive = 0;
+    this.response = 1;   // 0..2: how much all of this answers the playing
     this.openDrive = 0;
     this.pitch = new Array(12).fill(0);
     this.held = new Map();
@@ -23,13 +24,13 @@ export class Feel {
   note(note, vel) {
     const v = vel / 127;
     this.held.set(note, v);
-    this.drive = Math.min(1.6, this.drive + 0.05 + 0.16 * v * v);
+    this.drive = Math.min(1.6, this.drive + (0.05 + 0.16 * v * v) * this.response);
     this.pitch[note % 12] += 0.3 + v;
     this.register = (this.register ?? 60) * 0.85 + note * 0.15;
     this.quiet = 0;
     // Three or more different notes sounding together, low to middling loud, open the sky.
     const classes = new Set([...this.held.keys()].map((n) => n % 12));
-    if (classes.size >= 3) this.openDrive = Math.min(1, this.openDrive + 0.16);
+    if (classes.size >= 3) this.openDrive = Math.min(1, this.openDrive + 0.16 * this.response);
   }
   off(note) { this.held.delete(note); }
   step(dt) {

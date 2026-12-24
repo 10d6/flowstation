@@ -59,26 +59,61 @@ const step = (s) => console.log("·", s);
   assert.deepEqual(got, { n: 1, notes: [48, 50, 52, 72, 74, 76, 79] });
   step("Keep again reaches back a phrase");
 
-  // From its lantern: plays back, and can be trimmed.
-  await page.waitForTimeout(1500);
-  await page.locator(".lantern", { hasText: "Idea 1" }).dispatchEvent("click");
-  await page.waitForFunction(() => window.flowstation.ideas.playing?.handle, null, { timeout: 60000 });
-  await page.waitForTimeout(700);
-  const back = await page.evaluate(() => window.peak());
-  assert.ok(back > 0.01, `the idea is heard (peak ${back})`);
-  await page.screenshot({ path: path.join(out, "3-idea.png") });
-  step(`it plays back (peak ${back.toFixed(2)})`);
-  await page.getByRole("slider", { name: "Start" }).press("ArrowRight");
-  assert.ok(await page.evaluate(() => { const i = window.flowstation.ideas.list[0]; return i.starts.every((s) => Math.abs(s - i.from) > 0.01); }), "the start moves to the next note");
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(out, "3-kept.png") });
+  assert.ok(await page.locator("#bar").isVisible(), "the bar shows what was kept");
 
-  const files = [];
-  page.on("download", (d) => files.push(d));
-  await page.getByRole("button", { name: "Save all" }).click();
-  for (let i = 0; i < 300 && files.length < 3; i++) await page.waitForTimeout(100);
+  // The strip: a click moves the playhead and nothing else, before the start too.
+  const ends = () => page.evaluate(() => { const i = window.flowstation.bar.idea; return [i.from, i.to]; }), head = () => page.evaluate(() => window.flowstation.bar.strip.at);
+  const was = await ends(), box = await page.locator(".strip").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.6, box.y + 30);
+  assert.deepEqual(await ends(), was);
+  const there = await head();
+  assert.ok(there > was[0] && there < was[1], `playhead at ${there}`);
+  await page.mouse.click(box.x + 16, box.y + 30);
+  assert.ok((await head()) < was[0], "the playhead goes before the start");
+  assert.deepEqual(await ends(), was);
+  await page.waitForTimeout(1200);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  let back = 0;
+  for (let i = 0; i < 40 && back <= 0.01; i++) { await page.waitForTimeout(100); back = await page.evaluate(() => window.peak()); }
+  assert.ok(back > 0.01, `it plays from the playhead (peak ${back})`);
+  assert.equal(await page.evaluate(() => window.flowstation.tracker.current), null, "playback isn't captured");
+  step("a click moves the playhead; it plays from there, at once");
+  // Dragging a bar trims.
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  const grip = await page.locator(".grip.from").boundingBox();
+  await page.mouse.move(grip.x + 11, grip.y + 30); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.62, box.y + 30, { steps: 5 }); await page.mouse.up();
+  const cut = await ends();
+  assert.ok(cut[0] > was[0] + 0.2 && cut[1] === was[1], `the start moved (${was} to ${cut})`);
+  step("dragging a bar moves the start");
+
+  // Playing puts the bar away; Keep brings it back without reaching further.
+  await page.evaluate(() => { sendMidi(0x90, 50, 70); });
+  assert.ok(!(await page.locator("#bar").isVisible()), "playing puts the bar away");
+  await page.evaluate(() => { sendMidi(0x80, 50, 0); });
+  await page.waitForFunction(() => !window.flowstation.tracker.current);
+  assert.equal(await page.locator('[data-panel="ideas"]').textContent(), "Ideas");
+  await page.locator('[data-panel="ideas"]').click();
+  await page.screenshot({ path: path.join(out, "4-ideas.png") });
+  await page.locator(".shelf .open").first().click();
+  assert.deepEqual(await ends(), cut);
+  step("playing puts the bar away; the idea is on the shelf as it was left");
+
+  // Saving goes to the folder, once chosen, without overwriting.
+  assert.equal(await page.evaluate(async () => { const root = await navigator.storage.getDirectory(); window.dir = await root.getDirectoryHandle("Ableton", { create: true }); window.asked = 0; window.showDirectoryPicker = async () => { window.asked++; return window.dir; }; return window.flowstation.ideas.folder.can; }), true);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForFunction(() => !window.flowstation.bar.idea, null, { timeout: 60000 });
+  await page.evaluate(() => { const f = window.flowstation; f.bar.show(f.ideas.list[0]); });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForFunction(() => !window.flowstation.bar.idea, null, { timeout: 60000 });
+  const wrote = await page.evaluate(async () => { const o = {}; for await (const [n, f] of window.dir.entries()) { const b = new Uint8Array(await (await f.getFile()).arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); o[n] = btoa(s); } return { o, asked: window.asked }; });
+  assert.equal(wrote.asked, 1);
+  assert.equal(Object.keys(wrote.o).length, 6, Object.keys(wrote.o).join());
   const saved = {};
-  for (const d of files) { const f = path.join(out, d.suggestedFilename()); await d.saveAs(f); saved[path.extname(f)] = fs.readFileSync(f); }
+  for (const [n, d] of Object.entries(wrote.o)) { fs.writeFileSync(path.join(out, n), Buffer.from(d, "base64")); saved[path.extname(n)] = Buffer.from(d, "base64"); }
   assert.deepEqual(Object.keys(saved).sort(), [".json", ".mid", ".wav"]);
+  assert.equal(await page.evaluate(() => window.flowstation.engine.worker), null, "the renderer goes away again");
   const wav = saved[".wav"], rate = wav.readUInt32LE(24), frames = (wav.length - 44) / 6;
   let peak = 0, first = -1;
   for (let i = 0; i < frames; i++) { const v = Math.abs(wav.readIntLE(44 + i * 6, 3)) / 8388608; if (v > peak) peak = v; if (first < 0 && v > 0.002) first = i; }
@@ -88,14 +123,31 @@ const step = (s) => console.log("·", s);
   assert.equal(JSON.parse(saved[".json"]).synth, "piano");
   step(`the files are good (${(frames / rate).toFixed(1)} s, peak ${peak.toFixed(2)}, first sound at ${((first / rate) * 1000).toFixed(0)} ms)`);
 
+  // The lake gives way when the sound drops out.
+  const gave = await page.evaluate(async () => {
+    const f = window.flowstation, c = f.engine.ctx, q = f.world.quality, n = f.engine.dropouts?.count;
+    if (n === undefined) return null;   // an older Chromium, without a count
+    await c.audioWorklet.addModule("data:text/javascript," + encodeURIComponent('registerProcessor("stall",class extends AudioWorkletProcessor{process(){if(!this.d){this.d=1;const t=Date.now();while(Date.now()-t<200);}return true}})'));
+    new AudioWorkletNode(c, "stall").connect(c.destination);
+    await new Promise((r) => setTimeout(r, 3500));
+    return { more: f.engine.dropouts.count - n, lighter: f.world.quality < q || q <= 0.2 };
+  });
+  if (gave) { assert.ok(gave.more > 0 && gave.lighter, JSON.stringify(gave)); step("a dropout is noticed, and the lake paints less"); }
+
   // Kept ideas are still there after a reload.
   await page.reload();
+  await page.evaluate(() => window.flowstation.ideas.loaded);
   assert.equal(await page.evaluate(() => window.flowstation.ideas.list.length), 1);
   step("ideas survive a reload");
   await page.setViewportSize({ width: 390, height: 780 });
   await page.waitForFunction(() => /ready/.test(document.getElementById("load").textContent), null, { timeout: 60000 });
   await page.waitForTimeout(600);
-  await page.screenshot({ path: path.join(out, "4-phone.png") });
+  await page.screenshot({ path: path.join(out, "6-phone.png") });
+  await page.getByRole("button", { name: /Still/ }).click();
+  await page.waitForFunction(() => document.getElementById("welcome").classList.contains("gone"), null, { timeout: 60000 });
+  await page.evaluate(() => { const f = window.flowstation; f.bar.show(f.ideas.list[0]); });
+  await page.waitForTimeout(1800);
+  await page.screenshot({ path: path.join(out, "7-phone-kept.png") });
   assert.deepEqual(errors, []);
   step("no errors on the page");
   await browser.close(); server.close();

@@ -38,7 +38,7 @@ export class Lake {
     this.now = { ...this.settings };
     this.ripples = Array.from({ length: S.RIPPLES }, () => ({ x: 0, z: 2, age: 0, amp: 0, level: 0, hue: 0, vel: 0, seed: 0, key: -1, held: false }));
     this.pedal = false;
-    this.lanterns = [];
+    this.glow = 0; this.response = 1;
     this.build();
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener("webglcontextrestored", () => { this.lost = false; this.build(); this.size = null; });
@@ -50,44 +50,25 @@ export class Lake {
   // at: optional { x, y } on screen (0..1, y up) for a note played by touching the water.
   // key: what release() will name it by.
   note(note, vel, at, key = note) {
-    const v = vel / 127, aspect = this.aspect || 1.6;
+    const v = vel / 127, k = this.response, aspect = this.aspect || 1.6;
     let r = this.ripples.reduce((a, b) => (b.level * b.amp < a.level * a.amp ? b : a));
     let sx = (clamp((note - 21) / 87) - 0.5) * aspect * 0.84 + (Math.random() - 0.5) * 0.05, z = 1.3 + Math.pow(Math.random(), 1.4) * mix(1.9, 1, v);
     if (at) { sx = (at.x - 0.5) * aspect; z = K / Math.max(0.05, HZ - at.y); }
-    Object.assign(r, { x: sx * z, z, age: 0, amp: 0.3 + 1.05 * Math.pow(v, 1.4), level: 1, hue: clamp((note - 30) / 66), vel: v, seed: Math.random(), key, held: true });
+    Object.assign(r, { x: sx * z, z, age: 0, amp: (0.3 + 1.05 * Math.pow(v, 1.4)) * mix(0.35, 1, Math.min(1, k)) * Math.max(1, 0.55 + 0.45 * k), level: 1, hue: clamp((note - 30) / 66), vel: clamp(v * (0.55 + 0.45 * k)), slow: false, seed: Math.random(), key, held: true });
     // Hard notes shove the nearest reeds.
-    for (const e of this.reeds) { const d = e.x * aspect - (sx + aspect / 2); e.v += Math.sign(d || 1) * v * v * 1.5 * Math.exp(-d * d * 14); }
+    for (const e of this.reeds) { const d = e.x * aspect - (sx + aspect / 2); e.v += Math.sign(d || 1) * v * v * 1.5 * k * Math.exp(-d * d * 14); }
   }
   release(key) { for (const r of this.ripples) if (r.key === key) r.held = false; }
   setPedal(on) { this.pedal = on; }
 
-  // list: [{ id, kept, seconds, live, playing }], newest first.
-  setLanterns(list) {
-    const before = new Map(this.lanterns.map((l) => [l.id, l]));
-    let kept = 0, loose = 0;
-    const next = list.map((d) => {
-      const l = before.get(d.id) || { id: d.id, glow: 0, keep: 0, play: 0, seed: Math.random(), vx: 0, vz: 0, fresh: true };
-      before.delete(d.id);
-      const k = d.kept ? kept++ : loose++;
-      return Object.assign(l, d, { slot: k, gone: d.kept ? k > 6 : k > 6 });
-    });
-    this.lanterns = next.concat([...before.values()].filter((l) => l.glow > 0.02).map((l) => Object.assign(l, { gone: true }))).slice(0, S.LANTERNS);
+  // Something was kept: the light warms and one wide, slow ring goes out.
+  kept() {
+    this.glow = 1;
+    const r = this.ripples.reduce((a, b) => (b.level * b.amp < a.level * a.amp ? b : a));
+    Object.assign(r, { x: 0, z: 1.9, age: 0, amp: 1.1, level: 1, hue: 0.45, vel: 0.35, seed: Math.random(), key: -1, held: false, slow: true });
   }
 
-  height(x, z) {
-    const g = 0.25 + 1.1 * this.gust(x, z) ** 2, amp = (0.0035 + 0.017 * this.wind) * g;
-    let h = 0;
-    for (let i = 0; i < 4; i++) { const an = 1.05 + Math.sin(i * 2.4) * 0.75, k = 5 * 1.62 ** i; h += Math.sin((Math.cos(an) * x + Math.sin(an) * z) * k - this.time * Math.sqrt(k) * 1.05 + i * 1.7) * amp * 0.66 ** i; }
-    for (const r of this.ripples) {
-      if (r.level < 0.02) continue;
-      const d = Math.hypot(x - r.x, z - r.z), f = 0.62 * r.age;
-      if (d > f) continue;
-      h += Math.sin(mix(13, 21, r.hue) * (d - f)) * Math.exp(-(f - d) * mix(1.1, 0.6, r.vel)) / Math.sqrt(1 + d * 5) * Math.min(1, 0.3 + r.age * 1.5) * r.level * r.amp * 0.027;
-    }
-    return h;
-  }
   gust(x, z) { return vnoise(x * 0.55 - this.drift, z * 0.35 + this.drift * 0.13); }
-  project(x, y, z) { return { x: x / z / this.aspect + 0.5, y: HZ + (y - K) / z }; }
 
   step(dt, feel) {
     const s = this.settings, n = this.now, calm = this.reduced ? 0.35 : 1;
@@ -97,9 +78,12 @@ export class Lake {
     n.cover = ease(n.cover, clamp(s.cover - 0.1 * feel.open + 0.1 * Math.max(0, -feel.warmth) - 0.06 * Math.max(0, feel.warmth) + 0.05 * Math.max(0, -feel.depth)), dt, 6);
     n.mist = ease(n.mist, clamp(s.mist * (1 - 0.65 * feel.energy)), dt, 5);
     n.storm = ease(n.storm, clamp(s.storm * (1 - 0.45 * feel.open)), dt, 6);
-    n.warm = ease(n.warm || 0, feel.warmth, dt, 4);
-    this.wind = ease(this.wind, clamp(s.wind * 0.75 + feel.energy * 0.62) * (this.reduced ? 0.4 : 1), dt, 0.7);
-    this.open = feel.open;
+    n.warm = ease(n.warm || 0, clamp(feel.warmth + 0.9 * (this.shine || 0), -1, 1), dt, 1.5);
+    this.wind = ease(this.wind, clamp(s.wind * 0.75 + feel.energy * (0.4 + 0.25 * feel.response)) * (this.reduced ? 0.4 : 1), dt, 0.7);
+    this.response = feel.response;
+    this.glow *= Math.exp(-dt / 2.5);
+    this.shine = ease(this.shine || 0, this.glow, dt, 0.35);
+    this.open = clamp(feel.open + 0.3 * this.shine);
     this.time += dt * (this.reduced ? 0.5 : 1);
     this.drift += dt * (0.05 + 0.5 * this.wind) * calm;
     this.cloudDrift -= dt * (0.012 + 0.036 * this.wind) * calm;
@@ -107,7 +91,7 @@ export class Lake {
     for (const r of this.ripples) {
       if (r.level < 0.003) { r.level = 0; continue; }
       r.age += dt;
-      r.level *= Math.exp(-dt / (r.held ? 4.2 : this.pedal ? 2.8 : 0.62));
+      r.level *= Math.exp(-dt / (r.held || r.slow ? 4.2 : this.pedal ? 2.8 : 0.62));
     }
 
     // Reeds: springs, pushed by the same gusts that cross the water.
@@ -116,23 +100,6 @@ export class Lake {
       const push = (this.gust(e.x * 2.4, 1 + e.depth) * 1.25 - 0.22) * (0.1 + 0.95 * this.wind) + Math.sin(this.time * e.rate + e.seed * 9) * 0.02 * (1 + 3 * this.wind);
       for (let i = 0; i < steps; i++) { e.v += ((push - e.bend) * e.k - e.v * e.c) * h; e.bend += e.v * h; }
     }
-
-    // Lanterns: kept ones moor to the left, the rest drift off to the right.
-    for (const l of this.lanterns) {
-      const u = l.kept ? 0.4 - l.slot * 0.058 : 0.5 + l.slot * 0.068, z = l.kept ? 1.9 + (l.slot % 3) * 0.34 + l.slot * 0.05 : 1.75 + l.slot * 0.33 + (l.slot % 2) * 0.12;
-      const tx = (u - 0.5) * this.aspect * z;
-      if (l.fresh) { l.x = tx; l.z = z; l.fresh = false; }
-      const g = (this.gust(l.x, l.z) - 0.5) * 0.12 * (0.3 + this.wind);
-      l.vx += ((tx + g - l.x) * 1.4 - l.vx * 2.2) * dt; l.vz += ((z - l.z) * 1.4 - l.vz * 2.2) * dt;
-      l.x += l.vx * dt; l.z += l.vz * dt;
-      l.glow = ease(l.glow, l.gone ? 0 : l.live ? 0.55 : l.kept ? 1 : Math.max(0.28, 0.85 - l.slot * 0.11), dt, 0.9);
-      l.keep = ease(l.keep, l.kept ? 1 : 0, dt, 0.8);
-      l.play = ease(l.play, l.playing ? 1 : 0, dt, 0.25);
-      l.lift = this.height(l.x, l.z) * 1.2;
-      l.size = ease(l.size ?? 0.3, 0.75 + 0.35 * clamp(Math.log2(1 + l.seconds) / 6), dt, 1.2);
-      l.at = this.project(l.x, l.lift + 0.05 * l.size, l.z);
-    }
-    this.lanterns = this.lanterns.filter((l) => !l.gone || l.glow > 0.02);
   }
 
   // ---- drawing -------------------------------------------------------------
@@ -149,7 +116,7 @@ export class Lake {
     this.prog = {
       sky: program(S.fullVS, S.skyFS), under: program(S.fullVS, S.underFS), paint: program(S.fullVS, S.paintFS), finish: program(S.fullVS, S.finishFS),
       skyS: program(S.skyStrokeVS, S.strokeFS), hillS: program(S.hillStrokeVS, S.strokeFS), waterS: program(S.waterStrokeVS, S.strokeFS),
-      ringS: program(S.ringStrokeVS, S.strokeFS), noteS: program(S.noteStrokeVS, S.strokeFS), lantern: program(S.lanternVS, S.strokeFS), reed: program(S.reedVS, S.strokeFS),
+      ringS: program(S.ringStrokeVS, S.strokeFS), noteS: program(S.noteStrokeVS, S.strokeFS), reed: program(S.reedVS, S.strokeFS),
     };
     this.empty = gl.createVertexArray();
     this.brush = this.brushTexture();
@@ -261,13 +228,6 @@ export class Lake {
     layer(P.skyS, COUNTS.sky); layer(P.hillS, COUNTS.hill); layer(P.waterS, COUNTS.water);
     use(P.ringS, T.paint); tex(P.ringS, "uBrush", this.brush, 0); tex(P.ringS, "uUnder", T.under.tex, 1); gl.uniform1f(P.ringS.u("uScale"), 1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.RIPPLES * S.RING_STROKES);
     use(P.noteS, T.paint); tex(P.noteS, "uBrush", this.brush, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.RIPPLES * S.DAUBS);
-
-    if (this.lanterns.length) {
-      const la = new Float32Array(S.LANTERNS * 4), lb = new Float32Array(S.LANTERNS * 4);
-      [...this.lanterns].sort((a, b) => b.z - a.z).forEach((l, i) => { la.set([l.x, l.lift, 0, 0], i * 4); la[i * 4 + 1] = l.z; la[i * 4 + 2] = l.lift; la[i * 4 + 3] = l.size * 1.45; lb.set([l.glow, l.keep, l.seed, l.play], i * 4); });
-      use(P.lantern, T.paint); tex(P.lantern, "uBrush", this.brush, 0); gl.uniform4fv(P.lantern.u("uLA"), la); gl.uniform4fv(P.lantern.u("uLB"), lb);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.lanterns.length * 12);
-    }
 
     this.reeds.forEach((e, i) => this.reedData.set([e.x, e.h, e.bend, e.w], i * 4));
     gl.bindVertexArray(this.reedVAO); gl.bindBuffer(gl.ARRAY_BUFFER, this.reedBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.reedData);

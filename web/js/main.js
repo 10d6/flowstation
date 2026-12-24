@@ -4,6 +4,7 @@ import { Engine } from "./engine.js";
 import { Feel } from "./feel.js";
 import { Ideas } from "./ideas.js";
 import { Input, keepName } from "./input.js";
+import { Bar } from "./bar.js";
 import { Tracker, slice } from "./phrases.js";
 import { Lake, MOODS } from "./world/lake.js";
 
@@ -11,7 +12,9 @@ const $ = (id) => document.getElementById(id), body = document.body;
 const now = () => performance.now() / 1000;
 const engine = new Engine(body.dataset.engine), feel = new Feel(), tracker = new Tracker({ pause: store.get("pause", 2) });
 engine.wasmSize = Number(body.dataset.wasmSize) || 0;
-let open = false, response = store.get("response", 1), panel = null, mood = store.get("mood", "soothing"), lastSeen = 0;
+feel.response = store.get("response", 1);
+engine.steady = store.get("steady", false);
+let open = false, panel = null, mood = store.get("mood", "soothing"), lastSeen = 0;
 
 // ---- small messages -----------------------------------------------------------
 let toastTimer;
@@ -24,7 +27,7 @@ catch (err) { console.error(err); $("lead").textContent = "This browser can't pa
 
 function visit(b, at, source = 0) {   // a MIDI message, as the world and its weather feel it
   const st = b[0] & 0xf0, key = (source << 12) | ((b[0] & 15) << 7) | b[1];
-  if (st === 0x90 && b[2] > 0) { world?.note(b[1], b[2], at, key); feel.note(b[1], b[2] * response); }
+  if (st === 0x90 && b[2] > 0) { world?.note(b[1], b[2], at, key); feel.note(b[1], b[2]); }
   else if (st === 0x80 || st === 0x90) { world?.release(key); feel.off(b[1]); }
   else if (st === 0xb0 && b[1] === 64) world?.setPedal(b[2] >= 40);
 }
@@ -35,28 +38,28 @@ function play(b, { at, time: stamp } = {}) {
   engine.midi(b[0] === 0x91 || b[0] === 0x81 ? [b[0] - 1, b[1], b[2]] : b);
   tracker.midi(stamp ? stamp / 1000 : now(), b[0] === 0x91 || b[0] === 0x81 ? [b[0] - 1, b[1], b[2]] : b);
   visit(b, at);
-  if ((b[0] & 0xf0) === 0x90 && b[2] > 0) { lastSeen = now(); if (!panel) body.classList.add("playing"); }
+  if ((b[0] & 0xf0) === 0x90 && b[2] > 0) { bar.hide(); lastSeen = now(); if (!panel) body.classList.add("playing"); }
 }
 function keep() {
   if (!open) return;
-  const r = tracker.keep(now());
+  // With its bar up, Keep reaches back a phrase; otherwise it brings the bar back.
+  const last = tracker.phrases.at(-1), r = tracker.keep(now(), { reach: !!bar.idea && bar.idea === last?.idea });
   if (!r) return say("Nothing to keep yet. Play something first.");
-  if (r.waiting) { $("keep").classList.add("waiting"); $("keep").textContent = "Keeping"; return say("Keeping this one when you finish it"); }
-  kept(r);
+  if (r.waiting) { $("keep").classList.add("waiting"); $("keep").textContent = "Keeping"; return; }
+  kept(r, bar.idea === r.idea && !r.reached);
 }
-function kept({ idea, reached }) {
-  const fresh = !ideas.list.includes(idea), p = tracker.phrases.find((x) => x.idea === idea);
-  if (fresh) ideas.add(idea, p && `p${p.id}`);
-  else if (reached) ideas.touch(idea);
-  const s = slice(idea).seconds, more = idea.starts.some((t) => t < idea.from - 0.001);
-  say(fresh ? `Kept ${time(s)}${more ? ". Press again to start a phrase earlier" : ""}` : reached ? `Now starts a phrase earlier: ${time(s)}` : "That's as far back as it goes", 4200);
+function kept({ idea, reached }, end) {
+  const fresh = !ideas.has(idea);
+  if (fresh) { ideas.add(idea); world?.kept(); } else if (reached) { ideas.stop(); ideas.touch(idea); }
+  if (tracker.current) return say(`Kept ${time(slice(idea).seconds)}`);   // already playing again: stay out of the way
+  if (end) say("That's as far back as it goes");
+  show(null); body.classList.remove("playing");
+  bar.show(idea);
 }
 tracker.onEnd = (p) => {
   $("keep").classList.remove("waiting"); $("keep").textContent = "Keep";
-  if (p.keep) queueMicrotask(() => { if (!p.idea) { const r = tracker.keep(now()); if (r && !r.waiting) kept(r); } });
-  lanterns();
+  if (p.keep) queueMicrotask(() => { if (!p.idea) { p.idea = tracker.ideaOf(p); kept({ idea: p.idea }); } });
 };
-tracker.onStart = () => lanterns();
 
 const input = new Input({ play, keep, note: say });
 input.keepBy = store.get("keepBy", null);
@@ -66,41 +69,12 @@ input.onMidi = () => { if (panel === "setup") show("setup"); if (input.midi.stat
 
 const ideas = new Ideas({
   engine, say,
-  changed: (what) => { lanterns(); if (what !== "name" && (panel === "ideas" || typeof panel === "object") && panel) show(panel); label(); },
+  changed: () => { bar.update(); if (panel === "ideas") show("ideas"); },
   playNote: (b) => visit(b, undefined, 1),
   stopNotes: () => { if (world) { for (const r of world.ripples) if (r.key >> 12 === 1) r.held = false; world.setPedal(false); } feel.held.clear(); },
 });
 
-// ---- lanterns: a phrase each, with a button over each so it can be touched --------
-const buttons = new Map();
-function lanterns() {
-  const cur = tracker.current, list = [];
-  if (cur) list.push({ id: `p${cur.id}`, live: true, seconds: now() - cur.start, phrase: cur });
-  const recent = tracker.phrases.filter((p) => !p.idea).slice(-7).reverse();
-  for (const p of recent) list.push({ id: `p${p.id}`, seconds: p.end - p.start, phrase: p, playing: !!p.draft && ideas.playing?.idea === p.draft });
-  for (const i of ideas.list.slice(0, 7)) list.push({ id: i.lantern && tracker.phrases.some((p) => p.idea === i) ? i.lantern : i.id, kept: true, seconds: i.to - i.from, idea: i, playing: ideas.playing?.idea === i });
-  world?.setLanterns(list);
-  const seen = new Set();
-  for (const l of list) {
-    if (l.live) continue;
-    seen.add(l.id);
-    let b = buttons.get(l.id);
-    if (!b) {
-      b = h("button", { type: "button", className: "lantern" }, h("span"));
-      b.addEventListener("click", () => openLantern(b.item));
-      buttons.set(l.id, b); $("lanterns").append(b);
-    }
-    b.item = l;
-    const text = l.kept ? `${l.idea.name}, ${time(l.seconds)}` : `${time(l.seconds)}, not kept`;
-    b.firstChild.textContent = text; b.setAttribute("aria-label", text);
-  }
-  for (const [id, b] of buttons) if (!seen.has(id)) { b.remove(); buttons.delete(id); }
-}
-function openLantern(l) {
-  const idea = l.idea || (l.phrase.draft ??= tracker.ideaFor(l.phrase));
-  ideas.play(idea);
-  show({ idea, phrase: l.phrase });
-}
+const bar = new Bar($("bar"), ideas);
 
 // ---- panels -----------------------------------------------------------------
 const slider = (name, value, min, max, step, fmt, set) => {
@@ -126,7 +100,8 @@ const PANELS = {
       slider("Cloud", s.cover, 0, 1, 0.01, pct, (v) => { s.cover = v; s.storm = Math.max(0, (v - 0.7) * 2.8); }),
       slider("Wind", s.wind, 0, 1, 0.01, pct, (v) => { s.wind = v; }),
       slider("Mist", s.mist, 0, 1, 0.01, pct, (v) => { s.mist = v; }),
-      slider("Response", response, 0.3, 1.7, 0.05, pct, (v) => { response = v; store.set("response", v); }),
+      slider("Response", feel.response, 0, 2, 0.05, (v) => (v < 0.2 ? "Faint" : v < 0.75 ? "Gentle" : v < 1.3 ? "Natural" : v < 1.75 ? "Lively" : "Wild"), (v) => { feel.response = v; store.set("response", v); demo(); }),
+      h("p", {}, "How strongly the lake answers your playing: the rings, the wind and the clouds. Move it to see."),
       h("label", { className: "setting" }, h("span", {}, "The day passes as you play"), h("input", { type: "checkbox", checked: !s.hold, onchange: (e) => { s.hold = !e.target.checked; } }))];
   },
   sound: () => {
@@ -135,34 +110,42 @@ const PANELS = {
       h("h3", {}, "Pianos and rooms"), h("div", { className: "choices" }, FEATURED.map((f) => all.find((p) => p.id === f)).filter(Boolean).map(pick)),
       h("h3", {}, "Stranger"), h("div", { className: "choices" }, all.filter((p) => !FEATURED.includes(p.id)).map(pick))];
   },
-  ideas: () => [h("h2", {}, "Ideas"),
-    ...(ideas.list.length ? ideas.list.map((i, k) => ideas.card(i, { kept: true, withStrip: k === 0 && ideas.list.length === 1, onRemove: () => letGo(i) })) : [h("p", {}, "Nothing kept yet. Everything you play is caught; when you like something, press Keep.")]),
-    ideas.list.length ? h("p", {}, "Touch a lantern to change where its idea starts. Ideas stay in this browser until you let them go.") : null],
+  ideas: () => {
+    const row = (i) => {
+      const away = h("button", { type: "button", className: "small quiet", "aria-label": `Let go of ${i.name}`, onclick: () => { if (away.dataset.sure) letGo(i); else { away.dataset.sure = 1; away.textContent = "Really?"; } } }, "Let go");
+      return h("div", { className: "shelf" }, h("button", { type: "button", className: "open", onclick: () => { show(null); bar.show(i); } }, h("b", {}, i.name), h("span", {}, `${time(i.to - i.from)} · ${i.sound.name}`)), away);
+    };
+    const fresh = ideas.list.filter((i) => !i.saved), saved = ideas.list.filter((i) => i.saved);
+    return [h("h2", {}, "Ideas"), ideas.list.length ? null : h("p", {}, "What you keep waits here."), ...fresh.map(row),
+      saved.length ? h("section", { className: "saved" }, h("h3", {}, "Saved"), ...saved.map(row)) : null];
+  },
   setup: () => {
     const m = input.midi, words = { on: `Playing: ${m.names.join(", ")}`, none: "No MIDI keyboard found. Plug one in and it will connect by itself.", blocked: "MIDI was blocked. Allow it for this page in the browser's site settings, then reload.", unsupported: "This browser has no MIDI. Chrome, Edge and Firefox do.", off: "Not connected yet." };
     const learn = h("button", { type: "button", className: "small", onclick: () => { learn.textContent = "Press it now…"; input.learning = (k) => { store.set("keepBy", k); show("setup"); say(`${keepName(k)} now keeps ideas, and doesn't sound`); }; } }, input.keepBy ? "Change" : "Choose a key or pedal");
     return [h("h2", {}, "Setup"), h("p", {}, words[m.state]),
       h("div", { className: "setting" }, h("div", {}, h("div", {}, "Keep from the keyboard"), h("span", {}, input.keepBy ? `${keepName(input.keepBy)}, or the space bar` : "The space bar works too")), learn),
       input.keepBy ? h("button", { type: "button", className: "small", onclick: () => { input.keepBy = null; store.set("keepBy", null); show("setup"); } }, "Use only the space bar") : null,
+      ideas.folder.can ? h("div", { className: "setting" }, h("div", {}, h("div", {}, "Save ideas to"), h("span", {}, ideas.folder.name || "You'll choose a folder the first time")),
+        h("button", { type: "button", className: "small", onclick: async () => { try { await ideas.folder.choose(); } catch (err) { if (err.name !== "AbortError") say(`That folder can't be used. ${err.message}`, 6000); } if (panel === "setup") show("setup"); } }, ideas.folder.name ? "Change" : "Choose")) : null,
       h("h3", {}, "Phrases"),
       slider("Pause", tracker.pause, 0.6, 6, 0.1, (v) => `${v.toFixed(1)} s`, (v) => { tracker.pause = v; store.set("pause", v); }),
       h("p", {}, "How long you stop before a phrase ends. Longer suits slow playing."),
+      h("h3", {}, "Sound"),
+      h("label", { className: "setting" }, h("div", {}, h("div", {}, "Steadier sound"), h("span", {}, "If it crackles. Adds a little delay, after a reload.")), h("input", { type: "checkbox", checked: engine.steady, onchange: (e) => { store.set("steady", e.target.checked); say("Reload the page to change it"); } })),
+      h("p", {}, !engine.dropouts ? "This browser doesn't report dropouts." : engine.dropouts.count ? `The sound has dropped out ${engine.dropouts.count === 1 ? "once" : `${engine.dropouts.count} times`} since you came in, ${(engine.dropouts.seconds * 1000).toFixed(0)} ms in all.` : "No dropouts since you came in."),
       h("p", {}, "On the computer: A–K play, Z and X change octave, C and V touch, M is the sustain pedal."),
       CREDITS()];
   },
 };
-// what: a panel's name, or { idea, phrase } for a lantern's card.
+// what: a panel's name, or null to close it.
 function show(what) {
-  const p = $("panel"), top = p.scrollTop, same = panel === what || (what?.idea && panel?.idea === what.idea);
+  const p = $("panel"), top = p.scrollTop, same = panel === what;
   const f = same && p.contains(document.activeElement) ? document.activeElement : null, had = f && (f.getAttribute("aria-label") || f.textContent);
-  if (panel && !what) { p.hidden = true; panel = null; input.learning = null; } else if (what) {
+  if (!what) { p.hidden = true; panel = null; input.learning = null; } else {
+    if (bar.idea) bar.hide();
     panel = what;
-    if (typeof what === "string") p.replaceChildren(...PANELS[what]().filter(Boolean));
-    else {
-      const isKept = ideas.list.includes(what.idea);
-      p.replaceChildren(ideas.card(what.idea, { kept: isKept, withStrip: true, onRemove: () => { letGo(what.idea); show(null); }, onKeep: () => { if (what.phrase) what.phrase.idea = what.idea; kept({ idea: what.idea }); } }));
-    }
-    p.setAttribute("aria-label", typeof what === "string" ? { world: "Weather" }[what] || what : "Phrase");
+    p.replaceChildren(...PANELS[what]().filter(Boolean));
+    p.setAttribute("aria-label", what === "world" ? "Weather" : what);
     p.hidden = false; body.classList.remove("playing");
     p.scrollTop = same ? top : 0;
     // Rebuilt under the player's hands: put the focus back where it was.
@@ -170,12 +153,20 @@ function show(what) {
   }
   for (const b of document.querySelectorAll("[data-panel]")) b.setAttribute("aria-expanded", String(b.dataset.panel === panel));
 }
-function letGo(idea) { for (const p of tracker.phrases) if (p.idea === idea) { p.idea = null; p.draft = idea; } ideas.remove(idea); say("Let go"); }
-function label() { document.querySelector('[data-panel="ideas"]').textContent = ideas.list.length ? `Ideas (${ideas.list.length})` : "Ideas"; }
+function letGo(idea) { for (const p of tracker.phrases) if (p.idea === idea) p.idea = null; ideas.remove(idea); }
+// A few silent notes, so moving Response shows what it does.
+let demoAt = 0;
+function demo() {
+  if (now() - demoAt < 0.35) return;
+  demoAt = now();
+  const n = 45 + Math.floor(Math.random() * 14);
+  for (const k of [n, n + 7, n + 16]) { visit([0x90, k, 92], undefined, 2); setTimeout(() => visit([0x80, k, 0], undefined, 2), 450); }
+  feel.drive = Math.min(1.6, feel.drive + 0.35 * feel.response);
+}
 for (const b of document.querySelectorAll("[data-panel]")) b.addEventListener("click", () => { show(panel === b.dataset.panel ? null : b.dataset.panel); });
 $("keep").addEventListener("click", (e) => { keep(); if (e.detail) $("keep").blur(); });
 $("world").addEventListener("pointerdown", () => { if (panel) show(null); });
-addEventListener("keydown", (e) => { if (e.key === "Escape" && panel) show(null); });
+addEventListener("keydown", (e) => { if (e.key === "Escape") { if (panel) show(null); else bar.hide(); } });
 for (const t of ["pointermove", "pointerdown"]) addEventListener(t, (e) => { if (e.pointerType === "mouse" && (e.movementX || e.movementY || t === "pointerdown") && !input.touches.size) body.classList.remove("playing"); });
 
 function setMood(id) { mood = id; store.set("mood", id); world?.setMood(id); feel.played = 0; }
@@ -201,8 +192,7 @@ let entering = false;
 async function enter(id) {
   setMood(id);
   for (const [i, b] of [...$("moods").children].entries()) b.setAttribute("aria-pressed", String(Object.keys(MOODS)[i] === id));
-  engine.ctx ??= new AudioContext({ latencyHint: "interactive" });   // inside the click, while the piano may still be on its way
-  engine.ctx.resume().catch(() => {});
+  engine.wake();   // inside the click, while the piano may still be on its way
   if (entering) return;
   entering = true;
   try {
@@ -214,7 +204,6 @@ async function enter(id) {
     open = true;
     $("welcome").classList.add("gone"); $("controls").hidden = false; $("keep").hidden = false;
     document.activeElement?.blur();
-    label(); lanterns();
     say("Play. When you like something, press Keep or the space bar.", 6000);
     input.connect();
   } catch (err) { console.error(err); entering = false; $("load").textContent = `The piano couldn't start. ${err.message}`; }
@@ -223,23 +212,32 @@ async function enter(id) {
 // ---- time passing ------------------------------------------------------------
 setInterval(() => { tracker.tick(now()); if (body.classList.contains("playing") && now() - lastSeen > tracker.pause + 4) body.classList.remove("playing"); }, 200);
 
-let last = 0, slow = 0, frames = 0;
+// Fast screens are drawn on every second or third refresh (60 to 90 a second):
+// the rest would only take from the piano.
+let last = 0, slow = 0, frames = 0, every = 1, turn = 0;
+const gaps = [];
+let before = 0;
+function pace(t) {
+  if (gaps.length < 40) { if (before && t - before < 60) gaps.push(t - before); before = t; if (gaps.length === 40) { gaps.sort((a, b) => a - b); every = Math.max(1, Math.round(1000 / gaps[20] / 70)); } }
+}
+function lighter(k) { if (world && world.quality > 0.2) { world.quality *= k; world.size = null; frames = 0; slow = 16; } }
+engine.onDropout = (s) => { console.info(`The sound dropped out for ${(s * 1000).toFixed(0)} ms`); lighter(0.75); };
 function frame(t) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (t - last) / 1000 || 0.016), raw = t - last;
+  pace(t);
+  if (turn++ % every) return;
+  const raw = t - last, dt = Math.min(0.1, raw / 1000 || 0.016);
   last = t;
-  ideas.frame();
+  bar.frame();
   feel.step(dt);
   if (!world) return;
-  if (tracker.current) { const l = world.lanterns.find((x) => x.live); if (l) l.seconds = now() - tracker.current.start; }
   world.step(dt, feel);
   world.draw();
-  for (const l of world.lanterns) { const b = buttons.get(l.id); if (b && l.at) b.style.transform = `translate(${(l.at.x * innerWidth).toFixed(1)}px, ${((1 - l.at.y) * innerHeight).toFixed(1)}px)`; }
   // Too slow for a second and a half: paint with fewer strokes on a smaller canvas.
-  if (raw < 250) { slow = slow * 0.96 + raw * 0.04; if (++frames > 90 && slow > 23 && world.quality > 0.2) { world.quality *= 0.72; world.size = null; frames = 0; slow = 16; } }
+  if (raw < 250) { slow = slow * 0.96 + raw * 0.04; if (++frames > 90 && slow > 21) lighter(0.72); }
 }
 requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { frames = 0; slow = 16; });
 
 // For the browser test, and for poking at from the console.
-window.flowstation = { engine, tracker, ideas, world, feel, input, play, keep, enter };
+window.flowstation = { engine, tracker, ideas, world, feel, input, bar, play, keep, enter };

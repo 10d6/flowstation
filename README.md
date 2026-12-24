@@ -13,18 +13,20 @@ and it's yours as audio, MIDI and the piano's preset.
 
 ## Keeping an idea
 
-There's no record button. Playing splits into phrases where you pause, and each
-phrase becomes a lantern on the water.
+There's no record button. Playing is caught as notes and splits into phrases
+where you pause. **Keep** (the button, the space bar, or a key, pad or pedal you
+choose in Setup) keeps the phrase you just played, and a bar shows its notes:
 
-- **Keep** (the button, the space bar, or a key, pad or pedal you choose in
-  Setup) keeps the phrase you just played, from its first note.
+- **Play anything and the bar goes away.** The idea is kept as it is.
 - **Keep again** starts it a phrase earlier, as often as you like.
-- **Touch a lantern** to hear its phrase, keep it, or drag its start and end.
-  Ends land on notes, and nothing outside them is thrown away.
-- Lanterns you don't keep drift off and go out.
+- **The amber bars** are its start and end; they land on notes. What came before
+  is there, dimmed, and nothing outside the bars is thrown away.
+- **A click** anywhere else moves the playhead, before the start too.
+- **Save** writes a 24-bit WAV, a MIDI file and the preset (which the Piano
+  plugin can import) into a folder you choose once. Browsers other than Chrome
+  and Edge download them.
 
-Kept ideas stay in this browser until you let them go. *Save all* writes a
-24-bit WAV, a MIDI file and the preset, which the Piano plugin can import.
+Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
 
 ## How it works
 
@@ -33,8 +35,10 @@ Kept ideas stay in this browser until you let them go. *Save all* writes a
 | `web/js/phrases.js` | capture: notes into phrases, phrases into ideas, cutting |
 | `web/js/feel.js` | playing into weather: how busy, how open, how warm |
 | `web/js/world/` | the lake: its state (`lake.js`), its painting (`shaders.js`) |
-| `web/js/engine.js` | the instrument: live in synthkit's AudioWorklet; ideas rendered from their notes in a worker (`web/engine/render.js`) |
-| `web/js/ideas.js`, `input.js`, `main.js` | the cards, the ways to play, the page |
+| `web/js/engine.js` | the instrument: live, and playing ideas back, in synthkit's AudioWorklet; rendered to audio in a worker (`web/engine/render.js`) only while saving |
+| `web/js/bar.js`, `strip.js` | what Keep shows, the same in every world |
+| `web/js/ideas.js`, `shelf.js`, `folder.js` | playing back, storing and saving ideas |
+| `web/js/input.js`, `main.js` | the ways to play, the page |
 | `instruments/piano` | [10d6/piano](https://github.com/10d6/piano), pinned; its own synthkit supplies the build and the worklet |
 
 Only notes are recorded, never audio: an idea is played again through the same

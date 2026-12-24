@@ -11,7 +11,6 @@
 </head>
 <body data-app="{{APP}}" data-engine="{{ENGINE}}" data-wasm-size="{{WASM_SIZE}}">
 <canvas id="world" aria-label="A painted lake that moves with what you play" role="img"></canvas>
-<div id="lanterns" role="group" aria-label="Phrases on the water"></div>
 
 <main id="welcome">
   <h1>flowStation</h1>
@@ -31,6 +30,7 @@
   </nav>
 </div>
 <button id="keep" type="button" hidden>Keep</button>
+<section id="bar" aria-label="Kept" hidden></section>
 <div id="panel" role="dialog" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="{{APP}}/main.js"></script>

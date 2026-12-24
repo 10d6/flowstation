@@ -34,9 +34,9 @@ function render({ events, seconds, patch, sampleRate }) {
   return { left: L.slice(0, n), right: R.slice(0, n), sampleRate };
 }
 
-onmessage = ({ data }) => {
-  if (data.wasm) { module = new WebAssembly.Module(data.wasm); return; }
+onmessage = async ({ data }) => {
   try {
+    module ??= new WebAssembly.Module(await (await fetch("piano.wasm")).arrayBuffer());
     const out = render(data);
     postMessage({ id: data.id, ...out }, [out.left.buffer, out.right.buffer]);
   } catch (err) { postMessage({ id: data.id, error: `${err.message}${log ? `: ${log.trim()}` : ""}` }); }

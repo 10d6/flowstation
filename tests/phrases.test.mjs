@@ -38,6 +38,14 @@ test("Keep again reaches back one phrase at a time, and stops at the first", () 
   assert.equal(tr.keep(14).reached, false);
 });
 
+test("without reach, Keep gives back the idea it already made", () => {
+  const tr = tracker();
+  play(tr, 0, [60]); play(tr, 5, [62]);
+  const a = tr.keep(6);
+  assert.deepEqual(tr.keep(7, { reach: false }), { idea: a.idea, reached: false });
+  assert.equal(slice(a.idea).notes, 1);
+});
+
 test("Keep with keys still down waits for the phrase to end", () => {
   const tr = tracker();
   tr.midi(0, [0x90, 60, 80]);

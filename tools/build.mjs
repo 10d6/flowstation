@@ -14,7 +14,7 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e
 const wasm = fs.readFileSync(at("build/piano.wasm"));
 const wasi = fs.readFileSync(path.join(kit, "js/wasi.js"), "utf8");
 const worklet = `${wasi}\n${fs.readFileSync(path.join(kit, "worklet.js"), "utf8")}`;
-const render = fs.readFileSync(at("web/engine/render.js"), "utf8");
+const render = fs.readFileSync(at("web/engine/render.js"), "utf8"), tick = fs.readFileSync(at("web/engine/tick.js"), "utf8");
 
 // The instrument's presets, read from the module itself.
 const { SkWasm, skImports } = vm.runInThisContext(`${wasi};({ SkWasm, skImports })`);
@@ -25,9 +25,9 @@ const w = new SkWasm(instance), info = w.json(w.x.sk_info());
 const piano = JSON.stringify({ id: info.synth.id, name: info.synth.name, presets: info.presets.filter((p) => p.patch).map((p) => ({ id: path.basename(p.path, ".json"), patch: p.patch })) });
 
 fs.rmSync(dist, { recursive: true, force: true });
-const engine = `engine-${hash(wasm, worklet, render, piano)}`;
+const engine = `engine-${hash(wasm, worklet, render, tick, piano)}`;
 fs.mkdirSync(path.join(dist, engine), { recursive: true });
-for (const [name, data] of Object.entries({ "piano.wasm": wasm, "wasi.js": wasi, "worklet.js": worklet, "render.js": render, "piano.json": piano })) fs.writeFileSync(path.join(dist, engine, name), data);
+for (const [name, data] of Object.entries({ "piano.wasm": wasm, "wasi.js": wasi, "worklet.js": worklet, "render.js": render, "tick.js": tick, "piano.json": piano })) fs.writeFileSync(path.join(dist, engine, name), data);
 
 const app = `app-${hash(...walk(at("web/js")).map((f) => fs.readFileSync(f)), fs.readFileSync(at("web/style.css")))}`;
 fs.cpSync(at("web/js"), path.join(dist, app), { recursive: true });
