@@ -4,7 +4,8 @@
 // Everything's on the idea's own clock, as it was played. A piece is the idea
 // from its first beat, going round `times` times; one round is `cycle` seconds.
 // Held steady, a round is `heard` seconds instead, and on()/off() go between.
-import { slice } from "./phrases.js";
+import { ownName, slice } from "./phrases.js";
+import { gridOf, played } from "./quantize.js";
 import { between, steadyBeats } from "./tempo.js";
 
 const isOn = (b) => (b[0] & 0xf0) === 0x90 && b[2] > 0, isOff = (b) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && !b[2]), isCC = (b) => (b[0] & 0xf0) === 0xb0;
@@ -26,37 +27,44 @@ export function suggest(idea, tempo) {
 }
 
 // Worked on, or set by hand? Until then it's only a suggestion, and the idea is saved as it is.
-export const isPiece = (idea) => !!idea.loop && (!idea.loop.auto || !!idea.draft?.takes.length || !!idea.layers?.some((l) => l.cycle > 0));
+// (An idea that became a piece says so for good.)
+export const isPiece = (idea) => !!idea.piece || !!idea.loop && (!idea.loop.auto || !!idea.draft?.takes.length || !!idea.layers?.some((l) => l.cycle > 0));
 
 // take: how many rounds each take lasts.
 export function loopOf(idea, tempo) {
   const m = idea.meter || 4, { bars, seconds, times } = idea.loop, take = Math.min(times, idea.loop.take || times), steady = !!(tempo && idea.steady);
-  if (!tempo || !bars) { const c = seconds || Math.max(1, idea.to - idea.from); return { zero: idea.from, cycle: c, heard: c, times, take, meter: m, beats: [], sounds: [], on: (t) => t, off: (t) => t, steady: false }; }
+  if (!tempo || !bars) { const c = seconds || Math.max(1, idea.to - idea.from); return { zero: idea.from, cycle: c, heard: c, times, take, meter: m, grid: null, beats: [], sounds: [], on: (t) => t, off: (t) => t, steady: false }; }
   const n = bars * m, home = 60 / tempo.bpm, S = steadyBeats(tempo);
   const lay = (B) => { const out = [0]; for (let i = 1; i <= n; i++) out.push(i < B.length ? B[i] - B[0] : out[i - 1] + home); return out; };
   const A = lay(tempo.beats), H = steady ? lay(S) : A;
-  return { zero: idea.from + tempo.beats[0], cycle: A[n], heard: H[n], times, take, bars, meter: m, beats: A, sounds: H, on: steady ? between(A, H) : (t) => t, off: steady ? between(H, A) : (t) => t, steady };
+  return { zero: idea.from + tempo.beats[0], cycle: A[n], heard: H[n], times, take, bars, meter: m, grid: gridOf(idea, tempo), beats: A, sounds: H, on: steady ? between(A, H) : (t) => t, off: steady ? between(H, A) : (t) => t, steady };
 }
 
 // The tracks of a piece: the idea itself, those kept, and the one being worked
 // on, by the take that's chosen.
+// The first name that's free: Felt, then Felt 2.
+export const freeName = (idea, base) => { const names = [ownName(idea), ...(idea.layers || []).map((l) => l.name)]; let name = base; for (let k = 2; names.includes(name); k++) name = `${base} ${k}`; return name; };
 export const picked = (d) => d?.takes?.find((t) => t.id === d.pick) || null;
 export function piecesOf(idea) {
   const draft = picked(idea.draft);
-  return [{ id: "own", own: true, name: idea.track || idea.sound.name, events: idea.events, before: idea.before, sound: idea.sound, muted: !!idea.muted },
-    ...(idea.layers || []).map((l, i) => ({ ...l, id: `t${i}`, index: i })), ...(draft ? [{ ...draft, id: "draft", draft: true, name: idea.draft.name || draft.sound?.name || "Piano" }] : [])];
+  // Deleted, the first track is only out of sight: its notes still set the beat and the length.
+  return [...(idea.gone ? [] : [{ id: "own", own: true, name: ownName(idea), events: idea.events, before: idea.before, sound: idea.sound, muted: !!idea.muted, quant: idea.quant }]),
+    ...(idea.layers || []).map((l, i) => ({ ...l, id: `t${i}`, index: i })), ...(draft ? [{ ...draft, id: "draft", draft: true, name: freeName(idea, idea.draft.name || draft.sound?.name || "Piano") }] : [])];
 }
 
 // One time through a track, as [round, seconds into it, bytes], and how many rounds it lasts.
 function once(track, idea, loop) {
+  track = played(track, loop.grid, loop);
   const made = !track.own && track.cycle > 0, c0 = made ? track.cycle : loop.cycle, span = made ? Math.max(1, track.loops || 1) : 1, z0 = made ? track.zero : loop.zero, move = made ? z0 - loop.zero : 0;
   const part = made ? slice({ ...track, from: z0, to: z0 + span * c0 }) : slice({ ...track, from: idea.from, to: Math.min(Math.max(idea.to, idea.from + 0.05), loop.zero + loop.cycle) }), out = [], lost = new Set();
   for (const [t, b] of part.events) {
     const at = made ? t : t + idea.from - loop.zero, j = Math.min(span - 1, Math.max(0, Math.floor(at / c0 + 1e-9)));
     let s = at - j * c0 + move;
     // The loop was made shorter, or starts later: what no longer fits isn't heard, but stays in the track.
-    if (isOn(b)) { if (s > loop.cycle - 1e-3 || s < -0.05) { lost.add(b[1]); continue; } lost.delete(b[1]); } else if (isOff(b) && lost.delete(b[1])) continue;
-    s = Math.max(0, Math.min(loop.cycle, s));
+    if (isOn(b)) { if (s > loop.cycle - 1e-3 || s < (track.own ? -0.13 : -0.05)) { lost.add(b[1]); continue; } lost.delete(b[1]); } else if (isOff(b) && lost.delete(b[1])) continue;
+    // Struck just before the first beat, it's kept there: see unroll().
+    s = Math.max(track.own && isOn(b) ? -0.13 : 0, Math.min(loop.cycle, s));
+    if (track.own && isOff(b)) s = Math.max(0.02, s);
     out.push([j, s, b]);
   }
   return { out, span };
@@ -73,7 +81,19 @@ export function unroll(track, idea, loop) {
     list.push([k + j, s, b]);
   }
   for (const n of down) list.push([loop.times - 1, loop.cycle, [0x80, n, 64]]);
-  return list;
+  return list.some(([, s]) => s < 0) ? early(list, loop) : list;
+}
+// Notes a little ahead of the round they begin: they sound at the end of the one
+// before, just as far ahead. The very first has nowhere to go, so it's on the beat.
+function early(list, loop) {
+  const out = list.map(([k, s, b]) => (s >= 0 ? [k, s, b] : k ? [k - 1, loop.cycle + s, b] : [0, 0, b])).map((e, i) => [e, i]).sort(([a, i], [b, j]) => a[0] - b[0] || a[1] - b[1] || i - j).map(([e]) => e), down = new Map(), done = [];
+  // The key may still be down from before: it comes up first, and only once.
+  for (const e of out) {
+    const n = e[2][1], held = down.get(n) || 0;
+    if (isOn(e[2])) { if (held) done.push([e[0], e[1], [0x80, n, 64]]); down.set(n, held + 1); } else if (isOff(e[2])) { if (!held) continue; down.set(n, held - 1); if (held > 1) continue; }
+    done.push(e);
+  }
+  return done;
 }
 // The same as it's heard, in seconds from the start of the piece, ready to save.
 export function wholePart(track, idea, loop) {
@@ -131,8 +151,7 @@ export function addTake(idea, take, loop, sound) {
 export function settle(idea) {
   const d = idea.draft, t = picked(d);
   if (!t) return null;
-  const { id, name, ...rest } = t, base = d.name || t.sound?.name || "Piano", names = [idea.track || idea.sound.name, ...(idea.layers || []).map((l) => l.name)], track = { ...rest, name: base, ...(d.takes.length > 1 ? { takes: d.takes, pick: id } : {}) };
-  for (let k = 2; names.includes(track.name); k++) track.name = `${base} ${k}`;
+  const { id, name, ...rest } = t, track = { ...rest, name: freeName(idea, d.name || t.sound?.name || "Piano"), ...(d.takes.length > 1 ? { takes: d.takes, pick: id } : {}) };
   (idea.layers ??= []).push(track);
   delete idea.draft;
   return track;
@@ -142,6 +161,7 @@ export function choose(idea, index, id) {
   const l = idea.layers[index], t = l?.takes?.find((x) => x.id === id);
   if (!t) return;
   const { id: _, name, ...rest } = t;
+  delete l.quant;
   Object.assign(l, rest, { pick: id });
 }
 
@@ -192,7 +212,7 @@ export function mergeTakes(takes, loop) {
   for (let i = 1; i < kept.length; i++) if (kept[i].b[1] === kept[i - 1].b[1] && kept[i - 1].e > kept[i].t) kept[i - 1].e = Math.max(kept[i - 1].t + 0.01, kept[i].t - 0.004);
   const order = (b) => (isOff(b) ? 0 : isOn(b) ? 2 : 1), m = takes[main];
   const events = [...kept.flatMap((n) => [[round(n.t), n.b], [round(n.e), [0x80 | (n.b[0] & 15), n.b[1], 64]]]), ...m.events.filter(([, b]) => !isOn(b) && !isOff(b))].sort((a, b) => a[0] - b[0] || order(a[1]) - order(b[1]));
-    return { events, before: m.before, notes: kept.length, covers: round(Math.max(...kept.map((n) => n.e)) - Math.min(...kept.map((n) => n.t))), length: m.length, zero: m.zero, cycle: m.cycle, loops: Math.max(...takes.map((t) => t.loops || 1)), sound: m.sound };
+    return { events, before: m.before, notes: kept.length, covers: round(Math.max(...kept.map((n) => n.e)) - Math.min(...kept.map((n) => n.t))), length: m.length, zero: m.zero, cycle: m.cycle, loops: Math.max(...takes.map((t) => t.loops || 1)), sound: m.sound, ...(takes.at(-1).quant ? { quant: takes.at(-1).quant } : {}) };
 }
 // Merges a track's takes into one more, and chooses it. The takes stay as they were.
 export function mergeInto(holder, loop) {
