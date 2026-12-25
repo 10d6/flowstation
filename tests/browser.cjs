@@ -198,7 +198,7 @@ const step = (s) => console.log("·", s);
   // Two rounds, a note at each quarter of the way, with the pedal down from the first on.
   const sung = await page.evaluate(async () => {
     const f = window.flowstation, wait = (t) => new Promise((r) => setTimeout(r, t)), I = f.ideas, until = async (n) => { while (I.time % 4 > 0.4 || Math.floor(I.time / 4) < n) await wait(5); }, first = Math.floor(I.time / 4) + 1;
-    for (let k = 0; k < 2; k++) { await until(first + k); await wait(200); if (!k) sendMidi(0xb0, 64, 127); for (const n of [72, 76, 79]) { sendMidi(0x90, n + k, 90); await wait(180); sendMidi(0x80, n + k, 0); await wait(400); } }
+    for (let k = 0; k < 2; k++) { await until(first + k); const top = performance.now() - (I.time % 4) * 1000; await wait(1900); if (!k) f.input.message([0xb0, 64, 127], top + 200); for (const [i, n] of [72, 76, 79].entries()) { const at = top + 300 + i * 580; f.input.message([0x90, n + k, 90], at); f.input.message([0x80, n + k, 0], at + 180); } }
     await until(first + 2); await wait(300 + 1000 * I.late); sendMidi(0xb0, 64, 0);
     const d = f.bar.idea.draft; return { n: d.takes.length, pick: d.pick, notes: d.takes.map((t) => t.notes), before: d.takes[1]?.before, at: d.takes.map((t) => t.events.find(([, b]) => b[0] === 0x90)[0]), keep: document.getElementById("keep").textContent, going: !!I.playing, up: !!f.bar.idea };
   });

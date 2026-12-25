@@ -38,6 +38,15 @@ export function setQuant(quant, areas, settings) {
   return out.length ? out : undefined;
 }
 
+// An idea often ends on the next bar's first beat. Going round, that beat is the first
+// note again, so the last one isn't heard, even if it was struck a little early.
+// Returns when the notes that do so begin (Infinity if none do).
+export function landing(track, loop) {
+  const beats = loop.beats?.length - 1, end = loop.zero + loop.cycle;
+  if (!track.own || !(beats > 0)) return Infinity;
+  const early = Math.min(0.1, (loop.cycle / beats) * 0.15), on = track.events.filter(([t, b]) => isOn(b) && t >= loop.from - 1e-6 && t < loop.to - 1e-6), last = on.filter(([t]) => t >= end - early);
+  return last.length && last.length < on.length && Math.abs(on[0][0] - loop.zero) <= 0.13 ? last[0][0] : Infinity;
+}
 const spanOf = (track, loop) => (!track.own && track.cycle > 0 ? { cycle: track.cycle, span: Math.max(1, track.loops || 1), zero: track.zero } : loop ? { cycle: loop.cycle, span: 1, zero: loop.zero } : null);
 // A stretch of the piece as areas of a track, which may be shorter and come round again.
 export function areasOf(track, loop, a, b) {
@@ -55,7 +64,7 @@ export function areasOf(track, loop, a, b) {
 const cache = new WeakMap();
 export function played(track, grid, loop = null) {
   if (!track.quant?.length || !grid) return track;
-  const sp = spanOf(track, loop), key = JSON.stringify([track.quant, grid.key, sp, !!track.own]), had = cache.get(track.events);
+  const sp = spanOf(track, loop), lands = loop ? landing(track, loop) : Infinity, key = JSON.stringify([track.quant, grid.key, sp, !!track.own, lands]), had = cache.get(track.events);
   if (had?.key === key) return { ...track, events: had.events };
   const notes = [], rest = [], down = new Map();
   for (const [t, b] of track.events) {
@@ -64,10 +73,13 @@ export function played(track, grid, loop = null) {
   }
   const lo = sp && !track.own ? sp.zero : grid.from, end = sp ? sp.zero + sp.span * sp.cycle : Infinity, last = track.own || !sp ? grid.to - 0.03 : Infinity;
   const to = (t, r) => { const j = sp ? Math.max(0, Math.min(sp.span - 1, Math.floor((t - sp.zero) / sp.cycle + 1e-9))) : 0, base = grid.zero + (sp ? j * sp.cycle : 0); return base + grid.at(snap(grid.index(t - base), r)); };
+  // A note is in an area if it was struck there, or was meant for a beat there: one just ahead of
+  // the area's first beat belongs to it, and so does one ahead of the loop's own beginning.
+  const chosen = (t) => quantAt(track.quant, t) || track.quant.findLast((r) => { const x = to(t, r); return Math.abs(x - t) < 0.13 && (holds(r, x) || (x >= end - 1e-3 && holds(r, x - (end - sp.zero)))); }) || null;
   const moves = [];
   for (const n of notes) {
     n.e ??= track.events.at(-1)[0]; n.off ??= [0x80 | (n.b[0] & 15), n.b[1], 64];
-    const r = quantAt(track.quant, n.t); n.was = n.t; let d = 0;
+    const r = n.t >= lands - 1e-6 ? null : chosen(n.t); n.was = n.t; let d = 0;
     if (r && n.t >= lo - 1e-6 && n.t < end - 1e-6) {
       const want = to(n.t, r) - n.t; d = Math.abs(want) * 1000 <= (r.near || 0) ? 0 : (want * r.amount) / 100;
       let t = Math.max(lo, n.t + d), e = n.e + (t - n.t);

@@ -36,6 +36,7 @@ PRs. README.md says what it does and how it's put together.
 - Tracks are called after their instrument, the first one too. Ideas are the instrument's name, "Idea" and a number.
 - Quantizing (`quantize.js`) is only ever asked for, and is a setting beside the notes (`quant`), applied as
   they're played, shown or written out. The notes themselves are never changed.
+  An early note belongs to the beat it was meant for, also across the loop's seam and an area's edge.
 - An idea becomes a piece (`piece: true`) the first time it's worked on; the idea stays on the shelf as it was.
   Save writes a piece's `piece.json` alone; audio and MIDI are Export's. An idea's Save writes all of it.
 - Everything done to an idea or piece goes through `ideas.touch(idea, what)`, which is what makes it undoable
