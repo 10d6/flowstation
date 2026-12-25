@@ -18,7 +18,7 @@ const loopy = ({ zero, cycle, loops, takes, pick, quant }) => ({ ...(quant?.leng
 // the start, so the ends can still be moved after it's opened again.
 export function pieceOf(idea, tempo) {
   const { id, name, created, steady, times, meter, given, loop, draft, events, before, starts, from, to, length, sound } = idea;
-  return { flowstation: 1, id, name, created, steady: !!steady, times: times || 1, meter: meter || 4, ...(given ? { given } : {}), ...(idea.piece ? { piece: true } : {}), ...(isPiece(idea) ? { loop } : {}), ...(draft?.takes.length ? { draft } : {}),
+  return { flowstation: 1, id, name, created, steady: !!steady, times: times || 1, meter: meter || 4, ...(given ? { given } : {}), ...(given && idea.onBar ? { onBar: true } : {}), ...(idea.piece ? { piece: true } : {}), ...(isPiece(idea) ? { loop } : {}), ...(draft?.takes.length ? { draft } : {}),
     tempo: tempo ? { bpm: tempo.bpm, sure: tempo.sure, beats: tempo.beats, parts: tempo.parts } : null,
     tracks: [{ name: ownName(idea), instrument: { synth: "piano", name: sound.name, patch: sound.patch }, muted: !!idea.muted, ...(idea.gone ? { gone: true } : {}), ...(idea.quant?.length ? { quant: idea.quant } : {}), from, to, length, starts, before, events },
       ...(idea.layers || []).map((l) => ({ name: l.name, instrument: { synth: "piano", name: l.sound.name, patch: l.sound.patch }, muted: !!l.muted, length: l.length, before: l.before, events: l.events, ...loopy(l) }))] };
@@ -61,7 +61,7 @@ function ideaOf(p) {
   const t = p.tracks[0];
   return { events: t.events, before: t.before || [], starts: t.starts || [t.from], from: t.from, to: t.to, length: t.length ?? t.to, sound: { name: t.instrument?.name || "Piano", patch: t.instrument?.patch }, ...(t.muted ? { muted: true } : {}), ...(t.gone ? { gone: true } : {}), ...(Array.isArray(t.quant) ? { quant: t.quant } : {}), ...(t.name && t.name !== p.name && t.name !== t.instrument?.name ? { track: t.name } : {}), ...(p.piece || p.loop ? { piece: true } : {}),
     ...(p.tracks.length > 1 ? { layers: p.tracks.slice(1).filter((l) => Array.isArray(l.events)).map((l) => ({ name: l.name || "Piano", events: l.events, before: l.before || [], length: l.length ?? l.events.at(-1)?.[0] ?? 0, sound: { name: l.instrument?.name || "Piano", patch: l.instrument?.patch }, ...loopy(l), ...(l.muted ? { muted: true } : {}) })) } : {}),
-    id: p.id, name: p.name || "Idea", created: p.created, steady: !!p.steady, times: p.times || 1, meter: p.meter || 4, ...(p.given ? { given: p.given } : {}), ...(p.loop?.times >= 1 ? { loop: p.loop } : {}), ...(Array.isArray(p.draft?.takes) ? { draft: p.draft } : {}) };
+    id: p.id, name: p.name || "Idea", created: p.created, steady: !!p.steady, times: p.times || 1, meter: p.meter || 4, ...(p.given ? { given: p.given } : {}), ...(p.given && p.onBar ? { onBar: true } : {}), ...(p.loop?.times >= 1 ? { loop: p.loop } : {}), ...(Array.isArray(p.draft?.takes) ? { draft: p.draft } : {}) };
 }
 // A MIDI file as something to play: on its own, or to hear against a piece.
 export function versionOf(name, bytes) {

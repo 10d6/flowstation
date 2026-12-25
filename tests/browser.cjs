@@ -208,7 +208,7 @@ const step = (s) => console.log("·", s);
   await page.getByRole("button", { name: "Merge takes" }).click();
   assert.deepEqual(await page.evaluate(() => { const f = window.flowstation, d = f.bar.idea.draft; return [d.takes.length, d.takes.at(-1).merged, d.pick === d.takes.at(-1).id, f.ideas.playing.on.has("draft")]; }), [3, true, true, true]);
   // The first take made it a piece, and the idea it came from is still an idea.
-  assert.deepEqual(await page.evaluate(() => { const f = window.flowstation, p = f.bar.idea, i = f.ideas.list.find((x) => x.name === "Bass"); return [p.name, p.track, p.piece, !!i && !i.piece && !i.draft && i.id !== p.id, f.bar.title.value]; }), ["Bass piece", "Bass", true, true, "Bass piece"]);
+  assert.deepEqual(await page.evaluate(() => { const f = window.flowstation, p = f.bar.idea, i = f.ideas.list.find((x) => x.name === "Bass"); return [p.name, p.track, p.piece, !!i && !i.piece && !i.draft && i.id !== p.id, f.bar.title.value]; }), ["Bass piece", undefined, true, true, "Bass piece"]);
   await page.keyboard.press("Enter");
   const made = await page.evaluate(() => { const f = window.flowstation, i = f.bar.idea; return { tracks: i.layers.length, takes: i.layers[0].takes.length, on: [...f.ideas.playing.on.keys()], keep: document.getElementById("keep").textContent, looped: f.ideas.playing.events.filter(([, b, w]) => w === "t0" && b[0] === 0x90).length % 45 }; });
   assert.deepEqual(made, { tracks: 1, takes: 3, on: ["own", "t0"], keep: "Keep", looped: 0 });
@@ -219,7 +219,7 @@ const step = (s) => console.log("·", s);
   // Something else played while it's stopped is an idea of its own.
   const count = await page.evaluate(() => { const f = window.flowstation; f.play([0x90, 90, 80]); f.play([0x80, 90, 0]); f.keep(); return [f.ideas.list.length, f.bar.idea.name]; }); assert.deepEqual(count, [4, "Bass piece"]);
   // Named, quantized by area, deleted, and all of it undone.
-  await page.getByLabel("Name of Yamaha C5").fill("Melody"); await page.keyboard.press("Enter");
+  await page.getByLabel("Name of Yamaha C5 2").fill("Melody"); await page.keyboard.press("Enter");
   assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers[0].name), "Melody");
   await page.evaluate(() => { const b = window.flowstation.bar; b.idea.loop.times = 4; delete b.idea.loop.auto; b.ideas.touch(b.idea, "x"); b.tracks(); b.round(); });
   const lane = await page.locator("#bar .line .lane").first().boundingBox(), px = (t) => lane.x + 14 + ((lane.width - 28) * t) / 16;
@@ -233,7 +233,7 @@ const step = (s) => console.log("·", s);
   await page.keyboard.press("Control+z"); assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers[0]?.name), "Melody");
   await page.keyboard.press("Control+z"); assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers[0].quant), undefined);
   await page.keyboard.press("Control+Shift+z"); assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers[0].quant.length), 1);
-  await page.getByRole("button", { name: "Delete Bass" }).click(); assert.deepEqual(await page.evaluate(() => { const b = window.flowstation.bar; return [b.all.map((t) => t.name).join(), b.loop.cycle]; }), ["Melody", 4]); await page.keyboard.press("Control+z"); assert.equal(await page.evaluate(() => window.flowstation.bar.all.length), 2);
+  await page.getByRole("button", { name: "Delete Yamaha C5" }).click(); assert.deepEqual(await page.evaluate(() => { const b = window.flowstation.bar; return [b.all.map((t) => t.name).join(), b.loop.cycle]; }), ["Melody", 4]); await page.keyboard.press("Control+z"); assert.equal(await page.evaluate(() => window.flowstation.bar.all.length), 2);
   // A third track, with what's played drawn to the beat as it's caught.
   await page.evaluate(() => { const f = window.flowstation; f.ideas.setInput({ grid: "8", amount: 100, swing: 0, near: 0, ends: false }); f.bar.round(); document.body.classList.remove("playing"); });
   assert.ok(await page.getByText("Track 3", { exact: true }).isVisible()); await page.keyboard.press("Space"); await page.waitForFunction(() => window.flowstation.ideas.playing?.piece);
@@ -250,6 +250,21 @@ const step = (s) => console.log("·", s);
   assert.deepEqual(await page.evaluate(() => { const f = window.flowstation, sent = [], was = f.input.play; f.input.play = (b) => sent.push(b[2]); f.input.setLatch(true); for (const v of [30, 127, 0, 90, 0, 127, 0]) sendMidi(0xb0, 64, v); f.input.setLatch(false); f.input.play = was; return sent; }), [127, 0, 127, 0]);
   await page.evaluate(() => { const f = window.flowstation; for (const i of [...f.ideas.list]) if (i.name !== "Yamaha C5 Idea 1") f.ideas.remove(i); document.body.classList.remove("playing"); });
   step("going round: takes, merging, a new track, and the pedal from before");
+  // Played to the metronome: its accent is beat one of what's kept, and the window's switch turns that same metronome off.
+  const met = await page.evaluate(async () => {
+    const f = window.flowstation, C = f.click, wait = (t) => new Promise((r) => setTimeout(r, t)), until = async (t) => { while (performance.now() / 1000 < t) await wait(4); };
+    f.bar.hide(); document.querySelector('[data-panel="sound"]').click(); C.setBpm(100); [...document.querySelectorAll("#panel button")].find((b) => b.getAttribute("aria-pressed") === "false" && b.textContent === "Off").click(); document.querySelector('[data-panel="sound"]').click();
+    const b = C.beat, one = b.at + 4 * 0.6;
+    // On beat one, a hair early, and in time after that.
+    for (let k = 0; k < 8; k++) { const at = one + k * 0.6 - (k ? 0 : 0.05); await until(at); f.input.message([0x90, 60 + k, 80], at * 1000); await wait(100); f.input.message([0x80, 60 + k, 0], at * 1000 + 100); }
+    f.keep(); await wait(100); const i = f.bar.idea, t = await f.ideas.tempo(i); document.body.classList.remove("playing");
+    return { free: !!C.free, shown: document.querySelector("#bar .switch").getAttribute("aria-checked"), first: t.beats[0], onBar: i.onBar, name: i.name, track: f.bar.all[0].name };
+  });
+  assert.ok(met.free && met.shown === "true" && Math.abs(met.first - 0.05) < 0.01 && met.onBar && /^Yamaha C5 Idea \d+$/.test(met.name) && met.track === "Yamaha C5", JSON.stringify(met));
+  await page.locator("#bar .switch").click(); assert.deepEqual(await page.evaluate(() => { const f = window.flowstation; return [f.click.free, f.bar.clicks, document.querySelector("#bar .switch").getAttribute("aria-checked")]; }), [null, false, "false"]);
+  await page.locator("#bar .switch").click(); const accents = await page.evaluate(async () => { const f = window.flowstation, hits = []; f.click.hit = (w, first) => hits.push(first); f.ideas.play(f.bar.idea); await new Promise((r) => setTimeout(r, 3300)); f.ideas.stop(); delete f.click.hit; f.ideas.setClicking(false); f.ideas.remove(f.bar.idea); return hits.slice(0, 5); });
+  assert.deepEqual(accents, [true, false, false, false, true]);
+  step("one metronome, one switch, and its accent is beat one");
   // Left alone it goes dark and stops painting; a note wakes it, and is kept.
   await page.evaluate(() => { const f = window.flowstation; f.sleep.after = 0.4; });
   await page.waitForFunction(() => !window.flowstation.painting, null, { timeout: 30000 });

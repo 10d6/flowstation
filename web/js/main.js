@@ -249,7 +249,7 @@ const PANELS = {
   },
   sound: () => {
     const id = store.get("sound", "init"), all = engine.info?.presets || [], pick = (p) => h("button", { type: "button", "aria-pressed": String(p.id === id), onclick: () => { setSound(p); show("sound"); } }, soundName(p));
-    const run = h("button", { type: "button", className: "small", "aria-pressed": String(!!click.free), onclick: () => { metronome(); show("sound"); } }, click.free ? "On" : "Off");
+    const run = h("button", { type: "button", className: "small", "aria-pressed": String(ticking()), onclick: () => { metronome(); show("sound"); } }, ticking() ? "On" : "Off");
     return [h("h2", {}, "Sound"), slider("Volume", engine.volume, 0, 1, 0.01, pct, (v) => { engine.setVolume(v); store.set("volume", v); }),
       h("div", { className: "setting" }, h("h3", {}, "Metronome"), run),
       slider("Beats a minute", click.bpm, 40, 208, 1, (v) => String(v), (v) => { click.setBpm(v); store.set("clickBpm", v); }),
@@ -336,7 +336,10 @@ function demo() {
 for (const b of document.querySelectorAll("[data-panel]")) b.addEventListener("click", () => { show(panel === b.dataset.panel ? null : b.dataset.panel); });
 $("keep").addEventListener("click", (e) => { keep(); if (e.detail) $("keep").blur(); });
 $("world").addEventListener("pointerdown", () => { if (panel) show(null); });
-function metronome() { if (click.free) click.stop(); else click.start(now()); return !!click.free; }
+// Turned on here it runs by itself, unless something's playing back: then it goes by that.
+const ticking = () => (bar.idea ? bar.clicks : !!click.free);
+function metronome() { const on = !ticking(); ideas.setClicking(on); if (on && !ideas.playing) click.start(now()); if (bar.idea) bar.lit(); return on; }
+bar.ticked = () => { if (panel === "sound") show("sound"); };
 const taken = (t) => t.matches?.("input:not([type=range]):not([type=checkbox]), textarea, select, summary, a, button:not([role=slider])") && t.id !== "keep";
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") { if (panel) show(null); else if (bar.settings) bar.float(); else if (bar.working) say("Done puts it away"); else bar.hide(); return; }
@@ -349,7 +352,7 @@ addEventListener("keydown", (e) => {
     if (!bar.idea) { if (!ideas.list.length) return say("Nothing kept to play yet"); show(null); body.classList.remove("playing"); bar.show(ideas.list[0]); }
     if (e.shiftKey) bar.toggle(bar.whole ? 0 : bar.idea.from); else bar.toggle();
   } else if (k === "KeyQ" && !e.repeat) { if (bar.idea) { const n = bar.next(); say(n || "There's only one way to hear this one"); } }
-  else if (k === "KeyR" && !e.repeat) { if (bar.idea) say(!bar.tempo ? "No clear beat here for the metronome" : bar.tick() ? "Metronome on, over playback" : "Metronome off"); else { say(metronome() ? `Metronome: ${click.bpm}` : "Metronome off"); if (panel === "sound") show("sound"); } }
+  else if (k === "KeyR" && !e.repeat) { if (bar.idea) say(!bar.tempo && !click.free ? "No clear beat here for the metronome" : bar.tick() ? "Metronome on, over playback" : "Metronome off"); else { say(metronome() ? `Metronome: ${click.bpm}` : "Metronome off"); if (panel === "sound") show("sound"); } }
   else if (at && bar.idea && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); bar.skip(k === "ArrowLeft" ? -1 : 1); }
   else if (at && bar.idea && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); bar.expand(k === "ArrowUp"); }
 });

@@ -3,7 +3,7 @@
 // audio code here, so it can be tested on its own (tests/phrases.test.mjs).
 // Times are in seconds, on any clock that only goes forward.
 
-import { beatsAcross } from "./click.js";
+import { beatsAcross, sameBeat } from "./click.js";
 
 const CONTEXT = 300;      // seconds of playing an idea remembers from before its start
 const HISTORY = 1800;     // seconds of phrases remembered to reach back into
@@ -86,7 +86,8 @@ export class Tracker {
     if (!p) return;
     this.current = null;
     p.end = Math.max(t, p.start + 0.05);
-    if (p.click && this.click?.()?.bpm !== p.click.bpm) p.click = null;   // it changed on the way
+    const beat = p.click && this.click?.();
+    if (beat && !sameBeat(beat, p.click)) p.click = null;   // it changed on the way. (Turned off since, it still counts.)
     this.held.clear();
     this.phrases.push(p);
     while (this.phrases.length && this.phrases[0].end < p.end - HISTORY) this.phrases.shift();
@@ -136,8 +137,9 @@ export function ideaFrom(phrases, phrase) {
     for (const b of down.values()) events.push([r(p.end), [0x80 | (b[0] & 15), b[1], 64]]);
   }
   // Played to a metronome, its tempo is known.
-  const c = phrase.click, given = c ? beatsAcross({ bpm: c.bpm, at: c.at - zero }, 0, r(phrase.end)).map((t) => Math.round(t * 1e4) / 1e4) : null;
-  return { ...(given ? { given } : {}), events, before: used[0].before, starts: used.map((p) => r(p.start)), from: r(phrase.start), to: r(phrase.end), length: r(phrase.end), sound: phrase.sound };
+  const c = phrase.click, given = c ? beatsAcross({ ...c, at: c.at - zero }, 0, r(phrase.end)).map((t) => Math.round(t * 1e4) / 1e4) : null;
+  // onBar: the first beat given begins a bar. The metronome said so with its accent.
+  return { ...(given ? { given, onBar: true, meter: c.meter || 4 } : {}), events, before: used[0].before, starts: used.map((p) => r(p.start)), from: r(phrase.start), to: r(phrase.end), length: r(phrase.end), sound: phrase.sound };
 }
 
 // What was played over an idea while it played back, as a track for it: every
@@ -161,8 +163,9 @@ export function addTrack(idea, track) {
   (idea.layers ??= []).push(track);
   if (track.length > idea.length) { if (idea.to >= idea.length - 1e-3) idea.to = track.length; idea.length = track.length; }
 }
-// What the first track is called: as the idea was, which begins with its sound, until it's given another name.
-export const ownName = (i) => i.track || (!i.name ? i.sound.name : /^Idea \d+$/.test(i.name) ? `${i.sound.name} ${i.name}` : i.name);
+// What the first track is called: after its sound, like any other, until it's given another name.
+// (For a while it was called what the idea was.)
+export const ownName = (i) => (i.track && !(i.track.startsWith(`${i.sound.name} Idea `) && /^\d+$/.test(i.track.slice(i.sound.name.length + 6))) ? i.track : i.sound.name);
 // All of an idea's tracks, its own first, each to be sliced with the idea's ends.
 export const tracksOf = (idea) => [{ name: ownName(idea), events: idea.events, before: idea.before, sound: idea.sound, muted: !!idea.muted, quant: idea.quant, own: true }, ...(idea.layers || []).map((l, index) => ({ ...l, index }))];
 

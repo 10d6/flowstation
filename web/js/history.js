@@ -1,7 +1,7 @@
 // Undo and redo, for everything that's done to ideas and pieces. What was
 // played is never changed, only pointed to, so a step costs next to nothing.
 // No page code here (tests/history.test.mjs).
-const FIELDS = ["name", "track", "events", "before", "starts", "from", "to", "length", "sound", "given", "times", "meter", "muted", "gone", "quant", "loop", "draft", "layers"];
+const FIELDS = ["name", "track", "events", "before", "starts", "from", "to", "length", "sound", "given", "onBar", "times", "meter", "muted", "gone", "quant", "loop", "draft", "layers"];
 const SHARED = new Set(["events", "before", "starts", "sound", "given"]), MOST = 100, JOIN = 1500;
 const copy = (v, key) => (SHARED.has(key) || v === null || typeof v !== "object" ? v : Array.isArray(v) ? v.map((x) => copy(x)) : Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, copy(x, k)])));
 const same = (a, b, key) => a === b || (!SHARED.has(key) && !!a && !!b && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => same(a[k], b[k], k)));

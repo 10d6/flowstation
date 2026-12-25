@@ -2,7 +2,7 @@
 import { store } from "./dom.js";
 import { gridOf, played } from "./quantize.js";
 import { History } from "./history.js";
-import { ownName, slice, tracksOf } from "./phrases.js";
+import { slice, tracksOf } from "./phrases.js";
 import { readZip, wavFile } from "./files.js";
 import { clean, filesOf, openFiles, partsOf, savedPiece, together, trackName } from "./piece.js";
 import { between, givenTempo, steadyBeats } from "./tempo.js";
@@ -69,15 +69,16 @@ export class Ideas {
   // The first thing done with an idea as a piece makes it one, with a name and a
   // place of its own. The idea it came from stays on the shelf as it was.
   grown(idea) {
-    const was = this.history.before(idea) || {}, own = ownName(idea), { loop, draft, ...left } = lean(idea), kept = { ...left, layers: was.layers, file: idea.file };
+    const was = this.history.before(idea) || {}, { loop, draft, ...left } = lean(idea), kept = { ...left, layers: was.layers, file: idea.file };
     if (!kept.layers?.length) delete kept.layers; if (!kept.file) delete kept.file;
-    Object.assign(idea, { piece: true, id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, track: own, name: /\bIdea\b/.test(own) ? own.replace(/\bIdea\b/, "Piece") : `${idea.name} piece`, saved: 0, created: Date.now() });
+    Object.assign(idea, { piece: true, id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: /\bIdea\b/.test(idea.name) ? idea.name.replace(/\bIdea\b/, "Piece") : `${idea.name} piece`, saved: 0, created: Date.now() });
     delete idea.file;
     this.list.splice(this.list.indexOf(idea) + 1, 0, kept); this.history.settle(kept); this.store(kept);
     this.becamePiece(idea, kept);
     // Undoing goes back to an empty piece, not to before it was one.
     const { layers, draft: d, loop: l, quant } = idea; Object.assign(idea, { layers: was.layers, draft: was.draft, loop: was.loop || { ...l, auto: true }, quant: was.quant }); this.history.settle(idea); Object.assign(idea, { layers, draft: d, loop: l, quant });
   }
+  setClicking(on) { this.clicking = on; store.set("clicking", on); if (!on && this.click.free) this.click.stop(); }
   setInput(q) { this.input = q; store.set("inputQuantize", q); }
   undo() { return this.step("undo"); }
   redo() { return this.step("redo"); }
@@ -99,11 +100,11 @@ export class Ideas {
   // The tempo of the kept part, in its own seconds; null if there's no telling.
   // Worked out in a worker, once for each place the ends are put. If a
   // metronome was running, or a file said, there's nothing to work out.
-  tempoKey(idea) { return `${idea.from} ${idea.to} ${idea.times || 1}`; }
+  tempoKey(idea) { return `${idea.from} ${idea.to} ${idea.times || 1} ${idea.onBar ? idea.meter || 4 : ""}`; }
   async tempo(idea) {
     const key = this.tempoKey(idea), had = this.tempos.get(idea);
     if (had?.key === key) return had.tempo;
-    if (idea.given) { const tempo = givenTempo(idea.given, idea.from, idea.to, idea.times || 1); this.tempos.set(idea, { key, tempo }); return tempo; }
+    if (idea.given) { const tempo = givenTempo(idea.given, idea.from, idea.to, idea.times || 1, idea.onBar ? idea.meter || 4 : 0); this.tempos.set(idea, { key, tempo }); return tempo; }
     this.reader ??= new Worker(new URL("./tempo-worker.js", import.meta.url), { type: "module" });
     const w = this.reader, id = (this.asked = (this.asked || 0) + 1);
     clearTimeout(this.resting);
@@ -147,6 +148,8 @@ export class Ideas {
     return { ...part, events: part.events.map(([t, b, w]) => [Math.max(0, move(z + t) - zero), b, w]), seconds: move(z + part.seconds) - zero, beats: s.map((t) => t - zero), back: (t) => idea.from + off(zero + t) };
   }
   play(idea, from) {
+    // The metronome stops running by itself: from here it goes by the idea's own beats.
+    if (this.click.free) this.click.stop();
     if (this.piece === idea && idea.loop) return this.playPiece(idea, from);
     this.stop(true);
     from ??= idea.from;

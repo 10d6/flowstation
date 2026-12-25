@@ -61,8 +61,10 @@ function once(track, idea, loop) {
     const at = made ? t : t + idea.from - loop.zero, j = Math.min(span - 1, Math.max(0, Math.floor(at / c0 + 1e-9)));
     let s = at - j * c0 + move;
     // The loop was made shorter, or starts later: what no longer fits isn't heard, but stays in the track.
-    if (isOn(b)) { if (s > loop.cycle - 1e-3 || s < -0.05) { lost.add(b[1]); continue; } lost.delete(b[1]); } else if (isOff(b) && lost.delete(b[1])) continue;
-    s = Math.max(0, Math.min(loop.cycle, s));
+    if (isOn(b)) { if (s > loop.cycle - 1e-3 || s < (track.own ? -0.13 : -0.05)) { lost.add(b[1]); continue; } lost.delete(b[1]); } else if (isOff(b) && lost.delete(b[1])) continue;
+    // Struck just before the first beat, it's kept there: see unroll().
+    s = Math.max(track.own && isOn(b) ? -0.13 : 0, Math.min(loop.cycle, s));
+    if (track.own && isOff(b)) s = Math.max(0.02, s);
     out.push([j, s, b]);
   }
   return { out, span };
@@ -79,7 +81,19 @@ export function unroll(track, idea, loop) {
     list.push([k + j, s, b]);
   }
   for (const n of down) list.push([loop.times - 1, loop.cycle, [0x80, n, 64]]);
-  return list;
+  return list.some(([, s]) => s < 0) ? early(list, loop) : list;
+}
+// Notes a little ahead of the round they begin: they sound at the end of the one
+// before, just as far ahead. The very first has nowhere to go, so it's on the beat.
+function early(list, loop) {
+  const out = list.map(([k, s, b]) => (s >= 0 ? [k, s, b] : k ? [k - 1, loop.cycle + s, b] : [0, 0, b])).map((e, i) => [e, i]).sort(([a, i], [b, j]) => a[0] - b[0] || a[1] - b[1] || i - j).map(([e]) => e), down = new Map(), done = [];
+  // The key may still be down from before: it comes up first, and only once.
+  for (const e of out) {
+    const n = e[2][1], held = down.get(n) || 0;
+    if (isOn(e[2])) { if (held) done.push([e[0], e[1], [0x80, n, 64]]); down.set(n, held + 1); } else if (isOff(e[2])) { if (!held) continue; down.set(n, held - 1); if (held > 1) continue; }
+    done.push(e);
+  }
+  return done;
 }
 // The same as it's heard, in seconds from the start of the piece, ready to save.
 export function wholePart(track, idea, loop) {

@@ -163,11 +163,16 @@ export function readTempo(events, times = 1) {
 // The same for beats that are known rather than listened for: a metronome that
 // was running, or a file's own tempo. beats are on the idea's clock, and may
 // not reach as far as its ends.
-export function givenTempo(beats, from, to, times = 1) {
+// bar: beats in a bar, if the first of these begins one. Then so does the first of
+// what's returned, even if the playing began later in the bar. A first note struck
+// a little before a bar was meant for it.
+export function givenTempo(beats, from, to, times = 1, bar = 0) {
   if (!beats || beats.length < 2) return null;
   const T = beats.map((t) => t - from), first = T[1] - T[0], last = T.at(-1) - T.at(-2);
-  while (T[0] > 0.02) T.unshift(T[0] - first);
-  while (T.length > 2 && T[1] <= 0.02) T.shift();
+  const step = bar || 1, early = bar ? Math.min(0.12, first * 0.25) : 0.02;
+  while (T[0] > early) for (let k = 0; k < step; k++) T.unshift(T[0] - first);
+  const enough = () => { while (T.length <= step + 1) T.push(T.at(-1) + last); };
+  for (enough(); T[step] <= early; enough()) T.splice(0, step);
   while (T.at(-1) < to - from) T.push(T.at(-1) + last);
   while (T.length > 3 && T.at(-2) >= to - from) T.pop();
   if (T.length < 3) T.push(T.at(-1) + last);

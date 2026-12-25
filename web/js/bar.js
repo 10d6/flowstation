@@ -9,7 +9,7 @@ import { Compare } from "./compare.js";
 import { clickControls } from "./click-panel.js";
 import { quantizeControls } from "./quantize-panel.js";
 import { areasOf, gridOf, inWords, played, quantAt, setQuant } from "./quantize.js";
-import { ownName, slice, keyOf, tracksOf } from "./phrases.js";
+import { slice, keyOf, tracksOf } from "./phrases.js";
 import { Lane, Strip, notesOf } from "./strip.js";
 import { changes } from "./tempo.js";
 import { choose, dropTake, isPiece, loopOf, mergeInto, picked, piecesOf, settle, suggest, unroll, LONG } from "./loop.js";
@@ -64,7 +64,7 @@ export class Bar {
     this.beat = h("div", { className: "tempo beat" });
     this.panel = h("div", { className: "compare" });
     this.grip = btn({ className: "corner", "aria-label": "Resize", onpointerdown: (e) => this.resize(e) });
-    this.el.replaceChildren(this.play, this.title = h("input", { className: "title", value: idea.name, "aria-label": "Name", maxLength: 60, spellcheck: false, onchange: (e) => { const own = ownName(idea); idea.name = e.target.value.trim() || idea.name; e.target.value = idea.name; if (idea.piece || idea.layers?.length) idea.track ??= own; I.touch(idea, "the name"); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } }), this.text,
+    this.el.replaceChildren(this.play, this.title = h("input", { className: "title", value: idea.name, "aria-label": "Name", maxLength: 60, spellcheck: false, onchange: (e) => { idea.name = e.target.value.trim() || idea.name; e.target.value = idea.name; I.touch(idea, "the name"); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } }), this.text,
       this.rows = h("div", { className: "tracks" }), this.bpm, this.over, this.cmp, h("div", { className: "metro" }, this.met, this.ticks), this.save, this.out, this.fold, work ? btn({ className: "small done", title: "Put it away. It stays under Ideas, with everything in it", onclick: () => this.hide() }, "Done") : btn({ className: "icon close", "aria-label": "Close", onclick: () => this.hide() }, "×"), this.takes, this.rounds, this.beat, this.panel, this.grip);
     this.text.textContent = this.facts();
     this.el.hidden = false; this.settings = null;
@@ -232,11 +232,13 @@ export class Bar {
   pop(on = this.floating !== "metronome") {
     if (!on || !this.idea) return this.float();
     const I = this.ideas;
-    this.float("metronome", "Metronome", ...clickControls(this.click, this.idea.meter || 4, (m) => { const i = this.idea, was = i.meter || 4; i.meter = m; if (i.loop?.bars) i.loop.bars = Math.max(1, Math.round((i.loop.bars * was) / m)); I.touch(i, "beats in a bar"); if (this.whole) { this.tracks(); this.round(); I.renew(); } }),
+    this.float("metronome", "Metronome", ...clickControls(this.click, this.idea.meter || 4, (m) => { const i = this.idea, was = i.meter || 4; i.meter = m; if (i.loop?.bars) i.loop.bars = Math.max(1, Math.round((i.loop.bars * was) / m)); I.touch(i, "beats in a bar"); this.count(); }),
       h("p", {}, !this.tempo ? "There's no clear beat here for it to follow." : this.heard === "steady" ? "It's even, as everything is when it's held steady. It's never recorded or saved." : "It clicks on the conductor's beats: where the first track puts them. It's never recorded or saved."));
   }
-  tick() { const I = this.ideas; I.clicking = !I.clicking; store.set("clicking", I.clicking); this.lit(); return I.clicking; }
-  lit() { this.ticks.disabled = !this.tempo; this.ticks.setAttribute("aria-checked", String(!!this.tempo && this.ideas.clicking)); }
+  // There's one metronome, on or off, whether it's running by itself or going by an idea's beats.
+  get clicks() { return !!this.click.free || (!!this.tempo && this.ideas.clicking); }
+  tick() { const on = !this.clicks; this.ideas.setClicking(on); this.lit(); this.ticked?.(); return on; }
+  lit() { this.ticks.disabled = !this.tempo && !this.click.free; this.ticks.setAttribute("aria-checked", String(this.clicks)); }
 
   // Quantizes a track, or an area of it. area: [from, to] as it's shown.
   quantize(key, area = null) {
@@ -293,6 +295,7 @@ export class Bar {
   }
   // Something about the idea changed elsewhere (a phrase earlier, it stopped).
   update() {
+    if (this.idea) this.lit();
     if (!this.idea) return;
     const p = this.ideas.playing, on = p?.idea === this.idea;
     if (this.wasOn && !on && this.ideas.ended) this.strip.head(this.started ?? this.idea.from);

@@ -85,9 +85,15 @@ test("short takes: which one a moment belongs to, and how a piece is saved and o
   const c = new Catcher(8); c.take(0, on(40)); c.take(7, off(40)); const drone = c.cut(); assert.ok(worth(drone, loop.cycle), "one long note is a take");
   addTake(idea, drone, loop, sound); c.take(1, on(41)); c.take(6, off(41)); addTake(idea, c.cut(), loop, sound); settle(idea);
   c.take(1, on(44)); c.take(6, off(44)); addTake(idea, c.cut(), loop, sound);
-  const files = filesOf(idea, tempo), m = readMidi(files.find(([n]) => n === "Round 2 Felt.mid")[1]);
-  assert.deepEqual(m.events.filter(([, b]) => b[0] === 0x90).map(([t]) => t), [1, 9, 17], "two rounds long, it repeats to the end"); assert.ok(files.some(([n]) => n === "Round 3 Felt 2.mid"));
+  const files = filesOf(idea, tempo), m = readMidi(files.find(([n]) => n === "Round 2 Felt 2.mid")[1]);
+  assert.deepEqual(m.events.filter(([, b]) => b[0] === 0x90).map(([t]) => t), [1, 9, 17], "two rounds long, it repeats to the end"); assert.ok(files.some(([n]) => n === "Round 3 Felt 3.mid"));
   const back = openFiles(files, sound).ideas[0]; assert.deepEqual(back.loop, idea.loop); assert.deepEqual(back.draft, idea.draft); assert.deepEqual(back.layers[0].takes, idea.layers[0].takes); assert.equal(back.layers[0].cycle, 4);
   // Only suggested, an idea is saved as it is.
   const plain = riff([0, 1, 2, 3]); Object.assign(plain.idea, { id: "y", name: "One", loop: { bars: 1, times: 90, auto: true } }); assert.equal(readMidi(filesOf(plain.idea, plain.tempo).find(([n]) => n === "One.mid")[1]).events.length, 8);
+});
+test("a first note struck a little early stays a little early, and isn't beat one of a bar too soon", () => {
+  const events = [[0.94, on(60)], [1.2, off(60)], [1.5, on(61)], [1.7, off(61)], [2, on(62)], [2.2, off(62)], [2.5, on(60)], [2.99, off(60)]], idea = { events, before: [], from: 0.94, to: 2.99, length: 2.99, sound, meter: 4, onBar: true, loop: { bars: 1, times: 3 } }, t = givenTempo(Array.from({ length: 9 }, (_, i) => 1 + i / 2), 0.94, 2.99, 1, 4), loop = loopOf(idea, t);
+  assert.ok(Math.abs(loop.zero - 1) < 1e-9); assert.deepEqual(suggest(idea, t), { bars: 1, times: 90 });
+  const w = wholePart(piecesOf(idea)[0], idea, loop).events, at = w.filter(([, b]) => b[0] === 0x90 && b[1] === 60).map(([x]) => Math.round(x * 100) / 100); assert.deepEqual(at, [0, 1.5, 1.94, 3.5, 3.94, 5.5]);
+  const down = new Set(); for (const [, b] of w) { if (b[0] === 0x90) { assert.ok(!down.has(b[1])); down.add(b[1]); } else { assert.ok(down.delete(b[1])); } } assert.equal(down.size, 0);
 });

@@ -30,6 +30,10 @@ PRs. README.md says what it does and how it's put together.
   quantises: only beats move. If the beat isn't clear, say so rather than guess.
 - With My timing the first track is the conductor: the grid, the metronome and the other tracks follow its beats
   as it was played. Steady has no conductor. Deleting the first track only hides it; its beats still count.
+- The metronome's accent is beat one. What's played to it keeps its bar (`onBar`: the first beat given begins one),
+  and a first note a little early still belongs to the bar it was meant for. There's one metronome with one switch,
+  whether it's running by itself or going by an idea's beats.
+- Tracks are called after their instrument, the first one too. Ideas are the instrument's name, "Idea" and a number.
 - Quantizing (`quantize.js`) is only ever asked for, and is a setting beside the notes (`quant`), applied as
   they're played, shown or written out. The notes themselves are never changed.
 - An idea becomes a piece (`piece: true`) the first time it's worked on; the idea stays on the shelf as it was.
@@ -57,6 +61,8 @@ PRs. README.md says what it does and how it's put together.
 - `noise.js` has the same noise in JavaScript and GLSL. Change both or neither.
 
 ## Checking
+
+Open PRs against `main`, not on top of another PR: a stacked one can be merged without reaching `main`.
 
 `tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs`.
 Look at the screenshots in `test-out/` after any visual change. The workspace
