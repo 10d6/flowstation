@@ -5,7 +5,7 @@
 // from its first beat, going round `times` times; one round is `cycle` seconds.
 // Held steady, a round is `heard` seconds instead, and on()/off() go between.
 import { ownName, slice } from "./phrases.js";
-import { gridOf, played } from "./quantize.js";
+import { gridOf, landing, played } from "./quantize.js";
 import { between, steadyBeats } from "./tempo.js";
 
 const isOn = (b) => (b[0] & 0xf0) === 0x90 && b[2] > 0, isOff = (b) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && !b[2]), isCC = (b) => (b[0] & 0xf0) === 0xb0;
@@ -21,7 +21,7 @@ export function suggest(idea, tempo) {
   const long = idea.to - idea.from, m = idea.meter || 4, seamless = long <= SHORT;
   if (!tempo) { const seconds = Math.max(1, Math.ceil(long * 2) / 2) + (seamless ? 0 : 2); return { seconds, times: seamless ? Math.max(1, Math.round(LONG / seconds)) : 1 }; }
   const on = idea.events.filter(([t, b]) => isOn(b) && t >= idea.from - 1e-6 && t < idea.to - 1e-3), last = on.length ? on.at(-1)[0] - idea.from : long;
-  const beat = Math.floor(between(tempo.beats, tempo.beats.map((_, i) => i))(last) + 0.12);
+  const beat = Math.floor(between(tempo.beats, tempo.beats.map((_, i) => i))(last) + 0.15);
   const bars = seamless ? Math.max(1, Math.ceil(beat % m === 0 && beat >= m ? beat / m : (beat + 1) / m)) : Math.ceil((beat + 1) / m) + 1;
   return { bars, times: seamless ? Math.max(1, Math.round(LONG / loopOf({ ...idea, loop: { bars, times: 1 } }, tempo).cycle)) : 1 };
 }
@@ -37,7 +37,7 @@ export function loopOf(idea, tempo) {
   const n = bars * m, home = 60 / tempo.bpm, S = steadyBeats(tempo);
   const lay = (B) => { const out = [0]; for (let i = 1; i <= n; i++) out.push(i < B.length ? B[i] - B[0] : out[i - 1] + home); return out; };
   const A = lay(tempo.beats), H = steady ? lay(S) : A;
-  return { zero: idea.from + tempo.beats[0], cycle: A[n], heard: H[n], times, take, bars, meter: m, grid: gridOf(idea, tempo), beats: A, sounds: H, on: steady ? between(A, H) : (t) => t, off: steady ? between(H, A) : (t) => t, steady };
+  return { zero: idea.from + tempo.beats[0], cycle: A[n], heard: H[n], times, take, bars, from: idea.from, to: idea.to, meter: m, grid: gridOf(idea, tempo), beats: A, sounds: H, on: steady ? between(A, H) : (t) => t, off: steady ? between(H, A) : (t) => t, steady };
 }
 
 // The tracks of a piece: the idea itself, those kept, and the one being worked
@@ -54,14 +54,15 @@ export function piecesOf(idea) {
 
 // One time through a track, as [round, seconds into it, bytes], and how many rounds it lasts.
 function once(track, idea, loop) {
+  const lands = landing(track, loop), last = track.own ? track.events.filter(([t, b]) => isOn(b) && t >= lands - 1e-6) : [];
   track = played(track, loop.grid, loop);
   const made = !track.own && track.cycle > 0, c0 = made ? track.cycle : loop.cycle, span = made ? Math.max(1, track.loops || 1) : 1, z0 = made ? track.zero : loop.zero, move = made ? z0 - loop.zero : 0;
   const part = made ? slice({ ...track, from: z0, to: z0 + span * c0 }) : slice({ ...track, from: idea.from, to: Math.min(Math.max(idea.to, idea.from + 0.05), loop.zero + loop.cycle) }), out = [], lost = new Set();
   for (const [t, b] of part.events) {
-    const at = made ? t : t + idea.from - loop.zero, j = Math.min(span - 1, Math.max(0, Math.floor(at / c0 + 1e-9)));
+    const at = made ? t : t + idea.from - loop.zero, j = Math.min(span - 1, Math.max(0, Math.floor((at + 2e-4) / c0)));
     let s = at - j * c0 + move;
     // The loop was made shorter, or starts later: what no longer fits isn't heard, but stays in the track.
-    if (isOn(b)) { if (s > loop.cycle - 1e-3 || s < (track.own ? -0.13 : -0.05)) { lost.add(b[1]); continue; } lost.delete(b[1]); } else if (isOff(b) && lost.delete(b[1])) continue;
+    if (isOn(b)) { if (s > loop.cycle - 1e-3 || last.some(([at, x]) => x[1] === b[1] && Math.abs(at - t - idea.from) < 2e-4) || s < (track.own ? -0.13 : -0.05)) { lost.add(b[1]); continue; } lost.delete(b[1]); } else if (isOff(b) && lost.delete(b[1])) continue;
     // Struck just before the first beat, it's kept there: see unroll().
     s = Math.max(track.own && isOn(b) ? -0.13 : 0, Math.min(loop.cycle, s));
     if (track.own && isOff(b)) s = Math.max(0.02, s);
