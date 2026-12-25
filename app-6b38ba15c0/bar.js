@@ -236,9 +236,9 @@ export class Bar {
       h("p", {}, !this.tempo ? "There's no clear beat here for it to follow." : this.heard === "steady" ? "It's even, as everything is when it's held steady. It's never recorded or saved." : "It clicks on the conductor's beats: where the first track puts them. It's never recorded or saved."));
   }
   // There's one metronome, on or off, whether it's running by itself or going by an idea's beats.
-  get clicks() { return !!this.click.free || (!!this.tempo && this.ideas.clicking); }
+  get clicks() { return this.click.running || (!!this.tempo && this.ideas.clicking); }
   tick() { const on = !this.clicks; this.ideas.setClicking(on); this.lit(); this.ticked?.(); return on; }
-  lit() { this.ticks.disabled = !this.tempo && !this.click.free; this.ticks.setAttribute("aria-checked", String(this.clicks)); }
+  lit() { this.ticks.disabled = !this.tempo && !this.click.running; this.ticks.setAttribute("aria-checked", String(this.clicks)); }
 
   // Quantizes a track, or an area of it. area: [from, to] as it's shown.
   quantize(key, area = null) {

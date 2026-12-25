@@ -6,7 +6,7 @@ import { Feel } from "./feel.js";
 import { Ideas, NOT_THERE } from "./ideas.js";
 import { Input, keepName } from "./input.js";
 import { Bar } from "./bar.js";
-import { Click } from "./click.js";
+import { Click, MODES } from "./click.js";
 import { clickControls } from "./click-panel.js";
 import { quantizeControls } from "./quantize-panel.js";
 import { Tracker, addTrack, slice, trackFrom } from "./phrases.js";
@@ -22,8 +22,9 @@ const engine = new Engine(body.dataset.engine), feel = new Feel(), tracker = new
 engine.wasmSize = Number(body.dataset.wasmSize) || 0;
 feel.response = store.get("response", 1);
 engine.steady = store.get("steady", false);
-const click = new Click(engine, { sound: store.get("clickSound", "wood"), volume: store.get("clickVolume", 0.6), bpm: store.get("clickBpm", 90), meter: store.get("clickMeter", 4) });
+const click = new Click(engine, { sound: store.get("clickSound", "wood"), volume: store.get("clickVolume", 0.6), bpm: store.get("clickBpm", 90), meter: store.get("clickMeter", 4), mode: store.get("clickMode", "set") });
 tracker.click = () => click.beat;
+tracker.beats = (phrase, onsets) => click.beatsFor(phrase, onsets);
 let open = false, panel = null, mood = store.get("mood", "soothing"), lastSeen = 0;
 
 // ---- is anyone there ---------------------------------------------------------
@@ -105,6 +106,7 @@ function play(b, { at, time: stamp } = {}) {
   engine.midi(b[0] === 0x91 || b[0] === 0x81 ? [b[0] - 1, b[1], b[2]] : b);
   tracker.midi(stamp ? stamp / 1000 : now(), b[0] === 0x91 || b[0] === 0x81 ? [b[0] - 1, b[1], b[2]] : b);
   ideas.caught(stamp ? stamp / 1000 : now(), b[0] === 0x91 || b[0] === 0x81 ? [b[0] - 1, b[1], b[2]] : b);
+  click.heard(stamp ? stamp / 1000 : now(), b);
   hand = now();
   visit(b, at);
   if ((b[0] & 0xf0) === 0x90 && b[2] > 0) { if (!ideas.playing && !bar.working) bar.hide(); relabel(); lastSeen = now(); if (!panel) body.classList.add("playing"); }
@@ -252,10 +254,11 @@ const PANELS = {
     const run = h("button", { type: "button", className: "small", "aria-pressed": String(ticking()), onclick: () => { metronome(); show("sound"); } }, ticking() ? "On" : "Off");
     return [h("h2", {}, "Sound"), slider("Volume", engine.volume, 0, 1, 0.01, pct, (v) => { engine.setVolume(v); store.set("volume", v); }),
       h("div", { className: "setting" }, h("h3", {}, "Metronome"), run),
-      slider("Beats a minute", click.bpm, 40, 208, 1, (v) => String(v), (v) => { click.setBpm(v); store.set("clickBpm", v); }),
-      ...clickControls(click, click.meter, (m) => { click.meter = m; store.set("clickMeter", m); }),
+      h("div", { className: "levels", role: "group", "aria-label": "Tempo" }, Object.entries(MODES).map(([k, name]) => h("button", { type: "button", "aria-pressed": String(k === click.mode), onclick: () => { click.setMode(k, now()); store.set("clickMode", k); show("sound"); } }, name))),
+      click.mode !== "set" ? h("p", { id: "hears" }, hears()) : slider("Beats a minute", click.bpm, 40, 208, 0.5, (v) => String(v), (v) => { click.setBpm(v); store.set("clickBpm", v); }),
+      ...clickControls(click, click.meter, (m) => { click.setMeter(m); store.set("clickMeter", m); }),
       h("p", {}, "To play along to. It's never recorded, and what you play to it knows its tempo."),
-      ...(click.free || bar.working ? [h("h3", {}, "Quantize what I play"), quantizeControls(ideas.input, (q) => { ideas.setInput(q); if (bar.whole) bar.round(); }), h("p", {}, "What you play to the metronome, or over a piece, is drawn to the beat as it's caught. It can be changed afterwards.")] : []),
+      ...(click.running || bar.working ? [h("h3", {}, "Quantize what I play"), quantizeControls(ideas.input, (q) => { ideas.setInput(q); if (bar.whole) bar.round(); }), h("p", {}, "What you play to the metronome, or over a piece, is drawn to the beat as it's caught. It can be changed afterwards.")] : []),
       h("h3", {}, "Pianos and rooms"), h("div", { className: "choices" }, FEATURED.map((f) => all.find((p) => p.id === f)).filter(Boolean).map(pick)),
       h("h3", {}, "Stranger"), h("div", { className: "choices" }, all.filter((p) => !FEATURED.includes(p.id)).map(pick))];
   },
@@ -337,8 +340,14 @@ for (const b of document.querySelectorAll("[data-panel]")) b.addEventListener("c
 $("keep").addEventListener("click", (e) => { keep(); if (e.detail) $("keep").blur(); });
 $("world").addEventListener("pointerdown", () => { if (panel) show(null); });
 // Turned on here it runs by itself, unless something's playing back: then it goes by that.
-const ticking = () => (bar.idea ? bar.clicks : !!click.free);
+const ticking = () => (bar.idea ? bar.clicks : click.running);
 function metronome() { const on = !ticking(); ideas.setClicking(on); if (on && !ideas.playing) click.start(now()); if (bar.idea) bar.lit(); return on; }
+// What a metronome that listens is doing, in words.
+const hears = () => {
+  const how = click.mode === "follow" ? "It keeps up as you speed up or slow down, and goes quiet when you stop." : "Then it stays at that tempo until you turn it off.";
+  return !click.ears ? `Silent at first. It listens as you play, and joins in when it's sure of your tempo. ${how}` : click.tempo ? `Going with you at ${click.tempo} BPM. ${how}` : `Listening. Play, and it joins in when it's sure of your tempo. ${how}`;
+};
+click.changed = () => { const p = $("hears"); if (p) p.textContent = hears(); };
 bar.ticked = () => { if (panel === "sound") show("sound"); };
 const taken = (t) => t.matches?.("input:not([type=range]):not([type=checkbox]), textarea, select, summary, a, button:not([role=slider])") && t.id !== "keep";
 addEventListener("keydown", (e) => {
@@ -352,7 +361,7 @@ addEventListener("keydown", (e) => {
     if (!bar.idea) { if (!ideas.list.length) return say("Nothing kept to play yet"); show(null); body.classList.remove("playing"); bar.show(ideas.list[0]); }
     if (e.shiftKey) bar.toggle(bar.whole ? 0 : bar.idea.from); else bar.toggle();
   } else if (k === "KeyQ" && !e.repeat) { if (bar.idea) { const n = bar.next(); say(n || "There's only one way to hear this one"); } }
-  else if (k === "KeyR" && !e.repeat) { if (bar.idea) say(!bar.tempo && !click.free ? "No clear beat here for the metronome" : bar.tick() ? "Metronome on, over playback" : "Metronome off"); else { say(metronome() ? `Metronome: ${click.bpm}` : "Metronome off"); if (panel === "sound") show("sound"); } }
+  else if (k === "KeyR" && !e.repeat) { if (bar.idea) say(!bar.tempo && !click.running ? "No clear beat here for the metronome" : bar.tick() ? "Metronome on, over playback" : "Metronome off"); else { say(metronome() ? (click.mode === "set" ? `Metronome: ${click.bpm}` : "Metronome: listening. Play, and it joins in") : "Metronome off"); if (panel === "sound") show("sound"); } }
   else if (at && bar.idea && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); bar.skip(k === "ArrowLeft" ? -1 : 1); }
   else if (at && bar.idea && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); bar.expand(k === "ArrowUp"); }
 });

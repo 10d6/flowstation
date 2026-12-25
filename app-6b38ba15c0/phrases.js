@@ -40,6 +40,7 @@ export class Tracker {
     this.nextId = 1;
     this.lastEvent = 0;
     this.click = null;        // () => { bpm, at }: the beat of a metronome that's running, if one is
+    this.beats = null;        // (phrase, onsets) => { beats, meter }, if a metronome found its beat by listening
     this.over = null;         // () => what's playing back, if anything: { idea, at(t) }, at giving a time in the idea
     this.onStart = this.onEnd = null;
   }
@@ -88,6 +89,7 @@ export class Tracker {
     p.end = Math.max(t, p.start + 0.05);
     const beat = p.click && this.click?.();
     if (beat && !sameBeat(beat, p.click)) p.click = null;   // it changed on the way. (Turned off since, it still counts.)
+    if (!p.click) p.beats = this.beats?.(p, p.events.filter(([, b]) => isOn(b)).map(([t]) => t)) || null;
     this.held.clear();
     this.phrases.push(p);
     while (this.phrases.length && this.phrases[0].end < p.end - HISTORY) this.phrases.shift();
@@ -137,7 +139,7 @@ export function ideaFrom(phrases, phrase) {
     for (const b of down.values()) events.push([r(p.end), [0x80 | (b[0] & 15), b[1], 64]]);
   }
   // Played to a metronome, its tempo is known.
-  const c = phrase.click, given = c ? beatsAcross({ ...c, at: c.at - zero }, 0, r(phrase.end)).map((t) => Math.round(t * 1e4) / 1e4) : null;
+  const c = phrase.click || phrase.beats, given = phrase.click ? beatsAcross({ ...c, at: c.at - zero }, 0, r(phrase.end)).map((t) => Math.round(t * 1e4) / 1e4) : phrase.beats ? phrase.beats.beats.map(r) : null;
   // onBar: the first beat given begins a bar. The metronome said so with its accent.
   return { ...(given ? { given, onBar: true, meter: c.meter || 4 } : {}), events, before: used[0].before, starts: used.map((p) => r(p.start)), from: r(phrase.start), to: r(phrase.end), length: r(phrase.end), sound: phrase.sound };
 }
