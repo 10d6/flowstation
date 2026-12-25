@@ -97,3 +97,21 @@ test("a first note struck a little early stays a little early, and isn't beat on
   const w = wholePart(piecesOf(idea)[0], idea, loop).events, at = w.filter(([, b]) => b[0] === 0x90 && b[1] === 60).map(([x]) => Math.round(x * 100) / 100); assert.deepEqual(at, [0, 1.5, 1.94, 3.5, 3.94, 5.5]);
   const down = new Set(); for (const [, b] of w) { if (b[0] === 0x90) { assert.ok(!down.has(b[1])); down.add(b[1]); } else { assert.ok(down.delete(b[1])); } } assert.equal(down.size, 0);
 });
+test("an early note goes round cleanly once it's quantized, whichever way it was chosen", async () => {
+  const { areasOf, setQuant, DEFAULT } = await import("../web/js/quantize.js");
+  for (const bpm of [60, 90, 97, 120, 133]) {
+    const p = 60 / bpm, early = 0.05, hits = Array.from({ length: 9 }, (_, i) => 1 + i * p - (i % 4 ? 0 : early)), given = Array.from({ length: 24 }, (_, i) => 1 + i * p);
+    for (const many of [8, 9]) {   // the ninth lands on the next one, early
+      const events = hits.slice(0, many).flatMap((t, i) => [[t, on(60 + i)], [t + 0.2, off(60 + i)]]), end = events.at(-1)[0], idea = { events, before: [], from: 1 - early, to: end, length: end, sound, meter: 4, onBar: true }, tempo = givenTempo(given, idea.from, end, 1, 4);
+      assert.equal(suggest(idea, tempo).bars, 2); idea.loop = { bars: 2, times: 3 }; const loop = loopOf(idea, tempo), at = (quant) => wholePart(piecesOf({ ...idea, quant })[0], idea, loop).events.filter(([, b]) => b[0] === 0x90).map(([t, b]) => [Math.round((t / p) * 100) / 100, b[1]]), want = Array.from({ length: 24 }, (_, i) => [i, 60 + (i % 8)]), area = (a, b) => setQuant(undefined, areasOf({ own: true }, loop, a, b), DEFAULT);
+      for (const q of [[{ ...DEFAULT }], area(0, 3 * loop.cycle), area(loop.cycle, 2 * loop.cycle)]) assert.deepEqual(at(q), want, `${bpm} BPM, ${many} notes`);
+      assert.equal(at(undefined).length, 24, "as played, the last landing isn't heard twice either");
+      const half = at(area(0, loop.cycle / 2)); assert.deepEqual(half.filter(([, n]) => n === 60).map(([t]) => t), [0, 8, 16]);
+    }
+    // Something quick just before the end is no landing.
+    if (bpm === 120) { const events = [[1, on(60)], [1.4, off(60)], [4.91, on(66)], [4.93, off(66)], [4.96, on(60)], [5.2, off(60)]], idea = { events, before: [], from: 1, to: 5.2, length: 5.2, sound, meter: 4, loop: { bars: 2, times: 2 }, quant: [{ ...DEFAULT, grid: "32" }] }, loop = loopOf(idea, givenTempo(given, 1, 5.2)); assert.deepEqual(strikes(unroll(piecesOf(idea)[0], idea, loop)), [[0, 0, 60], [0, 3.938, 66], [1, 0, 60], [1, 3.938, 66]]); }
+    // A take of three rounds, early into each.
+    const idea = { events: [[1, on(40)], [1 + 8 * p, off(40)]], before: [], from: 1, to: 1 + 8 * p, length: 1 + 8 * p, sound, loop: { bars: 2, times: 3 } }, loop = loopOf(idea, givenTempo(given, 1, idea.to)), events = Array.from({ length: 24 }, (_, i) => 1 + Math.max(0, i * p - (i % 8 ? 0 : early))).flatMap((t) => [[t, on(70)], [t + 0.1, off(70)]]);
+    for (const quant of [[{ ...DEFAULT }], setQuant(undefined, [[loop.zero + loop.cycle, loop.zero + 2 * loop.cycle]], DEFAULT)]) { const t = wholePart({ events, before: [], zero: loop.zero, cycle: loop.cycle, loops: 3, sound, quant }, idea, loop).events.filter(([, b]) => b[0] === 0x90).map(([x]) => x / p); assert.equal(t.length, 24); assert.ok(Math.abs(t[8] - 8) < 1e-3); }
+  }
+});
