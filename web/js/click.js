@@ -45,12 +45,19 @@ export class Click {
       f.n++;
     }
   }
-  // The beat as a player hears it, for what's played along to it: { bpm, at }.
-  get beat() { const f = this.free, c = this.engine.ctx; return f && { bpm: f.bpm, at: f.t0 + (c?.outputLatency || 0) }; }
+  // The beat as a player hears it, for what's played along to it: { bpm, at, meter }, at being
+  // when an accented one fell: the first of a bar.
+  get beat() { const f = this.free, c = this.engine.ctx, m = this.meter; return f && { bpm: f.bpm, meter: m, at: f.t0 + ((m - ((f.first || 0) % m)) % m) * (60 / f.bpm) + (c?.outputLatency || 0) }; }
 }
-// Beats across a stretch of time, from a metronome's beat.
-export function beatsAcross({ bpm, at }, from, to) {
+// Beats across a stretch of time, from a metronome's beat. The first begins a bar.
+export function beatsAcross({ bpm, at, meter = 1 }, from, to) {
   const p = 60 / bpm, out = [];
-  for (let k = Math.floor((from - at) / p); at + k * p <= to + p; k++) out.push(at + k * p);
+  for (let k = Math.floor((from - at) / (p * meter)) * meter; at + k * p <= to + p; k++) out.push(at + k * p);
   return out;
+}
+// Has it gone on the same, bar for bar? (Its latency may be measured a little differently.)
+export function sameBeat(a, b) {
+  if (a.bpm !== b.bpm || a.meter !== b.meter) return false;
+  const bar = (60 / a.bpm) * (a.meter || 1), off = (((b.at - a.at) % bar) + bar) % bar;
+  return Math.min(off, bar - off) < 0.04;
 }

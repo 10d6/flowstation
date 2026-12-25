@@ -28,6 +28,18 @@ PRs. README.md says what it does and how it's put together.
   sound or phrases, so a new world touches only `web/js/world/`.
 - Steady is a way of playing an idea back and saving it; its events are never rewritten. It never
   quantises: only beats move. If the beat isn't clear, say so rather than guess.
+- With My timing the first track is the conductor: the grid, the metronome and the other tracks follow its beats
+  as it was played. Steady has no conductor. Deleting the first track only hides it; its beats still count.
+- The metronome's accent is beat one. What's played to it keeps its bar (`onBar`: the first beat given begins one),
+  and a first note a little early still belongs to the bar it was meant for. There's one metronome with one switch,
+  whether it's running by itself or going by an idea's beats.
+- Tracks are called after their instrument, the first one too. Ideas are the instrument's name, "Idea" and a number.
+- Quantizing (`quantize.js`) is only ever asked for, and is a setting beside the notes (`quant`), applied as
+  they're played, shown or written out. The notes themselves are never changed.
+- An idea becomes a piece (`piece: true`) the first time it's worked on; the idea stays on the shelf as it was.
+  Save writes a piece's `piece.json` alone; audio and MIDI are Export's. An idea's Save writes all of it.
+- Everything done to an idea or piece goes through `ideas.touch(idea, what)`, which is what makes it undoable
+  (`history.js`). A new field that can be changed goes in its `FIELDS`.
 - A track is played over an idea, never drawn. The idea's own notes set its tempo and its ends.
 - An idea that's being worked on (`loop.js`) goes round until Done; playing never puts it away. Each time
   round is a take; the last real one is chosen, and Keep makes it a track. Its first loop is only a
@@ -36,7 +48,7 @@ PRs. README.md says what it does and how it's put together.
 - A take or an idea starts with the pedals as they stood, even if they went down before it.
 - `piece.json` holds everything needed to open a piece again, notes and all. Add to it; never drop or rename a
   field, and go on reading old ones. Opening never replaces an idea that differs.
-- `phrases.js`, `loop.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
+- `phrases.js`, `loop.js`, `quantize.js`, `history.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
 - The instrument is used as built: worklet and wasi.js come from the piano's own
   pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 - New scenery goes in at every level of detail (`LEVELS` in lake.js
@@ -49,6 +61,8 @@ PRs. README.md says what it does and how it's put together.
 - `noise.js` has the same noise in JavaScript and GLSL. Change both or neither.
 
 ## Checking
+
+Open PRs against `main`, not on top of another PR: a stacked one can be merged without reaching `main`.
 
 `tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs`.
 Look at the screenshots in `test-out/` after any visual change. The workspace

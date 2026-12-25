@@ -41,6 +41,19 @@ takes struck the same or a neighbouring key at nearly the same moment, the one c
 stays. **New track** (the Keep button, key or pedal) makes the chosen take a track, and what you
 play next is another. A track keeps its other takes.
 
+Each track has a row: rename it, quantize it, silence it, choose another of its takes, or delete
+it. **+ New track** under them, or the Keep button, starts the next. The first thing you do makes
+it a piece of its own; the idea it came from stays on the shelf. **Save** keeps the piece to open
+here again, and **Export** makes WAV or MIDI from it.
+
+**My timing** follows the first track, the conductor: the others, the metronome and quantizing all
+go by the beat as it was played there. **Steady** has no conductor, only an even beat.
+
+**Quantize** a track from its row, or drag across its notes to choose an area. Grid, amount, swing,
+how close is close enough, and note ends can all be set, and changed later: the notes you played
+are kept. **Input quantize** does the same to each take as it's caught. Ctrl+Z undoes, Ctrl+Shift+Z
+redoes.
+
 If a pedal was already down when a take or an idea began, its MIDI starts with the pedal down.
 Setup can also make the pedals stay down until they're pressed again.
 

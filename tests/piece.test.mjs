@@ -62,3 +62,10 @@ test("tracks come back too, each with its own files", () => {
   const one = notes(readMidi(files.find(([n]) => n === "Rain at 5 2 Knight.mid")[1]).events); assert.ok(Math.abs(one[0][0] - 1) < 0.02, "lined up with the first track");
 });
 test("mixing never clips, and leaves a lone track alone", () => { const s = (v) => ({ left: new Float32Array(4).fill(v), right: new Float32Array(4).fill(v), sampleRate: 48000 }); const a = s(0.7); assert.equal(together([a]), a); const m = together([a, s(0.6)]); assert.ok(Math.abs(m.left[0] - 0.98) < 1e-6); assert.ok(Math.abs(together([s(0.2), s(0.3)]).left[0] - 0.5) < 1e-6); });
+test("the metronome's accent is beat one, however the playing began", () => {
+  // Accents every 2 seconds from 100. at: when the first note was struck.
+  const go = (at, meter = 4, more = 8) => { const beats = beatsAcross({ bpm: 120, at: 100, meter }, at - 1, at + more).map((t) => t); return givenTempo(beats, at, at + more, 1, meter).beats.map((t) => t + at); }, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
+  near(go(104)[0], 104); near(go(103.93)[0], 104); near(go(104.05)[0], 104); near(go(105)[0], 104); near(go(105.5)[0], 104); near(go(103.8)[0], 102);
+  near(go(103, 3)[0], 103); near(go(104, 3)[0], 103); near(go(104, 4, 0.6)[0], 104);
+  assert.equal(givenTempo(beatsAcross({ bpm: 120, at: 100, meter: 4 }, 100, 104), 110, 112, 1, 4).beats[0], 0, "past what was given");
+});

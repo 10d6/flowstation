@@ -129,3 +129,8 @@ test("what's played over an idea becomes a track on its clock", async () => {
   addTrack(idea, track); assert.equal(track.name, "Felt 2"); assert.equal(idea.to, 3.5); assert.equal(tracksOf(idea).length, 2);
   const cut = { ...idea, layers: [], to: 0.5, length: 1 }; addTrack(cut, { ...track, name: "Felt" }); assert.equal(cut.to, 0.5, "an end that was cut stays"); assert.equal(cut.length, 3.5);
 });
+test("the metronome's bar goes with a phrase, even if it's turned off before the phrase is over", () => {
+  const go = (after) => { const t = tracker({ pause: 1 }); let beat = { bpm: 120, at: 10, meter: 3 }; t.click = () => beat; t.midi(11.5, [0x90, 60, 80]); t.midi(12, [0x80, 60, 0]); beat = after; t.tick(20); return t.ideaOf(t.phrases[0]); };
+  const i = go(null); assert.equal(i.meter, 3); assert.equal(i.onBar, true); assert.deepEqual(i.given.slice(0, 2), [0, 0.5]);
+  assert.ok(go({ bpm: 120, at: 13.01, meter: 3 }).given); assert.equal(go({ bpm: 120, at: 10.5, meter: 3 }).given, undefined, "started again somewhere else"); assert.equal(go({ bpm: 121, at: 10, meter: 3 }).given, undefined);
+});

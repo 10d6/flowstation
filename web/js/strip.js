@@ -1,7 +1,7 @@
 // The notes of an idea, with what was played before it dimmed: as notes, or as
 // light where there's only a line's height. The two amber
 // bars are where it starts and ends: drag them, and they land on notes.
-// Anywhere else moves the playhead.
+// Anywhere else a click moves the playhead, and dragging across chooses an area.
 import { h, time } from "./dom.js";
 import { snapStart, snapEnd, onsets } from "./phrases.js";
 
@@ -15,26 +15,28 @@ export function notesOf(events) {
   }
   return out;
 }
-// One more line of notes under (or over) the strip. It has no handles: a click moves the playhead.
+// One more line of notes under (or over) the strip. It has no handles. A click
+// moves the playhead; dragging across chooses an area of that track.
 export class Lane {
   constructor(strip, events, muted) {
     this.strip = strip; this.notes = notesOf(events);
-    this.canvas = h("canvas"); this.el = h("div", { className: `lane${muted ? " muted" : ""}` }, this.canvas);
-    this.el.addEventListener("pointerdown", (e) => { if (e.button) return; this.el.setPointerCapture(e.pointerId); this.on = true; strip.go(strip.time(e, this.el)); });
-    this.el.addEventListener("pointermove", (e) => { if (this.on) strip.go(strip.time(e, this.el)); });
-    this.el.addEventListener("lostpointercapture", () => { this.on = false; });
+    this.canvas = h("canvas"); this.sel = h("i", { className: "sel" }); this.el = h("div", { className: `lane${muted ? " muted" : ""}` }, this.canvas, this.sel);
+    strip.selecting(this, () => false);
   }
 }
 
 export class Strip {
   // seek(t): the playhead was moved. trimmed(): an end was moved.
-  constructor(idea, { seek, trimming, trimmed }) {
-    Object.assign(this, { idea, seek, trimming, trimmed, at: idea.from });
+  // chosen(lane, from, to): an area was dragged over, on this strip or one of its lanes.
+  constructor(idea, { seek, trimming, trimmed, chosen }) {
+    Object.assign(this, { idea, seek, trimming, trimmed, chosen, at: idea.from });
+    this.area = null;         // { key, from, to }, key being the lane's
+    this.sel = h("i", { className: "sel" });
     this.canvas = h("canvas");
     const grip = (end, label) => h("button", { type: "button", className: `grip ${end}`, role: "slider", "aria-label": label, onkeydown: (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); this.step(end, d); } } });
     this.a = grip("from", "Start"); this.b = grip("to", "End");
     this.p = h("button", { type: "button", className: "head", role: "slider", "aria-label": "Playhead", onkeydown: (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); this.step("at", d); } } });
-    this.el = h("div", { className: "strip" }, this.canvas, this.p, this.a, this.b);
+    this.el = h("div", { className: "strip" }, this.canvas, this.sel, this.p, this.a, this.b);
     this.notes = notesOf(idea.events);
     this.beats = [];          // when each beat fell, if that's known
     this.rounds = [];         // where a piece starts again
@@ -43,15 +45,35 @@ export class Strip {
     this.el.addEventListener("pointerdown", (e) => {
       if (e.button) return;
       e.preventDefault();
-      this.drag = e.target === this.a ? "from" : e.target === this.b ? "to" : "at";
+      this.drag = e.target === this.a ? "from" : e.target === this.b ? "to" : null;
+      if (!this.drag) return;
       this.el.setPointerCapture(e.pointerId);
-      ({ from: this.a, to: this.b, at: this.p })[this.drag].focus({ preventScroll: true, focusVisible: false });
-      if (this.drag === "at") this.move(this.time(e));
+      ({ from: this.a, to: this.b })[this.drag].focus({ preventScroll: true, focusVisible: false });
     });
-    this.el.addEventListener("pointermove", (e) => { if (this.drag) this.move(this.time(e)); });
+    this.el.addEventListener("pointermove", (e) => { if (this.drag && this.drag !== "at") this.move(this.time(e)); });
+    this.selecting(this, (e) => e.target === this.a || e.target === this.b);
     const up = () => { const d = this.drag; this.drag = null; if (d && d !== "at") { this.frame(); this.draw(); this.trimmed(); } };
     this.el.addEventListener("pointerup", up); this.el.addEventListener("pointercancel", up);
     new ResizeObserver(() => this.draw()).observe(this.el);
+  }
+  // On the playhead it's dragged along. Elsewhere a click puts it there, and dragging chooses whole beats, or bars.
+  selecting(lane, not) {
+    let from = null, x = 0, how = null; const el = lane.el;
+    el.addEventListener("pointerdown", (e) => { if (e.button || not(e)) return; e.preventDefault(); el.setPointerCapture(e.pointerId); x = e.clientX; from = this.time(e, el); how = Math.abs(x - el.getBoundingClientRect().left - this.x(this.at)) < 8 ? "head" : "click"; if (lane === this) this.p.focus({ preventScroll: true, focusVisible: false }); });
+    el.addEventListener("pointermove", (e) => {
+      if (from === null) return;
+      if (how === "click" && Math.abs(e.clientX - x) > 5) how = this.chosen && this.beats.length ? "area" : "head";
+      if (how === "head") { this.drag = "at"; this.go(this.time(e, el)); }
+      if (how === "area") { const t = this.time(e, el), [a, b] = this.around(Math.min(from, t), Math.max(from, t)); this.area = { key: lane.key, from: a, to: b }; this.place(); }
+    });
+    el.addEventListener("pointerup", (e) => { if (from !== null && how === "click") this.go(this.time(e, el)); if (how === "area") this.chosen(lane.key, this.area.from, this.area.to); });
+    el.addEventListener("lostpointercapture", () => { from = how = null; if (this.drag === "at") this.drag = null; });
+  }
+  // The beats around a stretch of time, or the bars or rounds where beats are too close to aim at.
+  around(a, b) {
+    const i = this.idea, bar = i.meter || 4, wide = (l) => l.length > 1 && this.x(l[1]) - this.x(l[0]) >= 9, bars = this.beats.filter((_, k) => k % bar === 0), l = [i.from, ...(wide(this.beats) ? this.beats : wide(bars) || !this.rounds.length ? bars : this.rounds), i.to].filter((t) => t >= i.from - 1e-6 && t <= i.to + 1e-6).sort((p, q) => p - q);
+    const lo = l.filter((t) => t <= a + 1e-6).at(-1) ?? i.from;
+    return [lo, l.find((t) => t >= b - 1e-6 && t > lo + 1e-3) ?? i.to];
   }
   // What's in view: all of the idea, some of what came before, and all that came after.
   frame() { const i = this.idea; this.lo = Math.max(0, i.from - Math.max(12, Math.min(75, (i.to - i.from) * 0.8))); }
@@ -77,7 +99,7 @@ export class Strip {
   // The handles and the playhead. The notes stay as they're drawn.
   place() {
     const i = this.idea;
-    for (const l of this.lanes) l.el.style.setProperty("--at", `${this.x(this.at)}px`);
+    for (const l of [this, ...this.lanes]) { if (l !== this) l.el.style.setProperty("--at", `${this.x(this.at)}px`); const s = this.area?.key === l.key && this.area; l.sel.hidden = !s; if (s) { l.sel.style.left = `${this.x(s.from)}px`; l.sel.style.width = `${this.x(s.to) - this.x(s.from)}px`; } }
     for (const [el, t] of [[this.a, i.from], [this.b, i.to], [this.p, this.at]]) { el.style.left = `${this.x(t)}px`; el.setAttribute("aria-valuenow", t.toFixed(2)); el.setAttribute("aria-valuemin", "0"); el.setAttribute("aria-valuemax", i.length.toFixed(2)); el.setAttribute("aria-valuetext", time(t)); }
   }
   redraw() { this.frame(); this.draw(); }
