@@ -156,13 +156,15 @@ export function trackFrom(phrases, last) {
 }
 // Adds it. If it goes on past the idea's end, so does the idea, unless its end was cut on purpose.
 export function addTrack(idea, track) {
-  const names = [idea.track || idea.sound.name, ...(idea.layers || []).map((l) => l.name)], name = track.name;
+  const names = [ownName(idea), ...(idea.layers || []).map((l) => l.name)], name = track.name;
   for (let k = 2; names.includes(track.name); k++) track.name = `${name} ${k}`;
   (idea.layers ??= []).push(track);
   if (track.length > idea.length) { if (idea.to >= idea.length - 1e-3) idea.to = track.length; idea.length = track.length; }
 }
+// What the first track is called: as the idea was, which begins with its sound, until it's given another name.
+export const ownName = (i) => i.track || (!i.name ? i.sound.name : /^Idea \d+$/.test(i.name) ? `${i.sound.name} ${i.name}` : i.name);
 // All of an idea's tracks, its own first, each to be sliced with the idea's ends.
-export const tracksOf = (idea) => [{ name: idea.track || idea.sound.name, events: idea.events, before: idea.before, sound: idea.sound, muted: !!idea.muted, own: true }, ...(idea.layers || [])];
+export const tracksOf = (idea) => [{ name: ownName(idea), events: idea.events, before: idea.before, sound: idea.sound, muted: !!idea.muted, quant: idea.quant, own: true }, ...(idea.layers || []).map((l, index) => ({ ...l, index }))];
 
 // Moves the start back one phrase. False if there's nothing earlier.
 export function reachBack(idea) {

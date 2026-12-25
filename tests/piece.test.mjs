@@ -57,7 +57,7 @@ test("zips open again, squeezed or not", async () => {
 test("names that a disk will take", () => { assert.equal(clean('a/b:c*"?  d.'), "a b c d"); assert.equal(clean("..."), "Idea"); });
 test("tracks come back too, each with its own files", () => {
   const idea = { ...played(), layers: [{ name: "Knight", events: [[6, [0x90, 80, 70]], [7, [0x80, 80, 0]]], before: [], length: 7, sound: { name: "Knight", patch: { a: 1 } }, muted: true }] }, tempo = readTempo(slice(idea).events), files = filesOf(idea, tempo);
-  assert.deepEqual(files.map(([n]) => n).filter((n) => n.endsWith(".mid")), ["Rain at 5 1 Felt.mid", `Rain at 5 1 Felt steady ${tempo.bpm} BPM.mid`, "Rain at 5 2 Knight.mid", `Rain at 5 2 Knight steady ${tempo.bpm} BPM.mid`]);
+  assert.deepEqual(files.map(([n]) => n).filter((n) => n.endsWith(".mid")), ["Rain at 5 1.mid", `Rain at 5 1 steady ${tempo.bpm} BPM.mid`, "Rain at 5 2 Knight.mid", `Rain at 5 2 Knight steady ${tempo.bpm} BPM.mid`]);
   const { ideas: [back] } = openFiles(files, { patch: {} }); assert.deepEqual(back.layers, idea.layers); assert.deepEqual(back.events, idea.events); assert.equal(back.file.about.track, 0);
   const one = notes(readMidi(files.find(([n]) => n === "Rain at 5 2 Knight.mid")[1]).events); assert.ok(Math.abs(one[0][0] - 1) < 0.02, "lined up with the first track");
 });

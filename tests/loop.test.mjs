@@ -85,8 +85,8 @@ test("short takes: which one a moment belongs to, and how a piece is saved and o
   const c = new Catcher(8); c.take(0, on(40)); c.take(7, off(40)); const drone = c.cut(); assert.ok(worth(drone, loop.cycle), "one long note is a take");
   addTake(idea, drone, loop, sound); c.take(1, on(41)); c.take(6, off(41)); addTake(idea, c.cut(), loop, sound); settle(idea);
   c.take(1, on(44)); c.take(6, off(44)); addTake(idea, c.cut(), loop, sound);
-  const files = filesOf(idea, tempo), m = readMidi(files.find(([n]) => n === "Round 2 Felt 2.mid")[1]);
-  assert.deepEqual(m.events.filter(([, b]) => b[0] === 0x90).map(([t]) => t), [1, 9, 17], "two rounds long, it repeats to the end"); assert.ok(files.some(([n]) => n === "Round 3 Felt.mid"));
+  const files = filesOf(idea, tempo), m = readMidi(files.find(([n]) => n === "Round 2 Felt.mid")[1]);
+  assert.deepEqual(m.events.filter(([, b]) => b[0] === 0x90).map(([t]) => t), [1, 9, 17], "two rounds long, it repeats to the end"); assert.ok(files.some(([n]) => n === "Round 3 Felt 2.mid"));
   const back = openFiles(files, sound).ideas[0]; assert.deepEqual(back.loop, idea.loop); assert.deepEqual(back.draft, idea.draft); assert.deepEqual(back.layers[0].takes, idea.layers[0].takes); assert.equal(back.layers[0].cycle, 4);
   // Only suggested, an idea is saved as it is.
   const plain = riff([0, 1, 2, 3]); Object.assign(plain.idea, { id: "y", name: "One", loop: { bars: 1, times: 90, auto: true } }); assert.equal(readMidi(filesOf(plain.idea, plain.tempo).find(([n]) => n === "One.mid")[1]).events.length, 8);

@@ -8,6 +8,7 @@ import { Input, keepName } from "./input.js";
 import { Bar } from "./bar.js";
 import { Click } from "./click.js";
 import { clickControls } from "./click-panel.js";
+import { quantizeControls } from "./quantize-panel.js";
 import { Tracker, addTrack, slice, trackFrom } from "./phrases.js";
 import { Sleep } from "./sleep.js";
 import { Aurora } from "./world/aurora.js";
@@ -133,9 +134,10 @@ function asTrack(p) {
   if (!idea || p.over.piece || p.kept || !ideas.has(idea) || (p.idea && ideas.has(p.idea))) return false;
   p.idea = null;
   const { track, used } = trackFrom(tracker.phrases, p);
+  if (ideas.input && ideas.known(idea)) track.quant = [{ ...ideas.input }];
   addTrack(idea, track);
   for (const u of used) { u.kept = idea; u.over = null; }
-  ideas.touch(idea); world?.kept();
+  ideas.touch(idea, `the new track, ${track.name}`); world?.kept();
   if (bar.idea === idea) { bar.tracks(); bar.count(); } else if (!tracker.current && !ideas.playing) { show(null); body.classList.remove("playing"); bar.show(idea); }
   ideas.prepare(idea);
   say(`Added to ${idea.name} as a track`);
@@ -143,7 +145,7 @@ function asTrack(p) {
 }
 function kept({ idea, reached }, end) {
   const fresh = !ideas.has(idea);
-  if (fresh) { ideas.add(idea); world?.kept(); } else if (reached) { ideas.stop(); ideas.touch(idea); }
+  if (fresh) { if (ideas.input && idea.given) idea.quant = [{ ...ideas.input }]; ideas.add(idea); world?.kept(); } else if (reached) { ideas.stop(); ideas.touch(idea, "reaching back"); }
   if (bar.working) { relabel(); return say(`Kept as ${idea.name}, under Ideas`); }   // what's being worked on stays up
   if (tracker.current) return say(`Kept ${time(slice(idea).seconds)}`);   // already playing again: stay out of the way
   if (end) say("That's as far back as it goes");
@@ -168,6 +170,8 @@ input.onMidi = () => { if (panel === "setup") show("setup"); if (input.midi.stat
 const ideas = new Ideas({
   engine, click, say,
   player: () => ({ sound: tracker.sound, controls: tracker.controls.snapshot() }),
+  // What was kept is still the idea, not the piece made from it.
+  becamePiece: (piece, idea) => { for (const p of tracker.phrases) if (p.idea === piece) p.idea = idea; },
   changed: () => { bar.update(); relabel(); if (panel === "ideas") show("ideas"); },
   playNote: (b) => visit(b, undefined, 1),
   stopNotes: () => { if (world) { for (const w of [world, leaving]) if (w) { for (const r of w.ripples) if (r.key >> 12 === 1) r.held = false; w.setPedal(false); } } feel.held.clear(); },
@@ -223,7 +227,7 @@ const link = (t, u) => h("a", { href: u, target: "_blank", rel: "noopener" }, t)
 const CREDITS = () => h("details", {}, h("summary", {}, "Where the pianos come from"),
   h("p", {}, "Modelled from recordings, changed into measurements and short strike sounds: ", link("Salamander Grand Piano V3", "https://github.com/sfzinstruments/SalamanderGrandPiano"), " by Alexander Holm (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); ", link("The bitKlavier Grand", "https://bitklavier.com/the-bitklavier-grand/"), " by Daniel Trueman, Andrés Villalta, Matthew Wang, Jeffrey Gordon, Katie Chou and Christien Ayers (", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "); prepared piano samples by Kurt James Werner (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); the University of Iowa Musical Instrument Samples; and the Versilian Community Sample Library, with the Knight upright by Simon Dalzell (CC0)."));
 
-const SHORTCUTS = [["Space", "Play or pause"], ["Shift Space", "Play from the start"], ["Enter", "Keep what I just played. Over a loop: start a new track"], ["Q", "My timing or Steady, without stopping"], ["R", "Metronome"], ["← →", "Back or on a bar"], ["↑ ↓", "Open the window out, or close it up"], ["Esc", "Put things away"]];
+const SHORTCUTS = [["Space", "Play or pause"], ["Shift Space", "Play from the start"], ["Enter", "Keep what I just played. Over a loop: start a new track"], ["Q", "My timing or Steady, without stopping"], ["R", "Metronome"], ["Ctrl Z", "Undo"], ["Ctrl Shift Z", "Redo (or Ctrl Y)"], ["← →", "Back or on a bar"], ["↑ ↓", "Open the window out, or close it up"], ["Esc", "Put things away"]];
 const PANELS = {
   world: () => {
     const s = world?.settings || { ...MOODS[mood] };
@@ -251,17 +255,18 @@ const PANELS = {
       slider("Beats a minute", click.bpm, 40, 208, 1, (v) => String(v), (v) => { click.setBpm(v); store.set("clickBpm", v); }),
       ...clickControls(click, click.meter, (m) => { click.meter = m; store.set("clickMeter", m); }),
       h("p", {}, "To play along to. It's never recorded, and what you play to it knows its tempo."),
+      ...(click.free || bar.working ? [h("h3", {}, "Quantize what I play"), quantizeControls(ideas.input, (q) => { ideas.setInput(q); if (bar.whole) bar.round(); }), h("p", {}, "What you play to the metronome, or over a piece, is drawn to the beat as it's caught. It can be changed afterwards.")] : []),
       h("h3", {}, "Pianos and rooms"), h("div", { className: "choices" }, FEATURED.map((f) => all.find((p) => p.id === f)).filter(Boolean).map(pick)),
       h("h3", {}, "Stranger"), h("div", { className: "choices" }, all.filter((p) => !FEATURED.includes(p.id)).map(pick))];
   },
   ideas: () => {
     const row = (i) => {
       const away = h("button", { type: "button", className: "small quiet", "aria-label": `Let go of ${i.name}`, onclick: () => { if (away.dataset.sure) letGo(i); else { away.dataset.sure = 1; away.textContent = "Really?"; } } }, "Let go");
-      return h("div", { className: "shelf" }, h("button", { type: "button", className: "open", onclick: () => { show(null); bar.show(i, { work: true }); } }, h("b", {}, i.name), h("span", {}, `${time(i.to - i.from)} · ${i.sound.name}`)), away);
+      return h("div", { className: "shelf" }, h("button", { type: "button", className: "open", onclick: () => { show(null); bar.show(i, { work: true }); } }, h("b", {}, i.name), h("span", {}, i.piece ? `${(i.gone ? 0 : 1) + (i.layers?.length || 0) + (i.draft?.takes?.length ? 1 : 0)} tracks` : `${time(i.to - i.from)} · ${i.sound.name}`)), away);
     };
-    const fresh = ideas.list.filter((i) => !i.saved), saved = ideas.list.filter((i) => i.saved);
-    return [h("div", { className: "setting" }, h("h2", {}, "Ideas"), h("button", { type: "button", className: "small", title: "A MIDI file, or a piece's zip or files. You can also drop them, or its whole folder, on the picture", onclick: () => picker.click() }, "Open…")), ideas.list.length ? null : h("p", {}, "What you keep waits here."), ...fresh.map(row),
-      saved.length ? h("section", { className: "saved" }, h("h3", {}, "Saved"), ...saved.map(row)) : null];
+    const pieces = ideas.list.filter((i) => i.piece), plain = ideas.list.filter((i) => !i.piece), fresh = plain.filter((i) => !i.saved), saved = plain.filter((i) => i.saved);
+    return [h("div", { className: "setting" }, h("h2", {}, "Ideas"), h("button", { type: "button", className: "small", title: "A MIDI file, or a piece's zip or files. You can also drop them, or its whole folder, on the picture", onclick: () => picker.click() }, "Open…")), ideas.list.length ? null : h("p", {}, "What you keep waits here."), ...(pieces.length ? [h("h3", {}, "Pieces"), ...pieces.map(row), plain.length ? h("h3", {}, "Ideas") : null] : []), ...fresh.map(row),
+      saved.length ? h("section", { className: "saved" }, h("h3", {}, "Ideas you've saved"), ...saved.map(row)) : null];
   },
   setup: () => {
     const m = input.midi, words = { on: `Playing: ${m.names.join(", ")}`, none: "No MIDI keyboard found. Plug one in and it will connect by itself.", blocked: "MIDI was blocked. Allow it for this page in the browser's site settings, then reload.", unsupported: "This browser has no MIDI. Chrome, Edge and Firefox do.", off: "Not connected yet." };
@@ -309,6 +314,15 @@ function show(what) {
   }
   for (const b of document.querySelectorAll("[data-panel]")) b.setAttribute("aria-expanded", String(b.dataset.panel === panel));
 }
+function back(way) {
+  const s = ideas[way]();
+  if (!s) return say(way === "undo" ? "Nothing to undo" : "Nothing to redo");
+  if (bar.idea && s.gone === bar.idea && !ideas.has(bar.idea)) bar.hide();
+  if (s.idea && s.idea === bar.idea) bar.refresh();
+  if (panel === "ideas") show("ideas");
+  relabel();
+  say(`${way === "undo" ? "Undid" : "Redid"} ${s.what}${s.idea && s.idea !== bar.idea ? `, in ${s.idea.name}` : ""}`);
+}
 function letGo(idea) { for (const p of tracker.phrases) if (p.idea === idea) p.idea = null; ideas.remove(idea); }
 // A few silent notes, so moving Response shows what it does.
 let demoAt = 0;
@@ -325,7 +339,9 @@ $("world").addEventListener("pointerdown", () => { if (panel) show(null); });
 function metronome() { if (click.free) click.stop(); else click.start(now()); return !!click.free; }
 const taken = (t) => t.matches?.("input:not([type=range]):not([type=checkbox]), textarea, select, summary, a, button:not([role=slider])") && t.id !== "keep";
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (panel) show(null); else if (bar.settings) bar.pop(false); else if (bar.working) say("Done puts it away"); else bar.hide(); return; }
+  if (e.key === "Escape") { if (panel) show(null); else if (bar.settings) bar.float(); else if (bar.working) say("Done puts it away"); else bar.hide(); return; }
+  const z = e.key.toLowerCase();
+  if (open && (e.ctrlKey || e.metaKey) && !e.altKey && (z === "z" || z === "y") && !e.target.matches?.("input:not([type=range]):not([type=checkbox]), textarea")) { e.preventDefault(); return back(z === "y" || e.shiftKey ? "redo" : "undo"); }
   if (!open || e.ctrlKey || e.metaKey || e.altKey || taken(e.target)) return;
   const at = e.target === body || e.target.id === "keep", k = e.code;
   if (k === "Space") {
