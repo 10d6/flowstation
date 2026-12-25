@@ -265,6 +265,24 @@ const step = (s) => console.log("·", s);
   await page.locator("#bar .switch").click(); const accents = await page.evaluate(async () => { const f = window.flowstation, hits = []; f.click.hit = (w, first) => hits.push(first); f.ideas.play(f.bar.idea); await new Promise((r) => setTimeout(r, 3300)); f.ideas.stop(); delete f.click.hit; f.ideas.setClicking(false); f.ideas.remove(f.bar.idea); return hits.slice(0, 5); });
   assert.deepEqual(accents, [true, false, false, false, true]);
   step("one metronome, one switch, and its accent is beat one");
+  // One that listens: silent until it's sure, then in time with the playing, and what's kept knows its beats.
+  const ears = await page.evaluate(async () => {
+    const f = window.flowstation, C = f.click, wait = (t) => new Promise((r) => setTimeout(r, t)), hits = [], o = {}, panel = document.querySelector('[data-panel="sound"]'), button = (name) => [...document.querySelectorAll("#panel button")].find((b) => b.textContent === name);
+    f.bar.hide(); C.hit = (w, first) => hits.push([performance.now() / 1000 + w, first]); panel.click(); button("Follow me").click(); button("Off").click(); o.said = document.getElementById("hears").textContent;
+    const p = 0.6, top = performance.now() / 1000 + 0.3, until = async (t) => { while (performance.now() / 1000 < t) await wait(4); };
+    for (let k = 0; k < 32; k++) { const b = k / 2, at = top + b * p, notes = k % 2 ? [72] : [k % 8 === 0 ? 36 : k % 8 === 4 ? 43 : 60, 67]; await until(at); for (const n of notes) f.input.message([0x90, n, n < 50 ? 95 : 60], at * 1000); for (const n of notes) f.input.message([0x80, n, 0], at * 1000 + 90); if (k === 7) o.early = hits.length; }
+    o.now = document.getElementById("hears").textContent; o.hits = hits.map(([t, first]) => [(t + C.late - top) / p, first]); o.running = C.running; o.past = C.ears.past.map(([, t]) => (t - top) / p); panel.click();
+    f.keep(); await wait(150); const i = f.bar.idea, t = await f.ideas.tempo(i); o.bpm = t.bpm; o.onBar = i.onBar; o.first = t.beats[0]; o.on = document.querySelector("#bar .switch").getAttribute("aria-checked");
+    // It listens again after the idea's been heard; the window's switch turns it off for good.
+    f.ideas.play(i); o.during = C.running; await wait(200); f.ideas.stop(); o.after = !!C.ears && !C.free; document.querySelector("#bar .switch").click(); o.off = !C.running && !f.ideas.clicking;
+    delete C.hit; C.setMode("set", 0); localStorage.removeItem("flowstation:clickMode"); f.ideas.remove(i); document.body.classList.remove("playing"); return o;
+  });
+  assert.ok(ears.early === 0 && /Listening/.test(ears.said) && /\d+ BPM/.test(ears.now) && ears.hits.length >= 1 && ears.past.length >= 5 && ears.past.every((b) => Math.abs(b - Math.round(b)) < 0.06) && ears.running, JSON.stringify(ears));
+  assert.ok(ears.hits.every(([b, first]) => Math.abs(b - Math.round(b)) < 0.12 && first === (Math.round(b) % 4 === 0)), JSON.stringify(ears.hits));
+  assert.ok(Math.abs(ears.bpm - 100) <= 2 && ears.onBar && Math.abs(ears.first) < 0.06 && ears.on === "true" && !ears.during && ears.after && ears.off, JSON.stringify(ears));
+  await page.evaluate(() => { document.querySelector('[data-panel="sound"]').click(); [...document.querySelectorAll("#panel button")].find((b) => b.textContent === "Follow me").click(); }); await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, "21-listens.png") });
+  await page.evaluate(() => { [...document.querySelectorAll("#panel button")].find((b) => b.textContent === "Set the tempo").click(); document.querySelector('[data-panel="sound"]').click(); });
+  step("a metronome that listens joins in on the beat");
   // Left alone it goes dark and stops painting; a note wakes it, and is kept.
   await page.evaluate(() => { const f = window.flowstation; f.sleep.after = 0.4; });
   await page.waitForFunction(() => !window.flowstation.painting, null, { timeout: 30000 });

@@ -78,7 +78,7 @@ export class Ideas {
     // Undoing goes back to an empty piece, not to before it was one.
     const { layers, draft: d, loop: l, quant } = idea; Object.assign(idea, { layers: was.layers, draft: was.draft, loop: was.loop || { ...l, auto: true }, quant: was.quant }); this.history.settle(idea); Object.assign(idea, { layers, draft: d, loop: l, quant });
   }
-  setClicking(on) { this.clicking = on; store.set("clicking", on); if (!on && this.click.free) this.click.stop(); }
+  setClicking(on) { this.clicking = on; this.back = false; store.set("clicking", on); if (!on && this.click.running) this.click.stop(); }
   setInput(q) { this.input = q; store.set("inputQuantize", q); }
   undo() { return this.step("undo"); }
   redo() { return this.step("redo"); }
@@ -149,7 +149,9 @@ export class Ideas {
   }
   play(idea, from) {
     // The metronome stops running by itself: from here it goes by the idea's own beats.
-    if (this.click.free) this.click.stop();
+    // (One that listens goes back to listening afterwards.)
+    if (this.click.running) { this.back = this.click.mode !== "set"; this.click.stop(); }
+    if (this.piece === idea) this.back = false;
     if (this.piece === idea && idea.loop) return this.playPiece(idea, from);
     this.stop(true);
     from ??= idea.from;
@@ -267,6 +269,7 @@ export class Ideas {
     for (const v of p.voices) v.quiet();
     this.stopNotes();
     if (p.lent) this.engine.giveBack();
+    if (!quiet && this.back) { this.back = false; if (this.clicking) this.click.start(performance.now() / 1000); }
     if (!quiet) this.changed();
   }
 
