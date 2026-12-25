@@ -105,6 +105,8 @@ const step = (s) => console.log("·", s);
   await page.screenshot({ path: path.join(out, "4-ideas.png") });
   await page.locator(".shelf .open").first().click();
   assert.deepEqual(await ends(), cut);
+  assert.ok(await page.evaluate(() => { const b = window.flowstation.bar; sendMidi(0x90, 50, 70); sendMidi(0x80, 50, 0); return b.working && !!b.idea; }), "opened, it's being worked on, and playing leaves it up");
+  await page.waitForFunction(() => !window.flowstation.tracker.current); await page.evaluate(() => { document.body.classList.remove("playing"); const b = window.flowstation.bar; b.show(b.idea); });
   step("playing puts the bar away; the idea is on the shelf as it was left");
 
   // Saving goes to the folder, once chosen, without overwriting.
@@ -142,7 +144,7 @@ const step = (s) => console.log("·", s);
     const f = window.flowstation, v = (n) => (n > 127 ? [(n >> 7) | 128, n & 127] : [n]), ev = [0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20]; let gap = 0;
     for (let i = 0; i < 120; i++) { ev.push(...v(gap), 0x90, 60 + (i % 8), 90, ...v(200), 0x80, 60 + (i % 8), 0); gap = 40; }
     ev.push(0, 0xff, 0x2f, 0); const m = new Uint8Array([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0, 0x4d, 0x54, 0x72, 0x6b, 0, 0, ev.length >> 8, ev.length & 255, ...ev]);
-    f.bar.hide(); await f.openAll([["Two four.mid", m]]); window.midiBytes = m;
+    f.bar.hide(); await f.openAll([["Two four.mid", m]]); f.bar.show(f.bar.idea); window.midiBytes = m;
   });
   await page.waitForFunction(() => window.flowstation.bar.tempo?.bpm === 120);
   assert.equal(await page.evaluate(() => window.flowstation.bar.idea.name), "Two four");
@@ -183,6 +185,46 @@ const step = (s) => console.log("·", s);
   assert.deepEqual(await page.evaluate(() => { const b = window.flowstation.bar; return [b.heard, b.ways(), window.flowstation.ideas.list.length]; }), ["file", ["mine", "steady", "file"], 2]);
   await page.evaluate(() => { const f = window.flowstation; f.bar.hide(); f.ideas.remove(f.ideas.list.find((i) => i.name === "Two four")); delete f.click.hit; f.ideas.clicking = false; localStorage.removeItem("flowstation:clicking"); localStorage.removeItem("flowstation:holdTempo"); });
   step("the window: shortcuts, metronome, playing over it, and a file to compare");
+  // Working on it: it goes round, each time round is a take, and a take becomes a track.
+  await page.evaluate(() => {
+    const f = window.flowstation, s = f.ideas.list[0].sound, events = [36, 43, 48, 43, 36, 43, 48, 43].flatMap((n, i) => [[i / 2, [0x90, n, 90]], [i / 2 + 0.4, [0x80, n, 0]]]), idea = { events, before: [], starts: [0], from: 0, to: 3.9, length: 3.9, sound: s, given: Array.from({ length: 13 }, (_, i) => i / 2) };
+    f.ideas.add(idea, { name: "Bass" }); f.bar.show(idea);
+  });
+  await page.screenshot({ path: path.join(out, "16-offer.png") });
+  await page.getByRole("button", { name: "Play over it" }).click();
+  await page.waitForFunction(() => window.flowstation.ideas.playing?.piece, null, { timeout: 30000 });
+  assert.deepEqual(await page.evaluate(() => { const { bar } = window.flowstation; return [bar.idea.loop.bars, bar.idea.loop.times, bar.loop.cycle, bar.strip.idea.length]; }), [2, 45, 4, 180]);
+  await page.getByLabel("Each take lasts").selectOption("1");
+  await page.waitForFunction(() => window.flowstation.ideas.playing?.loop.take === 1);
+  // Two rounds, a note at each quarter of the way, with the pedal down from the first on.
+  const sung = await page.evaluate(async () => {
+    const f = window.flowstation, wait = (t) => new Promise((r) => setTimeout(r, t)), I = f.ideas, until = async (n) => { while (I.time % 4 > 0.4 || Math.floor(I.time / 4) < n) await wait(5); }, first = Math.floor(I.time / 4) + 1;
+    for (let k = 0; k < 2; k++) { await until(first + k); await wait(200); if (!k) sendMidi(0xb0, 64, 127); for (const n of [72, 76, 79]) { sendMidi(0x90, n + k, 90); await wait(180); sendMidi(0x80, n + k, 0); await wait(400); } }
+    await until(first + 2); await wait(300 + 1000 * I.late); sendMidi(0xb0, 64, 0);
+    const d = f.bar.idea.draft; return { n: d.takes.length, pick: d.pick, notes: d.takes.map((t) => t.notes), before: d.takes[1]?.before, at: d.takes.map((t) => t.events.find(([, b]) => b[0] === 0x90)[0]), keep: document.getElementById("keep").textContent, going: !!I.playing, up: !!f.bar.idea };
+  });
+  assert.ok(sung.n === 2 && sung.pick === "k2" && sung.notes.join() === "3,3" && sung.keep === "New track" && sung.going && sung.up && sung.at.every((t) => t < 1.6), JSON.stringify(sung));
+  assert.ok(sung.before.some((b) => b[1] === 64 && b[2] === 127), "the pedal was down before the second take, so it starts with it down");
+  await page.evaluate(() => document.body.classList.remove("playing")); await page.waitForTimeout(700); await page.screenshot({ path: path.join(out, "17-takes.png") });
+  await page.getByRole("button", { name: "Merge takes" }).click();
+  assert.deepEqual(await page.evaluate(() => { const f = window.flowstation, d = f.bar.idea.draft; return [d.takes.length, d.takes.at(-1).merged, d.pick === d.takes.at(-1).id, f.ideas.playing.on.has("draft")]; }), [3, true, true, true]);
+  await page.keyboard.press("Enter");
+  const made = await page.evaluate(() => { const f = window.flowstation, i = f.bar.idea; return { tracks: i.layers.length, takes: i.layers[0].takes.length, on: [...f.ideas.playing.on.keys()], keep: document.getElementById("keep").textContent, looped: f.ideas.playing.events.filter(([, b, w]) => w === "t0" && b[0] === 0x90).length % 45 }; });
+  assert.deepEqual(made, { tracks: 1, takes: 3, on: ["own", "t0"], keep: "Keep", looped: 0 });
+  await page.keyboard.press("Space"); assert.equal(await page.evaluate(() => window.flowstation.ideas.playing), null);
+  await page.locator('[data-panel="sound"]').click(); assert.ok(await page.locator("#bar").isVisible(), "another sound can be chosen without putting it away"); await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, "18-sound.png") });
+  await page.locator('[data-panel="sound"]').click();
+  await page.locator(".which button").first().click(); assert.ok(await page.locator(".grip.from").isVisible()); await page.locator(".which button").last().click();
+  // Something else played while it's stopped is an idea of its own.
+  const count = await page.evaluate(() => { const f = window.flowstation; f.play([0x90, 90, 80]); f.play([0x80, 90, 0]); f.keep(); return [f.ideas.list.length, f.bar.idea.name]; }); assert.deepEqual(count, [3, "Bass"]);
+  // A piece saves all the way through.
+  const lens = await page.evaluate(async () => { const f = window.flowstation, i = f.bar.idea, folder = f.ideas.folder, write = folder.write; let got; i.loop.times = 2; folder.write = async (n, id, l) => { got = l.map(([m, b]) => [m, b.byteLength ?? b.length]); return ""; }; await f.ideas.save(i); folder.write = write; return got; });
+  assert.ok(lens.filter(([n]) => /wav$/.test(n)).length === 3 && lens.filter(([n]) => /wav$/.test(n)).every(([, b]) => b > 6 * 44100 * 6), JSON.stringify(lens));
+  await page.getByRole("button", { name: "Done" }).click(); assert.ok(!(await page.locator("#bar").isVisible()));
+  // Latched, a pedal stays down until it's pressed again.
+  assert.deepEqual(await page.evaluate(() => { const f = window.flowstation, sent = [], was = f.input.play; f.input.play = (b) => sent.push(b[2]); f.input.setLatch(true); for (const v of [30, 127, 0, 90, 0, 127, 0]) sendMidi(0xb0, 64, v); f.input.setLatch(false); f.input.play = was; return sent; }), [127, 0, 127, 0]);
+  await page.evaluate(() => { const f = window.flowstation; for (const i of [...f.ideas.list]) if (i.name !== "Idea 1") f.ideas.remove(i); document.body.classList.remove("playing"); });
+  step("going round: takes, merging, a new track, and the pedal from before");
   // Left alone it goes dark and stops painting; a note wakes it, and is kept.
   await page.evaluate(() => { const f = window.flowstation; f.sleep.after = 0.4; });
   await page.waitForFunction(() => !window.flowstation.painting, null, { timeout: 30000 });
@@ -219,12 +261,12 @@ const step = (s) => console.log("·", s);
     const idea = { events, before: [], starts: [0], from: 0, to: events.at(-1)[0], length: events.at(-1)[0], sound: f.ideas.list[0].sound };
     f.ideas.add(idea); f.bar.show(idea); window.swaying = idea;
   });
-  await page.waitForFunction(() => /BPM/.test(document.querySelector(".tempo").textContent), null, { timeout: 20000 });
-  const row = await page.locator(".tempo").textContent();
+  await page.waitForFunction(() => /BPM/.test(document.querySelector(".tempo.beat").textContent), null, { timeout: 20000 });
+  const row = await page.locator(".tempo.beat").textContent();
   assert.match(row, /^9[5-7] BPM/); assert.match(row, /slows at the end/);
   assert.equal(await page.getByRole("button", { name: "My timing" }).getAttribute("aria-pressed"), "true");
   await page.getByRole("button", { name: "Steady", exact: true }).click();
-  await page.waitForFunction(() => window.swaying.steady && document.querySelector('.tempo [aria-pressed="true"]').textContent === "Steady");
+  await page.waitForFunction(() => window.swaying.steady && document.querySelector('.tempo.beat [aria-pressed="true"]').textContent === "Steady");
   await page.screenshot({ path: path.join(out, "8-tempo.png") });
   const held = await page.evaluate(async () => {
     const { ideas } = window.flowstation, i = window.swaying, gaps = () => { const o = [...new Set(ideas.playing.events.filter(([, b]) => b[0] === 0x90).map(([t]) => t))]; return o.slice(1, 40).map((t, k) => t - o[k]); };

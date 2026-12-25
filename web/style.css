@@ -59,7 +59,7 @@ body.asleep { cursor: none; }
 .lane::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--at, 0); width: 1.5px; margin-left: -.75px; background: var(--ink); opacity: .7; }
 #bar.slim .tracks { order: 0; flex: 1 1 0; min-width: 4rem; grid-template-columns: minmax(0, 1fr); } #bar.slim .who, #bar.slim .line, #bar.slim .own { display: none; }
 #bar.slim .strip { border-radius: 5px; background: #0d142640; }
-#bar .tempo { order: 3; flex-basis: 100%; margin: 0; } #bar .compare { order: 4; flex-basis: 100%; }
+#bar .takes, #bar .rounds { order: 2; } #bar .tempo { order: 3; flex-basis: 100%; margin: 0; } #bar .compare { order: 4; flex-basis: 100%; }
 #bar.slim .title, #bar.slim .facts, #bar.slim .tempo, #bar.slim .compare, #bar.slim .quiet, #bar:not(.slim) > .bpm { display: none; }
 #bar .bpm { font-size: .92rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #bar .icon { width: 36px; height: 36px; min-height: 0; padding: 0; display: grid; place-items: center; flex: none; }
@@ -78,6 +78,11 @@ body.playing #bar .grip { opacity: 0; }
 .compare .names .a { top: .9rem; } .compare .names .t { top: calc(50% - 1rem); } .compare .names .b { bottom: .4rem; }
 .compare .plot { flex: 1; min-width: 0; position: relative; } .compare canvas { width: 100%; height: 100%; display: block; border-radius: 6px; }
 .compare .at { position: absolute; top: 0; bottom: 0; left: 0; width: 1.5px; background: var(--lamp); } .compare em { position: absolute; font-style: normal; font-size: .82rem; white-space: nowrap; padding: 0 .45rem; border-radius: 6px; background: #131c30cc; color: #ffcb85; }
+.which { flex-wrap: nowrap; } .which button { min-height: 36px; padding: .2rem .7rem; } #bar.slim .which { display: none; }
+.tempo.takes { align-items: flex-start; margin-top: .35rem; } .tempo.takes > span:first-child { color: var(--ink); white-space: nowrap; line-height: 32px; } #bar .tempo.takes .facts { white-space: normal; padding: .4rem 0; line-height: 1.3; } .tempo.takes .levels { flex-wrap: wrap; margin: 0; max-height: 72px; overflow: auto; } .tempo.takes .small { flex: none; }
+.tempo.rounds { flex-wrap: wrap; margin-top: .1rem; } .tempo.rounds label { margin-left: auto; display: flex; align-items: center; gap: .5rem; } .rounds select { background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: .15rem .6rem; min-height: 32px; font-size: .88rem; }
+.steps { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; } .steps button { width: 32px; padding: 0; } .steps button:disabled { opacity: .35; } .steps span { min-width: 1.6rem; text-align: center; color: var(--ink); white-space: nowrap; }
+.strip.whole .grip { display: none; }
 #drop { position: fixed; inset: 1rem; display: grid; place-items: center; text-align: center; padding: 2rem; border: 2px dashed var(--lamp); border-radius: 20px; background: #131c3099; font-size: 1.4rem; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s, visibility .2s; z-index: 5; }
 body.dropping #drop { opacity: 1; visibility: visible; }
 .keys { display: grid; grid-template-columns: 7rem 1fr; gap: .3rem .6rem; margin: .3rem 0 .8rem; font-size: .95rem; } .keys dt { color: var(--ink); } .keys dd { margin: 0; color: var(--soft); }
@@ -140,12 +145,14 @@ summary { cursor: pointer; color: var(--soft); font-size: .95rem; padding: .4rem
 
 #toast { position: fixed; left: 50%; bottom: max(1.9rem, env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100vw - 18rem); background: var(--glass); border-radius: 999px; padding: .5rem 1.2rem; opacity: 0; transition: opacity .35s; pointer-events: none; text-align: center; }
 #toast.on { opacity: 1; }
-#bar:not([hidden]) ~ #toast { bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 12.5rem); } #bar.slim:not([hidden]) ~ #toast { bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 4.2rem); }
+#bar:not([hidden]) ~ #toast { bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + var(--bar, 12rem) + .8rem); }
+/* A panel over a piece that's being worked on leaves the window in reach. */
+#bar:not([hidden]) ~ #panel { max-height: max(15rem, calc(100dvh - 7rem - var(--bar, 0px))); z-index: 2; }
 @media (max-width: 640px) {
   #moods { grid-template-columns: 1fr 1fr; }
   .mark { display: none; } #controls { justify-content: center; padding-inline: .5rem; } nav button { padding-inline: .8rem; }
   #bar { left: .75rem; width: calc(100vw - 1.5rem); bottom: 6rem; } #bar { gap: .5rem .4rem; } #bar > .facts { display: none; } #bar .tracks.many { grid-template-columns: 6.5rem minmax(0, 1fr); } #bar .title { flex: 1 1 4rem; } #bar.slim .met, #bar.slim .bpm { display: none; } .compare .names { width: 5rem; } .compare .names span { display: none; }
-  #bar:not([hidden]) ~ #toast { bottom: 21rem; }
+  #bar:not([hidden]) ~ #toast { bottom: calc(6.8rem + var(--bar, 12rem)); }
   .tempo { flex-wrap: wrap; } .tempo .facts { order: 9; flex-basis: 100%; white-space: normal; }
   #toast { bottom: 6rem; max-width: calc(100vw - 2rem); border-radius: 16px; }
   #panel { right: 1rem; top: 3.9rem; }

@@ -2,8 +2,9 @@
 import { store } from "./dom.js";
 import { slice, tracksOf } from "./phrases.js";
 import { readZip, wavFile } from "./files.js";
-import { clean, filesOf, openFiles, together, trackName } from "./piece.js";
-import { between, givenTempo, onBeats, steadyBeats } from "./tempo.js";
+import { clean, filesOf, openFiles, partsOf, together, trackName } from "./piece.js";
+import { between, givenTempo, steadyBeats } from "./tempo.js";
+import { Catcher, addTake, heardAt, isPiece, loopOf, picked, piecesOf, placeOf, wholePart, worth } from "./loop.js";
 import { loadIdeas, putIdea, dropIdea } from "./shelf.js";
 import { Folder } from "./folder.js";
 
@@ -25,12 +26,18 @@ export class Voice {
     else if ((b[0] & 0xf0) === 0xb0 && n >= 64 && n <= 67) { const m = this.pedals.get(n) || new Map(); m.set(who, b[2]); this.pedals.set(n, m); this.send([b[0], n, Math.max(...m.values())]); }
     else this.send(b);
   }
+  // One track goes quiet; the others sharing the piano don't notice.
+  hush(who) {
+    for (const [n, s] of [...this.keys]) if (s.delete(who) && !s.size) { this.keys.delete(n); this.send([0x80, n, 64]); }
+    for (const [n, m] of this.pedals) if (m.delete(who)) this.send([0xb0, n, Math.max(0, ...m.values())]);
+  }
   quiet() { for (const n of this.keys.keys()) this.send([0x80, n, 64]); for (const c of [64, 66, 67]) this.send([0xb0, c, 0]); this.keys.clear(); this.pedals.clear(); }
 }
 
 export class Ideas {
-  constructor({ engine, click, say, changed, playNote, stopNotes }) {
-    Object.assign(this, { engine, click, say, changed, playNote, stopNotes });
+  constructor({ engine, click, say, changed, playNote, stopNotes, player }) {
+    Object.assign(this, { engine, click, say, changed, playNote, stopNotes, player });   // player(): { sound, controls } under the hands now
+    this.piece = null;        // the idea that's being worked on, going round
     this.list = [];           // newest first
     this.playing = null;
     this.clicking = store.get("clicking", false);   // the metronome, over playback
@@ -88,7 +95,7 @@ export class Ideas {
   // Not while something plays: it stops the audio thread for a moment.
   prepare(idea) { if (!this.playing && this.engine.running) this.engine.second(this.sounds(idea).map((s) => s.patch)); }
   // The different sounds in an idea, its own first.
-  sounds(idea) { const seen = new Map(); for (const t of tracksOf(idea)) { const k = JSON.stringify(t.sound.patch); if (!seen.has(k)) seen.set(k, { key: k, ...t.sound }); } return [...seen.values()]; }
+  sounds(idea) { const seen = new Map(); for (const t of idea.loop ? piecesOf(idea) : tracksOf(idea)) { const k = JSON.stringify(t.sound.patch); if (!seen.has(k)) seen.set(k, { key: k, ...t.sound }); } return [...seen.values()]; }
   // What's heard from one point to another, as { events, seconds, beats, back }.
   // back(t) says where in the idea, as it was played, that moment is.
   heard(idea, from, to) {
@@ -107,8 +114,10 @@ export class Ideas {
     const s = steadyBeats(tempo), move = between(tempo.beats, s), off = between(s, tempo.beats), zero = move(z);
     return { ...part, events: part.events.map(([t, b, w]) => [Math.max(0, move(z + t) - zero), b, w]), seconds: move(z + part.seconds) - zero, beats: s.map((t) => t - zero), back: (t) => idea.from + off(zero + t) };
   }
-  play(idea, from = idea.from) {
+  play(idea, from) {
+    if (this.piece === idea && idea.loop) return this.playPiece(idea, from);
     this.stop(true);
+    from ??= idea.from;
     const to = from < idea.to - 0.02 ? idea.to : idea.length;
     if (from >= to - 0.02) from = idea.from;
     const h = this.heard(idea, from, to), e = this.engine, sounds = this.sounds(idea), pianos = (e.others || []).slice(0, sounds.length);
@@ -120,10 +129,87 @@ export class Ideas {
     e.ticking("ideas", () => this.tick());
     this.changed();
   }
-  get time() { const p = this.playing; return p ? p.back(Math.max(0, performance.now() / 1000 - p.t0)) : 0; }
+
+  // ---- a piece, going round ----------------------------------------------------
+  // It starts again when it ends, until it's stopped. What's played over it is
+  // caught as takes. The chosen take of the track being worked on is heard
+  // until the player plays: then it makes way for the next one.
+  playPiece(idea, from = 0, listening = true) {
+    this.stop(true);
+    const loop = loopOf(idea, this.known(idea)), now = performance.now() / 1000;
+    if (from >= loop.times * loop.cycle - 0.02) from = 0;
+    const at = heardAt(loop, Math.max(0, from)), here = placeOf(loop, at);
+    this.playing = { idea, piece: true, from, start: now + 0.02 - at, listening, on: new Map(), voices: [], loop, lent: !this.engine.others?.length };
+    Object.assign(this.playing, { take: here.take, length: here.length, first: at, catcher: new Catcher(loop.take * loop.cycle, this.player().controls) });
+    this.renew();
+    this.engine.ticking("ideas", () => this.tick());
+    this.changed();
+  }
+  // Works out again what's to be heard, from this moment on. Tracks that haven't changed play on.
+  renew() {
+    const p = this.playing;
+    if (!p?.piece) return;
+    const { idea } = p, e = this.engine, loop = loopOf(idea, this.known(idea)), parts = piecesOf(idea).filter((t) => !t.muted && (!t.draft || p.listening)), key = (t) => JSON.stringify(t.sound.patch);
+    const seconds = loop.times * loop.heard, t = Math.max(0, performance.now() / 1000 - p.start), pass = Math.floor(t / seconds), pos = t - pass * seconds;
+    // Its own piano has arrived: the player's goes back.
+    if (p.lent && e.others?.length) { for (const v of p.voices) v.quiet(); p.voices = []; p.on = new Map(); p.lent = false; e.giveBack(); }
+    const pianos = (e.others || []).slice(0, 2), used = [...new Set(piecesOf(idea).map(key))], whose = (x) => Math.max(0, Math.min((pianos.length || 1) - 1, used.indexOf(key(x))));
+    if (!pianos.length) { p.lent = true; e.borrow(idea.sound.patch); pianos.push({ midi: (b) => e.midi(b) }); } else pianos.forEach((q, i) => { if (used[i]) q.use(JSON.parse(used[i])); });
+    for (let i = p.voices.length; i < pianos.length; i++) p.voices.push(new Voice(pianos[i].midi));
+    const on = new Map(parts.map((x) => [x.id, { events: x.events, voice: whose(x) }])), fresh = new Set();
+    for (const [id, w] of p.on) { const n = on.get(id); if (!n || n.events !== w.events || n.voice !== w.voice) p.voices[w.voice].hush(id); }
+    for (const [id, n] of on) { const w = p.on.get(id); if (!w || w.events !== n.events || w.voice !== n.voice) fresh.add(id); }
+    const events = parts.flatMap((x) => wholePart(x, idea, loop).events.map(([at, b]) => [at, b, x.id])).sort((a, b) => a[0] - b[0]);
+    // What begins part-way has its pedal where it would be by now.
+    const stood = new Map(); let at = 0;
+    for (; at < events.length && events[at][0] < pos; at++) { const [, b, id] = events[at]; if (fresh.has(id) && (b[0] & 0xf0) !== 0x90 && (b[0] & 0xf0) !== 0x80) stood.set(`${id} ${b[0]} ${(b[0] & 0xf0) === 0xb0 ? b[1] : ""}`, [b, id]); }
+    for (const [b, id] of stood.values()) { p.voices[on.get(id).voice].take(b, id); this.playNote(b); }
+    const beats = []; if (loop.sounds.length) for (let k = 0; k < loop.times; k++) for (const b of loop.sounds.slice(0, -1)) beats.push(k * loop.heard + b);
+    let beat = beats.findIndex((b) => b >= pos - 0.01); if (beat < 0) beat = beats.length;
+    Object.assign(p, { loop, on, events, at, beats, beat, seconds, t0: p.start + pass * seconds });
+  }
+  tickPiece(p) {
+    const now = performance.now() / 1000; let t = now - p.t0;
+    const run = () => { for (; p.at < p.events.length && p.events[p.at][0] <= t; p.at++) { const [, b, id] = p.events[p.at]; p.voices[p.on.get(id).voice].take(b, id); this.playNote(b); } };
+    run();
+    for (; p.beat < p.beats.length && p.beats[p.beat] <= t + 0.06; p.beat++) if (this.clicking && p.beats[p.beat] > t - 0.1) this.click.hit(p.beats[p.beat] - t, p.beat % p.loop.meter === 0);
+    // Round again. (After a long stall, wherever it would have got to.)
+    if (t >= p.seconds) { p.t0 += Math.floor(t / p.seconds) * p.seconds; p.at = p.beat = 0; t = now - p.t0; run(); }
+    // A take ends a moment after its last beat was heard, so nothing on its way in is missed.
+    const here = placeOf(p.loop, Math.max(0, now - p.start - this.late - 0.05));
+    if (here.take > p.take) this.nextTake(here);
+  }
+  get late() { return this.engine.ctx?.outputLatency || 0; }
+  // Something was played over the piece, at a time on the page's clock.
+  caught(when, b) {
+    const p = this.playing;
+    if (!p?.piece) return;
+    const here = placeOf(p.loop, Math.max(p.first, when - p.start - this.late));
+    if (here.take > p.take) this.nextTake(here);
+    p.catcher.take(here.take < p.take ? 0 : here.t, b);
+    if (isOn(b) && p.listening) { p.listening = false; if (picked(p.idea.draft)) this.renew(); }
+  }
+  nextTake(here) {
+    const p = this.playing, took = this.took(p.catcher.cut(p.length));
+    p.take = here.take; p.length = here.length;
+    // A whole take's length with nothing played: listening, then.
+    if (!took && p.catcher.empty && !p.catcher.carried && !p.listening) { p.listening = true; if (picked(p.idea.draft)) this.renew(); }
+  }
+  // Ends the take where it is now, if there's anything in it.
+  endTake() { const p = this.playing; if (p?.piece) return this.took(p.catcher.cut(Math.max(0, placeOf(p.loop, Math.max(p.first, performance.now() / 1000 - p.start - this.late)).t))); }
+  took(take) {
+    const p = this.playing;
+    if (!take || (take.notes < 3 && !worth(take, p.loop.cycle))) return null;   // a stray note or two
+    const t = addTake(p.idea, take, p.loop, this.player().sound);
+    this.touch(p.idea);
+    return t;
+  }
+
+  get time() { const p = this.playing; if (p?.piece) return placeOf(p.loop, Math.max(0, performance.now() / 1000 - p.start)).raw; return p ? p.back(Math.max(0, performance.now() / 1000 - p.t0)) : 0; }
   tick() {
     const p = this.playing;
     if (!p) return;
+    if (p.piece) return this.tickPiece(p);
     const t = performance.now() / 1000 - p.t0;
     for (; p.at < p.events.length && p.events[p.at][0] <= t; p.at++) {
       const [, b, who = 0] = p.events[p.at];
@@ -136,6 +222,7 @@ export class Ideas {
   stop(quiet, ended = false) {
     const p = this.playing;
     if (!p) return;
+    if (p.piece) this.endTake();
     this.playing = null; this.ended = ended;
     this.engine.ticking("ideas", null);
     for (const v of p.voices) v.quiet();
@@ -151,9 +238,9 @@ export class Ideas {
     try {
       if (!(await this.folder.ready())) { this.say(NOT_THERE, 8000); return false; }
       this.say("Saving…", 20000);
-      const tempo = await this.tempo(idea), steady = !!(tempo && idea.steady), n = clean(idea.name), as = steady ? ` steady ${tempo.bpm} BPM` : "", all = tracksOf(idea), done = [];
+      const tempo = await this.tempo(idea), steady = !!(tempo && idea.steady), n = clean(idea.name), as = steady ? ` steady ${tempo.bpm} BPM` : "", all = partsOf(idea, tempo), done = [];
       // Each track through a piano of its own, then together: what's silenced here is left out of that.
-      for (const t of all) { const part = slice({ ...t, from: idea.from, to: idea.to }); done.push(await this.engine.render(tempo ? onBeats(part, tempo, steady) : part, t.sound.patch)); }
+      for (const [i, t] of all.entries()) { if (isPiece(idea)) this.say(`Saving… track ${i + 1} of ${all.length}`, 600000); done.push(await this.engine.render(t.part(steady), t.sound.patch)); }
       const wav = (s) => wavFile(s.left, s.right, s.sampleRate), files = filesOf(idea, tempo);
       if (all.length > 1) all.forEach((t, i) => files.push([`${trackName(n, i, t.name)}${as}.wav`, wav(done[i])]));
       files.push([`${n}${as}.wav`, wav(together(done.filter((_, i) => !all[i].muted)))]);
@@ -184,7 +271,7 @@ export class Ideas {
       for (const idea of fresh) {
         // Already here and the same? Then that's the one. If it differs, both are kept.
         const here = idea.id && this.list.find((i) => i.id === idea.id);
-        if (here && JSON.stringify([here.events, here.layers || []]) === JSON.stringify([idea.events, idea.layers || []])) { here.file = idea.file; show = here; continue; }
+        if (here && JSON.stringify([here.events, here.layers || [], here.draft?.takes || []]) === JSON.stringify([idea.events, idea.layers || [], idea.draft?.takes || []])) { here.file = idea.file; show = here; continue; }
         const { name, created } = idea; let k = name;
         for (let n = 2; this.list.some((i) => i.name === k); n++) k = `${name} ${n}`;
         this.add(idea, { name: k, created: created || Date.now(), steady: idea.steady }); show = idea;

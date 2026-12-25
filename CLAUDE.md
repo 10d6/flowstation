@@ -29,9 +29,14 @@ PRs. README.md says what it does and how it's put together.
 - Steady is a way of playing an idea back and saving it; its events are never rewritten. It never
   quantises: only beats move. If the beat isn't clear, say so rather than guess.
 - A track is played over an idea, never drawn. The idea's own notes set its tempo and its ends.
+- An idea that's being worked on (`loop.js`) goes round until Done; playing never puts it away. Each time
+  round is a take; the last real one is chosen, and Keep makes it a track. Its first loop is only a
+  suggestion (`auto`) until it's played over or changed, and until then it's saved as a plain idea.
+  Takes are never altered: merging makes one more.
+- A take or an idea starts with the pedals as they stood, even if they went down before it.
 - `piece.json` holds everything needed to open a piece again, notes and all. Add to it; never drop or rename a
   field, and go on reading old ones. Opening never replaces an idea that differs.
-- `phrases.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
+- `phrases.js`, `loop.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
 - The instrument is used as built: worklet and wasi.js come from the piano's own
   pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 - New scenery goes in at every level of detail (`LEVELS` in lake.js
