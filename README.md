@@ -116,6 +116,12 @@ sound borrows the second's while you listen; the saved audio gives every track i
 **The metronome** (`click.js`) follows an idea's beats in playback, or runs by itself (Sound).
 What's played to it knows its tempo. It never goes through the piano or into a file.
 
+It can also find the tempo from the playing (`listen.js`; Sound, under Metronome). It's silent at
+first, usually for eight or ten beats, and joins in once it's sure of the beat and of which one
+begins the bar. **Find mine and keep it** then stays at that tempo; **Follow me** speeds up and slows
+down with the player, and goes quiet to listen again when they stop. Free playing gives it nothing
+to be sure of, so it stays silent. Now and then it hears half or twice the speed that was meant.
+
 **A saved piece is a folder** (`piece.js`): the MIDI as played, the MIDI held steady, the WAV
 as it's being heard, and `piece.json`, which opens it here again just as it was. Drop the
 folder, its zip or any MIDI file on the picture, or use Open in Ideas. A MIDI file dropped

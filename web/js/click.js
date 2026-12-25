@@ -1,11 +1,18 @@
 // The metronome. It sounds straight from the page, never through the piano, so
 // it's in no recording. Beats are handed to it a little ahead of time.
+import { Listener } from "./listen.js";
+
+// Where its tempo comes from when it runs by itself: it's set, or found by listening.
+export const MODES = { set: "Set the tempo", keep: "Find mine and keep it", follow: "Follow me" };
 export const SOUNDS = { wood: "Woodblock", tick: "Click", rim: "Rim", shaker: "Shaker", bell: "Bell" };
 const AHEAD = 0.08;
 
 export class Click {
-  constructor(engine, { sound = "wood", volume = 0.6, bpm = 90, meter = 4 } = {}) {
-    Object.assign(this, { engine, sound, volume, bpm, meter });
+  constructor(engine, { sound = "wood", volume = 0.6, bpm = 90, meter = 4, mode = "set" } = {}) {
+    Object.assign(this, { engine, sound, volume, bpm, meter, mode });
+    this.ears = null;     // a Listener, if it goes by the playing. It's silent until that's sure of the beat
+    this.told = null;     // the one before: a phrase it heard may not be over yet
+    this.changed = null;  // () => it began to listen, or joined in, or went quiet
     this.free = null;     // { t0, n, bpm }: running by itself, since when, and the next beat
   }
   get out() {
@@ -16,10 +23,10 @@ export class Click {
   setVolume(v) { this.volume = v; if (this.gain) this.gain.gain.setTargetAtTime(v, this.engine.ctx.currentTime, 0.02); }
 
   // One beat, in this many seconds from now.
-  hit(wait = 0, first = false) {
+  hit(wait = 0, first = false, gain = 1) {
     const c = this.engine.ctx, out = this.out;
     if (!c || !out) return;
-    const at = c.currentTime + Math.max(0, wait), up = first ? 1.5 : 1, loud = first ? 1 : 0.62;
+    const at = c.currentTime + Math.max(0, wait), up = first ? 1.5 : 1, loud = (first ? 1 : 0.62) * gain;
     const env = (peak, long) => { const g = new GainNode(c, { gain: 0 }); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(peak * loud, at + 0.0015); g.gain.exponentialRampToValueAtTime(1e-4, at + long); g.connect(out); return g; };
     const tone = (type, f, peak, long, drop = 1) => { const o = new OscillatorNode(c, { type, frequency: f }); if (drop !== 1) { o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * drop, at + long); } o.connect(env(peak, long)); o.start(at); o.stop(at + long + 0.02); };
     const hiss = (f, q, peak, long) => { this.noise ??= (() => { const b = new AudioBuffer({ length: c.sampleRate / 4, sampleRate: c.sampleRate }), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })(); const s = new AudioBufferSourceNode(c, { buffer: this.noise }), b = new BiquadFilterNode(c, { type: "bandpass", frequency: f, Q: q }); s.connect(b).connect(env(peak, long)); s.start(at, 0, long + 0.02); };
@@ -31,10 +38,49 @@ export class Click {
   }
 
   // ---- by itself -----------------------------------------------------------
-  start(now) { this.free = { t0: now + 0.1, n: 0, bpm: this.bpm }; this.engine.ticking("click", () => this.tick(performance.now() / 1000)); }
-  stop() { this.free = null; this.engine.ticking("click", null); }
+  // On, whether or not it's to be heard yet.
+  get running() { return !!(this.free || this.ears); }
+  get late() { return this.engine.ctx?.outputLatency || 0; }
+  start(now) {
+    if (this.mode !== "set") { this.listen(); return; }
+    this.free = { t0: now + 0.1, n: 0, bpm: this.bpm }; this.engine.ticking("click", () => this.tick(performance.now() / 1000)); this.changed?.();
+  }
+  stop() { this.deafen(); this.free = null; this.engine.ticking("click", null); this.changed?.(); }
+  setMode(mode, now) { const on = this.running; if (on) this.stop(); this.mode = mode; if (on) this.start(now); }
+  setMeter(m) { this.meter = m; this.ears?.setMeter(m); }
+
+  // ---- by listening --------------------------------------------------------
+  // Silent, until it's sure of the beat of what's played.
+  listen() { this.deafen(); this.free = null; this.engine.ticking("click", null); this.ears = new Listener({ follow: this.mode === "follow", meter: this.meter }); this.changed?.(); }
+  deafen() { if (this.ears?.lock) { this.ears.stopped(performance.now() / 1000); this.told = this.ears; } this.ears = null; }
+  // A key was struck, at a time on the page's clock.
+  heard(t, b) {
+    const e = this.ears;
+    if (!e || (b[0] & 0xf0) !== 0x90 || !b[2]) return;
+    if (e.note(t, b[1], b[2])) {
+      const now = performance.now() / 1000; let n = 1; while (e.at(n) - this.late < now + 0.03) n++;
+      this.free = { n, from: n }; this.engine.ticking("click", () => this.follow(performance.now() / 1000)); this.changed?.();
+    } else if (e.lost) this.listen();
+  }
+  follow(now) {
+    const f = this.free, e = this.ears;
+    if (!f || !e) return;
+    // Nobody's playing: it goes quiet, and listens for what comes next.
+    if (e.follow && now - e.last > Math.max(4, 2 * this.meter * e.lock.p)) return this.listen();
+    for (;;) {
+      const at = e.at(f.n) - this.late;
+      if (at > now + AHEAD) return;
+      // It comes in gently.
+      if (at > now - 0.05) this.hit(at - now, e.isFirst(f.n), Math.min(1, 0.45 + 0.14 * (f.n - f.from)));
+      e.sounded(f.n, at + this.late); f.n++;
+    }
+  }
+  // How fast it is, once it's known.
+  get tempo() { return this.ears ? (this.ears.lock ? Math.round(60 / this.ears.lock.p) : null) : this.bpm; }
+  // The beats of a phrase that it found by listening: { beats, meter }, or null.
+  beatsFor(phrase, onsets) { return this.ears?.beatsFor(phrase, onsets) || this.told?.beatsFor(phrase, onsets) || null; }
   // A new speed takes over from the beat that's coming, so it never stumbles.
-  setBpm(bpm) { this.bpm = bpm; const f = this.free; if (f) { f.t0 += f.n * (60 / f.bpm); f.first = ((f.first || 0) + f.n) % this.meter; f.n = 0; f.bpm = bpm; } }
+  setBpm(bpm) { this.bpm = bpm; const f = this.free; if (f && !this.ears) { f.t0 += f.n * (60 / f.bpm); f.first = ((f.first || 0) + f.n) % this.meter; f.n = 0; f.bpm = bpm; } }
   tick(now) {
     const f = this.free;
     if (!f) return;
@@ -47,7 +93,12 @@ export class Click {
   }
   // The beat as a player hears it, for what's played along to it: { bpm, at, meter }, at being
   // when an accented one fell: the first of a bar.
-  get beat() { const f = this.free, c = this.engine.ctx, m = this.meter; return f && { bpm: f.bpm, meter: m, at: f.t0 + ((m - ((f.first || 0) % m)) % m) * (60 / f.bpm) + (c?.outputLatency || 0) }; }
+  get beat() {
+    const f = this.free, c = this.engine.ctx, m = this.meter, e = this.ears;
+    // Found, and kept to: that's as good as one that was set. While it follows there's no one tempo to tell.
+    if (e) return f && !e.follow ? { bpm: 60 / e.found.p, meter: m, at: e.found.t + e.first * e.found.p } : null;
+    return f && { bpm: f.bpm, meter: m, at: f.t0 + ((m - ((f.first || 0) % m)) % m) * (60 / f.bpm) + (c?.outputLatency || 0) };
+  }
 }
 // Beats across a stretch of time, from a metronome's beat. The first begins a bar.
 export function beatsAcross({ bpm, at, meter = 1 }, from, to) {
