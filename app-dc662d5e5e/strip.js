@@ -37,6 +37,7 @@ export class Strip {
     this.el = h("div", { className: "strip" }, this.canvas, this.p, this.a, this.b);
     this.notes = notesOf(idea.events);
     this.beats = [];          // when each beat fell, if that's known
+    this.rounds = [];         // where a piece starts again
     this.lanes = [];          // other tracks' lines, over the same stretch of time
     this.frame();
     this.el.addEventListener("pointerdown", (e) => {
@@ -107,6 +108,8 @@ export class Strip {
     const room = this.beats.length > 1 ? (this.x(this.beats.at(-1)) - this.x(this.beats[0])) / (this.beats.length - 1) : 0, bar = i.meter || 4, every = room >= 5 ? 1 : room * bar >= 5 ? bar : 0;
     g.fillStyle = "#f8f1e4";
     if (every) for (let k = 0; k < this.beats.length; k += every) if (this.beats[k] >= i.from - 0.05 && this.beats[k] <= i.to + 0.05) { g.globalAlpha = every === 1 && k % bar === 0 ? 0.34 : 0.17; g.fillRect(this.x(this.beats[k]) - 0.5, 0, 1, hh); }
+    g.globalAlpha = 0.4;
+    if (this.rounds.length > 1 && this.x(this.rounds[1]) - this.x(this.rounds[0]) >= 7) for (const t of this.rounds.slice(1)) g.fillRect(this.x(t) - 0.5, 0, 1, hh);
     g.globalAlpha = 1;
     let lo = 55, hi = 67;
     for (const n of notes) { lo = Math.min(lo, n.n); hi = Math.max(hi, n.n); }

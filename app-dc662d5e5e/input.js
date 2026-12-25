@@ -4,6 +4,7 @@
 
 const KEYS = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16, Quote: 17 };
 const PEDALS = { KeyB: 67, KeyN: 66, KeyM: 64 };
+const FEET = { 64: "Sustain", 66: "Sostenuto", 67: "Soft" };
 const typing = (t) => t && ((t.tagName === "INPUT" && !["range", "button"].includes(t.type)) || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
 
 export class Input {
@@ -15,9 +16,22 @@ export class Input {
     this.keepBy = null;         // the MIDI message that means Keep: { type: 0x90 | 0xb0, n }
     this.learning = null;
     this.keepHeld = false;
+    this.latch = false;         // a pedal stays down until it's pressed again
+    this.feet = new Map(); this.held = new Map();   // pedal -> is the foot on it; -> what holds it down
     this.midi = { state: "off", names: [] };
     this.onMidi = null;
   }
+
+  // A pedal's own message, or what latching makes of it.
+  pedal(b, how) {
+    const n = b[1];
+    if (!this.latch || !(n in FEET)) return this.play(b, how);
+    const down = b[2] >= 64, was = this.feet.get(n);
+    this.feet.set(n, down);
+    if (!down || was) return;
+    if (this.held.delete(n)) { this.play([b[0], n, 0], how); this.say(`${FEET[n]} pedal up`); } else { this.held.set(n, b[0]); this.play([b[0], n, 127], how); this.say(`${FEET[n]} pedal held`); }
+  }
+  setLatch(on) { this.latch = on; for (const [n, st] of this.held) this.play([st, n, 0]); this.held.clear(); this.feet.clear(); }
 
   keyboard(isOpen) {
     addEventListener("keydown", (e) => {
@@ -30,15 +44,15 @@ export class Input {
         if (n > 127) return;
         this.down.set(e.code, n);
         this.play([0x90, n, Math.max(1, Math.min(127, this.velocity + Math.round((Math.random() - 0.5) * 10)))]);
-      } else if (e.code in PEDALS) { if (!e.repeat) this.play([0xb0, PEDALS[e.code], 127]); }
+      } else if (e.code in PEDALS) { if (!e.repeat) this.pedal([0xb0, PEDALS[e.code], 127]); }
       else if (e.code === "KeyZ" || e.code === "KeyX") { this.octave = Math.max(24, Math.min(96, this.octave + (e.code === "KeyZ" ? -12 : 12))); this.say(`Keys start at C${this.octave / 12 - 1}`); }
       else if (e.code === "KeyC" || e.code === "KeyV") { this.velocity = Math.max(12, Math.min(124, this.velocity + (e.code === "KeyC" ? -14 : 14))); this.say(this.velocity < 45 ? "Softly" : this.velocity < 95 ? "Medium touch" : "Firmly"); }
     });
     addEventListener("keyup", (e) => {
       if (this.down.has(e.code)) { this.play([0x80, this.down.get(e.code), 64]); this.down.delete(e.code); }
-      else if (e.code in PEDALS && isOpen() && !typing(e.target)) this.play([0xb0, PEDALS[e.code], 0]);
+      else if (e.code in PEDALS && isOpen() && !typing(e.target)) this.pedal([0xb0, PEDALS[e.code], 0]);
     });
-    addEventListener("blur", () => { for (const n of this.down.values()) this.play([0x80, n, 64]); this.down.clear(); for (const c of Object.values(PEDALS)) if (isOpen()) this.play([0xb0, c, 0]); });
+    addEventListener("blur", () => { for (const n of this.down.values()) this.play([0x80, n, 64]); this.down.clear(); for (const c of Object.values(PEDALS)) if (isOpen()) this.pedal([0xb0, c, 0]); });
   }
 
   // The water plays a pentatonic scale, low to high from left to right; nearer is louder.
@@ -81,7 +95,8 @@ export class Input {
       this.keepHeld = pressed;
       return;
     }
-    this.play([d[0], d[1] | 0, d[2] | 0], { time });
+    const b = [d[0], d[1] | 0, d[2] | 0];
+    if ((d[0] & 0xf0) === 0xb0) this.pedal(b, { time }); else this.play(b, { time });
   }
 }
 export const keepName = (k) => (!k ? "Enter" : k.type === 0xb0 ? ({ 64: "Sustain pedal", 66: "Sostenuto pedal", 67: "Soft pedal" }[k.n] || `Controller ${k.n}`) : `${["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"][k.n % 12]}${Math.floor(k.n / 12) - 1}`);
