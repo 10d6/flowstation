@@ -51,7 +51,8 @@ export class Click {
 
   // ---- by listening --------------------------------------------------------
   // Silent, until it's sure of the beat of what's played.
-  listen() { this.deafen(); this.free = null; this.engine.ticking("click", null); this.ears = new Listener({ follow: this.mode === "follow", meter: this.meter }); this.changed?.(); }
+  // near: it only just lost the player, whose beat was about this long.
+  listen(near = null) { this.deafen(); this.free = null; this.engine.ticking("click", null); this.ears = new Listener({ follow: this.mode === "follow", meter: this.meter, near }); this.changed?.(); }
   deafen() { if (this.ears?.lock) { this.ears.stopped(performance.now() / 1000); this.told = this.ears; } this.ears = null; }
   // A key was struck, at a time on the page's clock.
   heard(t, b) {
@@ -60,23 +61,25 @@ export class Click {
     if (e.note(t, b[1], b[2])) {
       const now = performance.now() / 1000; let n = 1; while (e.at(n) - this.late < now + 0.03) n++;
       this.free = { n, from: n }; this.engine.ticking("click", () => this.follow(performance.now() / 1000)); this.changed?.();
-    } else if (e.lost) this.listen();
+    } else if (e.lost) this.listen(e.lock.p);
   }
   follow(now) {
     const f = this.free, e = this.ears;
     if (!f || !e) return;
+    e.settle(now);
     // Nobody's playing: it goes quiet, and listens for what comes next.
     if (e.follow && now - e.last > Math.max(4, 2 * this.meter * e.lock.p)) return this.listen();
     for (;;) {
       const at = e.at(f.n) - this.late;
       if (at > now + AHEAD) return;
       // It comes in gently.
-      if (at > now - 0.05) this.hit(at - now, e.isFirst(f.n), Math.min(1, 0.45 + 0.14 * (f.n - f.from)));
+      // Following, it's softer where it's less sure, and never crowds two beats together.
+      if (at > now - 0.05 && at - (f.last ?? -Infinity) > e.lock.p * 0.45) { this.hit(at - now, e.isFirst(f.n), Math.min(1, 0.45 + 0.14 * (f.n - f.from)) * (0.4 + 0.6 * e.sure)); f.last = at; }
       e.sounded(f.n, at + this.late); f.n++;
     }
   }
   // How fast it is, once it's known.
-  get tempo() { return this.ears ? (this.ears.lock ? Math.round(60 / this.ears.lock.p) : null) : this.bpm; }
+  get tempo() { return this.ears ? (this.ears.lock ? Math.round(120 / this.ears.lock.p) / 2 : null) : this.bpm; }
   // The beats of a phrase that it found by listening: { beats, meter }, or null.
   beatsFor(phrase, onsets) { return this.ears?.beatsFor(phrase, onsets) || this.told?.beatsFor(phrase, onsets) || null; }
   // A new speed takes over from the beat that's coming, so it never stumbles.
@@ -95,8 +98,8 @@ export class Click {
   // when an accented one fell: the first of a bar.
   get beat() {
     const f = this.free, c = this.engine.ctx, m = this.meter, e = this.ears;
-    // Found, and kept to: that's as good as one that was set. While it follows there's no one tempo to tell.
-    if (e) return f && !e.follow ? { bpm: 60 / e.found.p, meter: m, at: e.found.t + e.first * e.found.p } : null;
+    // Found, settled, and kept to: that's as good as one that was set. While it follows there's no one tempo to tell.
+    if (e) return f && e.settled ? { bpm: 60 / e.lock.p, meter: m, at: e.at(e.first) } : null;
     return f && { bpm: f.bpm, meter: m, at: f.t0 + ((m - ((f.first || 0) % m)) % m) * (60 / f.bpm) + (c?.outputLatency || 0) };
   }
 }

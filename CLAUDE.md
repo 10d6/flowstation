@@ -35,6 +35,8 @@ PRs. README.md says what it does and how it's put together.
   whether it's running by itself or going by an idea's beats.
 - The metronome can find its tempo by listening (`listen.js`): silent until it's sure, since a wrong start is worse than
   a late one. It only has the past to go by; `tempo.js` reads a whole idea afterwards. Tune one without the other.
+  Following (`readings.js`) weighs many readings of the notes. Judge changes on uneven, amateur playing and on
+  ritards, not only on even tunes: what suits a machine's timing does worst for a person's.
 - Tracks are called after their instrument, the first one too. Ideas are the instrument's name, "Idea" and a number.
 - Quantizing (`quantize.js`) is only ever asked for, and is a setting beside the notes (`quant`), applied as
   they're played, shown or written out. The notes themselves are never changed.
@@ -51,7 +53,7 @@ PRs. README.md says what it does and how it's put together.
 - A take or an idea starts with the pedals as they stood, even if they went down before it.
 - `piece.json` holds everything needed to open a piece again, notes and all. Add to it; never drop or rename a
   field, and go on reading old ones. Opening never replaces an idea that differs.
-- `phrases.js`, `loop.js`, `quantize.js`, `history.js`, `listen.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
+- `phrases.js`, `loop.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
 - The instrument is used as built: worklet and wasi.js come from the piano's own
   pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 - New scenery goes in at every level of detail (`LEVELS` in lake.js

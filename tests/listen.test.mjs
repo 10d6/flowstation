@@ -38,3 +38,19 @@ test("what's kept knows its beats, from before the metronome came in", () => {
   }
 });
 test("turned off long before a phrase ends, it doesn't speak for it", () => { const { notes } = tune(() => 0.6, 20), l = new Listener(); hear(l, notes); l.stopped(22); assert.equal(l.beatsFor({ start: 10, end: 40 }, notes.map(([t]) => t)), null); assert.ok(l.beatsFor({ start: 10, end: 23 }, notes.map(([t]) => t))); assert.equal(new Listener().beatsFor({ start: 0, end: 9 }, []), null); });
+test("a ritard is followed, not doubled, and so is going back to tempo", () => {
+  for (const [i, to] of [0.85, 0.7, 0.6].entries()) for (const bpm of [80, 104]) {
+    const pace = (b) => (60 / bpm) / (b < 24 ? 1 : b < 32 ? 1 - ((1 - to) * (b - 24)) / 8 : b < 34 ? to : 1), { at, notes } = tune(pace, 56, { seed: 20 + i }), l = new Listener({ follow: true }), got = hear(l, notes).clicks.map(([, t]) => t), during = got.filter((t) => t > at[25] && t < at[34]), after = got.filter((t) => t > at[40] && t < at[55]);
+    assert.ok(during.length <= 11, `${bpm} to ${to}: ${during.length} clicks for 9 beats`); assert.ok(during.filter((t) => near(at, t) < 0.11).length / during.length > 0.7, `${bpm} to ${to}`);
+    assert.ok(after.filter((t) => near(at, t) < 0.09).length / after.length > 0.9, `${bpm} to ${to}, afterwards`);
+    // Looking back, the slowing down is all there.
+    const b = l.beatsFor({ start: at[0] - 0.02, end: at[55] }, notes.map(([t]) => t)).beats; assert.ok(at.slice(12, 55).filter((t) => near(b, t) < 0.06).length > 38, `${bpm} to ${to}, looking back`);
+  }
+});
+test("keeping a tempo, it settles over the first bars and then stays, to a fraction of a beat a minute", () => {
+  const { notes } = tune((b) => 60 / 93.4 / (1 + 0.02 * Math.max(0, 1 - b / 12)), 60, { seed: 9 }), l = new Listener(); let n = 1, then = null; for (const [t, p, v] of notes) { l.note(t, p, v); if (l.settled) then ??= l.lock.p; }
+  assert.ok(l.settled && then === l.lock.p); assert.ok(Math.abs(60 / l.lock.p - 93.4) < 0.8, `${60 / l.lock.p}`); assert.ok(Math.abs(60 / l.lock.p - 93.4) < Math.abs(60 / l.found.p - 93.4));
+});
+test("what it remembers doesn't grow with how long someone plays", async () => {
+  const { Readings } = await import("../web/js/readings.js"), r = new Readings(0, 0, 0.6); for (let i = 1; i <= 9000; i++) r.note(i * 0.3, i % 2 ? 0.2 : 0.7); let n = 0; for (let x = r.best; x; x = x.from) n++; assert.ok(n <= 8001 && r.all.length <= 28, `${n}`); assert.ok(Math.abs(r.best.pos - 4500) < 0.01);
+});

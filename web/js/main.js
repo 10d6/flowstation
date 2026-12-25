@@ -255,7 +255,7 @@ const PANELS = {
     return [h("h2", {}, "Sound"), slider("Volume", engine.volume, 0, 1, 0.01, pct, (v) => { engine.setVolume(v); store.set("volume", v); }),
       h("div", { className: "setting" }, h("h3", {}, "Metronome"), run),
       h("div", { className: "levels", role: "group", "aria-label": "Tempo" }, Object.entries(MODES).map(([k, name]) => h("button", { type: "button", "aria-pressed": String(k === click.mode), onclick: () => { click.setMode(k, now()); store.set("clickMode", k); show("sound"); } }, name))),
-      click.mode !== "set" ? h("p", { id: "hears" }, hears()) : slider("Beats a minute", click.bpm, 40, 208, 1, (v) => String(v), (v) => { click.setBpm(v); store.set("clickBpm", v); }),
+      click.mode !== "set" ? h("p", { id: "hears" }, hears()) : slider("Beats a minute", click.bpm, 40, 208, 0.5, (v) => String(v), (v) => { click.setBpm(v); store.set("clickBpm", v); }),
       ...clickControls(click, click.meter, (m) => { click.setMeter(m); store.set("clickMeter", m); }),
       h("p", {}, "To play along to. It's never recorded, and what you play to it knows its tempo."),
       ...(click.running || bar.working ? [h("h3", {}, "Quantize what I play"), quantizeControls(ideas.input, (q) => { ideas.setInput(q); if (bar.whole) bar.round(); }), h("p", {}, "What you play to the metronome, or over a piece, is drawn to the beat as it's caught. It can be changed afterwards.")] : []),

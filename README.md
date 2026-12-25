@@ -118,9 +118,15 @@ What's played to it knows its tempo. It never goes through the piano or into a f
 
 It can also find the tempo from the playing (`listen.js`; Sound, under Metronome). It's silent at
 first, usually for eight or ten beats, and joins in once it's sure of the beat and of which one
-begins the bar. **Find mine and keep it** then stays at that tempo; **Follow me** speeds up and slows
+begins the bar. **Find mine and keep it** settles
+with the player over the next two bars and then stays at that tempo, to a fraction of a BPM; **Follow me** speeds up and slows
 down with the player, and goes quiet to listen again when they stop. Free playing gives it nothing
 to be sure of, so it stays silent. Now and then it hears half or twice the speed that was meant.
+
+Following (`readings.js`) keeps many readings of the same notes at once: that one was on the beat and
+the player is slowing down; it was half-way and they aren't; a beat went by in silence. Each note
+makes some likelier and others less so, and the best so far places the next click. It can only
+expect the next beat, never hear it, so in a sudden ritard its first clicks still come early.
 
 **A saved piece is a folder** (`piece.js`): the MIDI as played, the MIDI held steady, the WAV
 as it's being heard, and `piece.json`, which opens it here again just as it was. Drop the
