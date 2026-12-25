@@ -118,8 +118,8 @@ const step = (s) => console.log("·", s);
   await page.waitForFunction(() => !window.flowstation.bar.idea, null, { timeout: 60000 });
   const wrote = await page.evaluate(async () => { const o = {}, dirs = []; for await (const [d, dir] of window.dir.entries()) { dirs.push(d); for await (const [n, f] of dir.entries()) { const b = new Uint8Array(await (await f.getFile()).arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); o[n] = btoa(s); } } return { o, dirs, asked: window.asked }; });
   assert.equal(wrote.asked, 1);
-  assert.deepEqual(wrote.dirs, ["Idea 1"], "saved twice, it's still one folder");
-  assert.deepEqual(Object.keys(wrote.o).sort(), ["Idea 1 sound.json", "Idea 1.mid", "Idea 1.wav", "piece.json"]);
+  assert.deepEqual(wrote.dirs, ["Yamaha C5 Idea 1"], "saved twice, it's still one folder");
+  assert.deepEqual(Object.keys(wrote.o).sort(), ["Yamaha C5 Idea 1 sound.json", "Yamaha C5 Idea 1.mid", "Yamaha C5 Idea 1.wav", "piece.json"]);
   const saved = {};
   for (const [n, d] of Object.entries(wrote.o)) { fs.writeFileSync(path.join(out, n), Buffer.from(d, "base64")); saved[path.extname(n)] = Buffer.from(d, "base64"); }
   assert.equal(await page.evaluate(() => window.flowstation.engine.worker), null, "the renderer goes away again");
@@ -129,7 +129,7 @@ const step = (s) => console.log("·", s);
   assert.ok(peak > 0.01 && peak < 1, `WAV level (${peak})`);
   assert.ok(first / rate < 0.05, `the WAV starts on the first note (${first / rate}s)`);
   assert.equal(saved[".mid"].toString("latin1", 0, 4), "MThd");
-  assert.equal(JSON.parse(Buffer.from(wrote.o["piece.json"], "base64")).tracks[0].instrument.synth, "piano"); assert.equal(JSON.parse(Buffer.from(wrote.o["Idea 1 sound.json"], "base64")).synth, "piano");
+  assert.equal(JSON.parse(Buffer.from(wrote.o["piece.json"], "base64")).tracks[0].instrument.synth, "piano"); assert.equal(JSON.parse(Buffer.from(wrote.o["Yamaha C5 Idea 1 sound.json"], "base64")).synth, "piano");
   step(`the files are good (${(frames / rate).toFixed(1)} s, peak ${peak.toFixed(2)}, first sound at ${((first / rate) * 1000).toFixed(0)} ms)`);
 
   // Kept ideas are still there after a reload.
@@ -172,13 +172,12 @@ const step = (s) => console.log("·", s);
   assert.ok(lay.list === 2 && lay.going && lay.at.length === 2 && lay.at.every((t, k) => Math.abs(t + lay.late - lay.saw[k]) < 0.06), JSON.stringify(lay));
   await page.keyboard.press("Enter"); assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers.length), 1, "not twice");
   await page.evaluate(() => { document.body.classList.remove("playing"); window.flowstation.ideas.stop(); window.flowstation.tracker.pause = 2; });
-  assert.equal(await page.locator("#bar .line").count(), 2);
+  assert.equal(await page.locator("#bar .line").count(), 1); assert.equal(await page.getByText("Together").count(), 0);
   assert.equal(await page.evaluate(() => { const f = window.flowstation, i = f.bar.idea; f.ideas.play(i, 0); const n = (w) => f.ideas.playing.events.filter(([, b, who]) => who === w && b[0] === 0x90).length, a = [n(0), n(1)]; f.ideas.stop(); return a.join(); }), "120,2");
-  await page.locator("#bar .line").nth(1).evaluate((e) => e.previousElementSibling.children[1].click());
-  assert.equal(await page.locator("#bar .own").count(), 1); await page.waitForTimeout(400);
+  await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(out, "14-tracks.png") });
   await page.evaluate(() => window.flowstation.bar.pop(true)); await page.waitForTimeout(200); await page.screenshot({ path: path.join(out, "15-metronome.png") });
-  await page.evaluate(() => { const b = window.flowstation.bar; b.pop(false); b.rows.querySelector(".who button:nth-of-type(2)").click(); });
+  await page.evaluate(() => { const b = window.flowstation.bar; b.pop(false); });
   step("what's played over an idea and kept is a track of it");
   // A MIDI file dropped while it's open is heard against it.
   await page.evaluate(async () => { const m = window.midiBytes.slice(); m[29] = 100; await window.flowstation.openAll([["changed.mid", m]]); });
@@ -208,6 +207,8 @@ const step = (s) => console.log("·", s);
   await page.evaluate(() => document.body.classList.remove("playing")); await page.waitForTimeout(700); await page.screenshot({ path: path.join(out, "17-takes.png") });
   await page.getByRole("button", { name: "Merge takes" }).click();
   assert.deepEqual(await page.evaluate(() => { const f = window.flowstation, d = f.bar.idea.draft; return [d.takes.length, d.takes.at(-1).merged, d.pick === d.takes.at(-1).id, f.ideas.playing.on.has("draft")]; }), [3, true, true, true]);
+  // The first take made it a piece, and the idea it came from is still an idea.
+  assert.deepEqual(await page.evaluate(() => { const f = window.flowstation, p = f.bar.idea, i = f.ideas.list.find((x) => x.name === "Bass"); return [p.name, p.track, p.piece, !!i && !i.piece && !i.draft && i.id !== p.id, f.bar.title.value]; }), ["Bass piece", "Bass", true, true, "Bass piece"]);
   await page.keyboard.press("Enter");
   const made = await page.evaluate(() => { const f = window.flowstation, i = f.bar.idea; return { tracks: i.layers.length, takes: i.layers[0].takes.length, on: [...f.ideas.playing.on.keys()], keep: document.getElementById("keep").textContent, looped: f.ideas.playing.events.filter(([, b, w]) => w === "t0" && b[0] === 0x90).length % 45 }; });
   assert.deepEqual(made, { tracks: 1, takes: 3, on: ["own", "t0"], keep: "Keep", looped: 0 });
@@ -216,14 +217,38 @@ const step = (s) => console.log("·", s);
   await page.locator('[data-panel="sound"]').click();
   await page.locator(".which button").first().click(); assert.ok(await page.locator(".grip.from").isVisible()); await page.locator(".which button").last().click();
   // Something else played while it's stopped is an idea of its own.
-  const count = await page.evaluate(() => { const f = window.flowstation; f.play([0x90, 90, 80]); f.play([0x80, 90, 0]); f.keep(); return [f.ideas.list.length, f.bar.idea.name]; }); assert.deepEqual(count, [3, "Bass"]);
+  const count = await page.evaluate(() => { const f = window.flowstation; f.play([0x90, 90, 80]); f.play([0x80, 90, 0]); f.keep(); return [f.ideas.list.length, f.bar.idea.name]; }); assert.deepEqual(count, [4, "Bass piece"]);
+  // Named, quantized by area, deleted, and all of it undone.
+  await page.getByLabel("Name of Yamaha C5").fill("Melody"); await page.keyboard.press("Enter");
+  assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers[0].name), "Melody");
+  await page.evaluate(() => { const b = window.flowstation.bar; b.idea.loop.times = 4; delete b.idea.loop.auto; b.ideas.touch(b.idea, "x"); b.tracks(); b.round(); });
+  const lane = await page.locator("#bar .line .lane").first().boundingBox(), px = (t) => lane.x + 14 + ((lane.width - 28) * t) / 16;
+  await page.mouse.move(px(0.3), lane.y + 20); await page.mouse.down(); await page.mouse.move(px(1.2), lane.y + 20, { steps: 4 }); await page.mouse.up();
+  assert.ok(await page.locator(".pop").getByText(/Quantize Melody, part of bar 1/).isVisible()); await page.locator(".pop").getByRole("button", { name: "1/4", exact: true }).click();
+  const drawn = await page.evaluate(() => { const b = window.flowstation.bar, l = b.idea.layers[0], z = b.loop.zero, [r] = l.quant; const at = b.notes(b.all[1]).map((n) => n.t).filter((t) => t < 2); return { quant: [r.grid, r.from - z, r.to - z], at, raw: l.events.filter(([, x]) => x[0] === 0x90).map(([t]) => t - z), take: l.takes.find((x) => x.id === l.pick).quant?.length }; });
+  assert.ok(drawn.quant.join() === "4,0,1.5" && drawn.take === 1 && drawn.at.filter((t) => t < 1.4).every((t) => Math.abs(t * 2 - Math.round(t * 2)) < 0.01) && drawn.raw.some((t) => Math.abs(t * 2 - Math.round(t * 2)) > 0.02), JSON.stringify(drawn));
+  await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, "19-quantize.png") });
+  await page.keyboard.press("Escape"); assert.equal(await page.locator(".pop").count(), 0);
+  await page.getByRole("button", { name: "Delete Melody" }).click(); assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers.length), 0);
+  await page.keyboard.press("Control+z"); assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers[0]?.name), "Melody");
+  await page.keyboard.press("Control+z"); assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers[0].quant), undefined);
+  await page.keyboard.press("Control+Shift+z"); assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers[0].quant.length), 1);
+  await page.getByRole("button", { name: "Delete Bass" }).click(); assert.deepEqual(await page.evaluate(() => { const b = window.flowstation.bar; return [b.all.map((t) => t.name).join(), b.loop.cycle]; }), ["Melody", 4]); await page.keyboard.press("Control+z"); assert.equal(await page.evaluate(() => window.flowstation.bar.all.length), 2);
+  // A third track, with what's played drawn to the beat as it's caught.
+  await page.evaluate(() => { const f = window.flowstation; f.ideas.setInput({ grid: "8", amount: 100, swing: 0, near: 0, ends: false }); f.bar.round(); document.body.classList.remove("playing"); });
+  assert.ok(await page.getByText("Track 3", { exact: true }).isVisible()); await page.keyboard.press("Space"); await page.waitForFunction(() => window.flowstation.ideas.playing?.piece);
+  await page.evaluate(async () => { const f = window.flowstation; for (const n of [84, 86, 88]) { sendMidi(0x90, n, 90); await new Promise((r) => setTimeout(r, 170)); sendMidi(0x80, n, 0); await new Promise((r) => setTimeout(r, 300)); } f.ideas.stop(); document.body.classList.remove("playing"); });
+  await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, "20-third.png") });
+  await page.getByRole("button", { name: "+ New track" }).click(); assert.deepEqual(await page.evaluate(() => { const i = window.flowstation.bar.idea, b = window.flowstation.bar; const on = b.notes(b.all[2]).map((n) => n.t); return [i.layers.length, i.layers[1].quant[0].grid, on.every((t) => Math.abs(t * 4 - Math.round(t * 4)) < 0.01)]; }), [2, "8", true]); assert.ok(await page.getByText("Track 4", { exact: true }).isVisible());
+  await page.evaluate(() => window.flowstation.ideas.setInput(null));
   // A piece saves all the way through.
-  const lens = await page.evaluate(async () => { const f = window.flowstation, i = f.bar.idea, folder = f.ideas.folder, write = folder.write; let got; i.loop.times = 2; folder.write = async (n, id, l) => { got = l.map(([m, b]) => [m, b.byteLength ?? b.length]); return ""; }; await f.ideas.save(i); folder.write = write; return got; });
+  const [plainly, lens] = await page.evaluate(async () => { const f = window.flowstation, i = f.bar.idea, folder = f.ideas.folder, write = folder.write; let got; i.loop.times = 2; i.layers.length = 1; folder.write = async (n, id, l) => { got = l.map(([m, b]) => [m, b.byteLength ?? b.length]); return ""; }; await f.ideas.save(i); const plain = got.map(([m]) => m); await f.ideas.export(i, { mix: true, tracks: true, midi: true }); folder.write = write; return [plain, got]; });
   assert.ok(lens.filter(([n]) => /wav$/.test(n)).length === 3 && lens.filter(([n]) => /wav$/.test(n)).every(([, b]) => b > 6 * 44100 * 6), JSON.stringify(lens));
-  await page.getByRole("button", { name: "Done" }).click(); assert.ok(!(await page.locator("#bar").isVisible()));
+  assert.deepEqual(plainly, ["piece.json"]); assert.equal(lens.filter(([n]) => /mid$/.test(n)).length, 4);
+  await page.getByRole("button", { name: "Done" }).click(); await page.locator('[data-panel="ideas"]').click(); await page.screenshot({ path: path.join(out, "4-ideas.png") }); await page.locator('[data-panel="ideas"]').click(); assert.ok(!(await page.locator("#bar").isVisible()));
   // Latched, a pedal stays down until it's pressed again.
   assert.deepEqual(await page.evaluate(() => { const f = window.flowstation, sent = [], was = f.input.play; f.input.play = (b) => sent.push(b[2]); f.input.setLatch(true); for (const v of [30, 127, 0, 90, 0, 127, 0]) sendMidi(0xb0, 64, v); f.input.setLatch(false); f.input.play = was; return sent; }), [127, 0, 127, 0]);
-  await page.evaluate(() => { const f = window.flowstation; for (const i of [...f.ideas.list]) if (i.name !== "Idea 1") f.ideas.remove(i); document.body.classList.remove("playing"); });
+  await page.evaluate(() => { const f = window.flowstation; for (const i of [...f.ideas.list]) if (i.name !== "Yamaha C5 Idea 1") f.ideas.remove(i); document.body.classList.remove("playing"); });
   step("going round: takes, merging, a new track, and the pedal from before");
   // Left alone it goes dark and stops painting; a note wakes it, and is kept.
   await page.evaluate(() => { const f = window.flowstation; f.sleep.after = 0.4; });
@@ -246,7 +271,7 @@ const step = (s) => console.log("·", s);
   page.on("download", (d) => downloads.push(d.suggestedFilename()));
   assert.ok(await page.evaluate(async () => { const f = window.flowstation; await f.ideas.folder.useDownloads(); return f.ideas.save(f.ideas.list[0]); }));
   for (let i = 0; i < 50 && downloads.length < 1; i++) await page.waitForTimeout(100);
-  assert.deepEqual(downloads, ["Idea 1.zip"]);
+  assert.deepEqual(downloads, ["Yamaha C5 Idea 1.zip"]);
   step("Downloads works without a folder");
   step("a saved folder is only read when saving, and let go of if that fails");
   // An idea with a beat that wanders and slows at the end: its tempo is found, and it can be held steady.
