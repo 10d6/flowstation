@@ -6,14 +6,19 @@ let pw; try { pw = require("playwright"); } catch { pw = require("/opt/npm-tools
 const dist = path.resolve(process.argv[2] || "dist"), out = path.resolve(process.argv[3] || "test-out");
 fs.mkdirSync(out, { recursive: true });
 const types = { ".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json" };
+// The built page's files, by the address each is asked for. Only these can be had: a request is
+// looked up here, and never becomes a path.
+const files = new Map(fs.readdirSync(dist, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath ?? e.path, e.name)).map((f) => [`/preview/${path.relative(dist, f).split(path.sep).join("/")}`, f]));
+files.set("/preview/", path.join(dist, "index.html"));
 const server = http.createServer((q, r) => {
-  const f = path.join(dist, decodeURI(q.url.split("?")[0]).replace(/^\/preview\//, "/").replace(/\/$/, "/index.html"));
-  fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); r.end(e ? "" : d); });
+  const f = files.get(q.url.split("?")[0]);
+  if (!f) return r.writeHead(404).end();
+  r.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }).end(fs.readFileSync(f));
 });
 const step = (s) => console.log("·", s);
 (async () => {
-  await new Promise((r) => server.listen(0, r));
-  const url = `http://localhost:${server.address().port}/preview/`;   // in a folder, as on Pages
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${server.address().port}/preview/`;   // in a folder, as on Pages
   const exe = "/opt/pw-browsers/chromium";
   const browser = await pw.chromium.launch({ ...(fs.existsSync(exe) ? { executablePath: exe } : { channel: "chromium" }),   // the full browser: its headless shell closed itself on reload in CI
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=user-gesture-required"] });
