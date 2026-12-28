@@ -7,7 +7,7 @@ PRs. README.md says what it does and how it's put together.
 
 **docs/DESIGN.md is where it's going**: the workspace for developing ideas, decided
 and being built step by step. It was revised on 28 December 2026: four ordinary piano roll tracks, a chord track and scratch, familiar unless
-there's a reason. The timeline that's there now is from before that, with one roll for all its parts, and step 1 replaces it. Read it before designing or building anything for pieces, tracks,
+there's a reason. The four tracks are there; scratch is next. Read it before designing or building anything for pieces, tracks,
 chords or the timeline. The rules below marked *today* describe what's there now,
 and hold until the part of the design that replaces them is built; that PR updates
 them.
@@ -41,8 +41,9 @@ them.
   sound or phrases, so a new world touches only `web/js/world/`.
 - Steady is a way of playing an idea back and saving it; its events are never rewritten. It never
   quantises: only beats move. If the beat isn't clear, say so rather than guess.
-- A piece on a timeline (`timeline.js`) has places in beats from bar 1, negative before it, and one conductor whose beats everything follows (docs/DESIGN.md).
-  Its timing is kept in the piece, so taking it out changes nothing. Changes go through `pieces.touch`. It's played from audio rendered in the background, never
+- A piece (`timeline.js`) has four tracks, always, with one instrument each, and places in beats from bar 1. What's put before bar 1 becomes bar 1 (`begin`, called by `pieces.touch`).
+  It has one steady tempo (`tempo`), or it follows one idea's timing (`steady: false`, `conductor`). Pieces from before there was a `tempo` go on sounding as they did.
+  Its timing is kept in the piece, so taking that idea off changes nothing. Add never covers anything; only dropping an idea on another makes it a version. Changes go through `pieces.touch`. It's played from audio rendered in the background, never
   from another live piano.
 - **Previews share the browser's storage with the live page.** Never raise the version of the `flowstation` database, change what's in it, or clear anything of someone's from a preview.
 - *Today*, for looped pieces: with My timing the first track is the conductor: the grid, the metronome and the other tracks follow its beats

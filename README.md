@@ -6,7 +6,7 @@ and it's yours as audio, MIDI and the piano's preset.
 
 It's for the first two parts of making music: **finding ideas**, and **developing** them
 into something longer and fuller. Polishing is for another DAW, from what you export.
-Pieces can be put together on a timeline. What comes next (a chord track, copies, transformations and sections)
+Pieces can be put together on four tracks. What comes next (scratch, a chord track, copies, transformations and sections)
 is designed but not built yet:
 **[docs/DESIGN.md](docs/DESIGN.md)**.
 
@@ -34,22 +34,24 @@ choose in Setup) keeps the phrase you just played, and a window shows its notes:
 
 Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
 
-## Pieces on a timeline
+## Pieces
 
 **Piece…** beside an idea starts a piece with it, saves it as one for later, or keeps it with a piece you
 have. **New piece** (in Ideas) starts an empty one.
 
-- **Put ideas anywhere**, before bar 1 too: drag one up from the row at the bottom, or press **Add**. Drag it along to move it.
-- **One idea conducts**, the first with a clear beat: the tempo bends as it was played, and the others follow its beats.
-  Choose another and press **Make conductor** to change that. **Steady** takes the drift out.
-- **Up to four parts**, by colour, each with mute, solo and volume.
-- **Play over it** and press **Add** (the Keep button, Enter, or your key or pedal): it goes in where you heard it.
-  Played while the piece is stopped, it waits under **Not placed yet**, with anything you've set aside.
-- An idea that starts where its part already has one is another **version** of it, and one is heard at a time. **Layer** plays them together.
+- **Four tracks**, each a piano roll with one instrument, mute, solo and volume. The first idea put on a track sets its instrument, and
+  the list under its name changes it for the whole track.
+- **Put ideas on them** from the list on the right. Drag one to the track and place you want, or press **Add**: it goes at the playhead, on the
+  track you've chosen (click its name), or else on the first empty one. Add never covers anything.
+- **One steady tempo**, from the first idea with a clear beat. Type another over it. **Follow my timing** bends the tempo as an idea was played instead.
+- **It begins at bar 1.** Put something before bar 1 and that becomes bar 1; everything else moves along.
+- **Play over it** and press **Add** (the Keep button, Enter, or your key or pedal): it goes in where you heard it. Played while the piece is
+  stopped, it's kept with the piece, in the list on the right, with anything you've taken off a track.
+- **Click an idea** to choose it. Drag it along or to another track, or use the arrow keys. Dropped on top of another it's a **version** of it, and one is heard at a time. **Layer** plays both.
 - It plays through once. Drag along the bar numbers to choose a stretch to loop.
 - It saves itself in this browser. **Save** makes a file of it, and **Export** makes WAV and MIDI.
 
-A looped piece (below) has a **Timeline** button, which makes a copy of it here, takes and all.
+A looped piece (below) has a **Tracks** button, which makes a copy of it here, takes and all.
 
 ## Looping an idea
 
@@ -91,8 +93,8 @@ Setup can also make the pedals stay down until they're pressed again.
 | `web/js/detail.js` | how richly to paint: four levels, or Auto |
 | `web/js/bar.js`, `strip.js` | what Keep shows, the same in every world |
 | `web/js/tempo.js` | the beat in free playing, and holding it steady (runs in `tempo-worker.js`) |
-| `web/js/timeline.js`, `pieces.js` | pieces on a timeline: what they are, and playing, storing and exporting them |
-| `web/js/workspace.js`, `roll.js` | the window for one, and its notes |
+| `web/js/timeline.js`, `pieces.js` | pieces: what they are, and playing, storing and exporting them |
+| `web/js/workspace.js`, `roll.js` | the window for one, and its tracks |
 | `web/js/ideas.js`, `shelf.js`, `folder.js` | playing back, storing and saving ideas |
 | `web/js/input.js`, `main.js` | the ways to play, the page |
 | `instruments/piano` | [10d6/piano](https://github.com/10d6/piano), pinned; its own synthkit supplies the build and the worklet |
@@ -179,7 +181,7 @@ tools/build.sh                                    # → dist/ ("page" skips the 
 python3 -m http.server -d dist                    # needs a server, not file://
 node --test tests/*.test.mjs                      # the musical logic
 node tests/browser.cjs                            # the whole thing, in Chromium
-node tests/timeline.cjs                           # pieces on a timeline, in Chromium
+node tests/timeline.cjs                           # pieces and their tracks, in Chromium
 ```
 
 To move to a newer Piano: `git -C instruments/piano checkout <commit>`, then

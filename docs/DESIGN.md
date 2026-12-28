@@ -92,7 +92,7 @@ From top to bottom: the piece's name, tempo and Play; the bar numbers; the **cho
 - **Putting the first idea on a track starts a piece**, and a new session with it. Until then there's no piece, only scratch.
 - **It saves itself** from then on, and names itself; renaming is easy and never asked for.
 - **While playing**, all of it goes away except thin colored lines over the scenery, as now.
-- Proposed: tracks can be made taller together, by one slider, and any one opened out by itself. The chord track closes up to a line, and scratch to the edge.
+- Tracks are made taller together, by one slider. Proposed: any one can be opened out by itself, if that's missed. The chord track closes up to a line, and scratch to the edge.
 
 ## Scratch
 
@@ -386,7 +386,7 @@ session   { id, began, piece?, ideas }               in scratch, not in a piece
 
 Each is a PR of its own against `main`, playable from its preview.
 
-1. **Four tracks.** They replace the combo track, with a track's instrument, the steady tempo and a piece that begins at bar 1.
+1. **Four tracks.** *Built.* They replace the combo track, with a track's instrument, the steady tempo and a piece that begins at bar 1.
 2. **Scratch and sessions.** New names, removing, sessions by date. Keep and the looped window go. At first the headings only say what *would* be cleared; clearing is turned on once that has been used a while.
 3. **Key, chord track and finding chords.**
 4. **Copies and versions.** Mock up first.

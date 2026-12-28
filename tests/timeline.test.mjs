@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "../web/js/timeline.js";
 import { loopOf, piecesOf, wholePart, addTake, settle, Catcher } from "../web/js/loop.js";
-import { givenTempo, steadyBeats } from "../web/js/tempo.js";
+import { givenTempo } from "../web/js/tempo.js";
 import { History } from "../web/js/history.js";
 
 const on = (n, v = 80) => [0x90, n, v], off = (n) => [0x80, n, 64], sound = { name: "Felt", patch: { a: 1 } };
@@ -18,50 +18,59 @@ const item = (x) => T.itemOf([T.versionOf(x.i, x.i, x.tempo)]);
 const strikes = (p, i) => { const c = T.clipOf(i, p); return c.events.filter(([, b]) => (b[0] & 0xf0) === 0x90).map(([t]) => c.start + t); };
 const bent = [1, 1.6, 2.25, 2.95, 3.7, 4.5, 5.3, 6.05, 6.75, 7.4];   // slows down, and picks up again
 
-test("the first idea conducts, and is heard just as it was played", () => {
-  const p = T.newPiece("P"), a = idea(bent, [0, 1, 2, 3, 4, 5, 6, 7]), r = T.place(p, item(a), 0);
-  assert.equal(r.conducts, true); assert.equal(p.parts[0].name, "Melody");
-  strikes(p, p.placed[0]).forEach((t, k) => near(t, bent[k] - 1));
-  p.steady = true; const want = steadyBeats(a.tempo); strikes(p, p.placed[0]).forEach((t, k) => near(t, want[k] - want[0], 0.002, "steady:"));
+const P = (...a) => Object.assign(T.newPiece("P", ...a)), free = (...a) => Object.assign(P(...a), { steady: false }), used = (p) => p.parts.filter((x) => T.onTrack(p, x.id).length).length, all = [0, 1, 2, 3, 4, 5, 6, 7];
+const plays = (l, name) => ({ ...l, i: { ...l.i, sound: { name, patch: { name } } } });
+
+test("the first idea sets one steady tempo, and its instrument is the track's", () => {
+  const p = P(), a = idea(bent, all), r = T.place(p, item(a), 0); assert.equal(p.parts.length, 4); assert.equal(r.first, true); assert.equal(r.part, p.parts[0]); assert.equal(p.tempo, Math.round(a.tempo.bpm));
+  strikes(p, r.item).forEach((t, k) => near(t, (k * 60) / p.tempo)); assert.deepEqual(p.parts.map((x) => T.nameOf(p, x)), ["Felt", "Track 2", "Track 3", "Track 4"]);
 });
-test("others leave their own tempo behind, and lean between beats as they did", () => {
-  const p = T.newPiece("P"), a = idea(bent, [0, 1, 2, 3, 4, 5, 6, 7]), b = idea(even(100), [0, 1, 1.6, 2, 3], { note: 40 }); T.place(p, item(a), 0); const r = T.place(p, item(b), 0);
-  assert.equal(r.conducts, false); assert.equal(r.part.name, "Bass");
-  const s = strikes(p, r.item); near(s[1], bent[1] - 1); near(s[2], bent[1] + 0.6 * (bent[2] - bent[1]) - 1); near(s[4], bent[3] - 1);
+test("following its timing instead, it's heard just as it was played", () => {
+  const p = free(), a = idea(bent, all), b = idea(even(100), [0, 1, 1.6, 2, 3], { note: 40 }), A = T.place(p, item(a), 0).item, B = T.place(p, item(b), 0).item; strikes(p, A).forEach((t, k) => near(t, bent[k] - 1));
+  const s = strikes(p, B); near(s[1], bent[1] - 1); near(s[2], bent[1] + 0.6 * (bent[2] - bent[1]) - 1, 0.002, "leaning between beats as it did:");
+  const was = strikes(p, B); T.setAside(p, A.id); assert.deepEqual(strikes(p, B), was, "taking off the one that's followed changes nothing"); assert.ok(T.conduct(p, B.id)); near(strikes(p, B)[1], 0.6); T.bringBack(p, A.id, 0); assert.ok(T.conducts(p, B) && !T.conducts(p, A));
 });
-test("before bar 1, after the end, and moving what conducts", () => {
-  const p = T.newPiece("P"), a = idea(bent, [0, 1, 2, 3, 4, 5, 6, 7]), b = idea(even(90), [0, 1, 2, 3]); T.place(p, item(a), 0); const r = T.place(p, item(b), -4), bpm = p.conductor.bpm;
-  assert.equal(p.parts.length, 1, "the same register, with room: the same part"); strikes(p, r.item).forEach((t, k) => near(t, (-4 + k) * 60 / bpm));
-  near(T.extent(p)[0], -4); T.move(p, p.placed[0].id, 8); assert.equal(p.conductor.at, 8); near(strikes(p, p.placed[0])[1] - strikes(p, p.placed[0])[0], bent[1] - bent[0]);
-  const w = T.wholeOf(p); assert.equal(w.parts.length, 1); near(w.parts[0].events[0][0], 0); near(w.beats[1], 60 / bpm);
-  assert.deepEqual([-2, -1, 0, 1].map(T.barName), ["−2", "−1", "1", "2"]);
+test("a tempo can be typed, and everything goes with it", () => {
+  const p = P(60), loose = idea(even(120), [0, 2, 4]), i = T.itemOf([T.versionOf(loose.i, loose.i, null)]); assert.equal(T.place(p, i, 4).first, false); assert.deepEqual(strikes(p, i).map((t) => Math.round(t * 100) / 100), [4, 5, 6], "no clear beat: the metronome's tempo, sounding as it was played"); assert.equal(T.conduct(p, i.id), false);
+  const a = T.place(p, item(idea(even(90), all)), 0); assert.equal(a.first, true); assert.equal(p.tempo, 90); let s = strikes(p, i); near(s[1] - s[0], 1, 0.002, "it still does, once another sets the tempo:");
+  T.setTempo(p, 180); near(strikes(p, a.item)[1], 60 / 180); s = strikes(p, i); near(s[1] - s[0], 0.5, 0.002, "typed, it goes along:"); T.setTempo(p, 5); assert.equal(p.tempo, 20); assert.equal(T.setTempo(p, NaN), false);
+  const q = P(); T.setTempo(q, 120); const r = T.place(q, item(idea(even(100), all)), 0); assert.equal(r.first, false); assert.equal(q.tempo, 120, "what was typed first stays");
 });
-test("there's one conductor: another can take over, and taking it out changes nothing", () => {
-  const p = T.newPiece("P"), a = idea(bent, [0, 1, 2, 3, 4, 5, 6, 7]), b = idea(even(80), [0, 1, 2, 3, 4], { note: 40 }), A = T.place(p, item(a), 0).item, B = T.place(p, item(b), 0).item, was = strikes(p, B);
-  T.setAside(p, A.id); assert.equal(p.aside.length, 1); assert.equal(p.parts.length, 1); assert.deepEqual(strikes(p, B), was);
-  assert.ok(T.conduct(p, B.id)); near(strikes(p, B)[1], 0.75); T.bringBack(p, A.id, 0); near(strikes(p, A)[4], 3, 0.01); assert.ok(T.conducts(p, B) && !T.conducts(p, A));
-});
-test("an idea with no clear beat goes by the piece's tempo, and can't conduct", () => {
-  const p = T.newPiece("P", 60), a = idea(even(120), [0, 2, 4]), i = T.itemOf([T.versionOf(a.i, a.i, null)]), r = T.place(p, i, 4);
-  assert.equal(r.conducts, false); assert.deepEqual(strikes(p, i).map((t) => Math.round(t * 100) / 100), [4, 5, 6], "alone it sounds as it was played");
-  assert.equal(T.conduct(p, i.id), false); T.place(p, item(idea(even(90), [0, 1, 2, 3, 4, 5], { note: 40 })), 0); const s = strikes(p, i); near(s[1] - s[0], 1, 0.002, "and still, once something sets another tempo:");
+test("something before bar 1 becomes bar 1", () => {
+  const p = P(), a = T.place(p, item(idea(even(90), all)), 0).item; p.region = { from: 0, to: 8, on: true }; assert.equal(T.begin(p), 0);
+  const b = T.place(p, item(idea(even(90), [0, 1, 2])), -5).item; assert.equal(T.begin(p), 8); assert.deepEqual([a.at, b.at, p.region.from, p.region.to, p.conductor.at], [8, 3, 8, 16, 8]); assert.equal(T.begin(p), 0);
+  T.setAside(p, b.id); assert.equal(T.begin(p), 0); assert.equal(a.at, 8, "its space stays when it's taken off");
+  const q = P(), early = item(idea(even(90), all)), v = early.versions[0]; v.from -= 0.1; v.events = v.events.map(([t, b], k) => [k ? t : t - 0.1, b]); T.place(q, early, 0); assert.ok(T.extent(q)[0] < 0); assert.equal(T.begin(q), 0, "a first note that's a little early is still bar 1's"); assert.deepEqual([0, 1].map(T.barName), ["1", "2"]);
 });
 test("read at half the speed, it's counted again; at another tempo it isn't", () => {
-  const p = T.newPiece("P"); T.place(p, item(idea(even(90), [0, 1, 2, 3, 4, 5, 6, 7])), 0);
-  const half = T.place(p, item(idea(even(45), [0, 1, 2, 3], { note: 40 })), 0); assert.equal(half.times, 2); near(strikes(p, half.item)[1], 60 / 45);
-  assert.equal(T.matched(T.versionOf(idea(even(60), [0, 1]).i, idea(even(60), [0, 1]).i, idea(even(60), [0, 1]).tempo), p), 1); assert.ok(T.recount(p, half.item.id, 0.5)); near(strikes(p, half.item)[1], 60 / 90); T.recount(p, half.item.id, 0.5); assert.equal(T.recount(p, half.item.id, 0.5), false);
+  const p = P(); T.place(p, item(idea(even(90), all)), 0);
+  const half = T.place(p, item(idea(even(45), [0, 1, 2, 3], { note: 40 })), 0); assert.equal(half.times, 2); near(strikes(p, half.item)[1], 60 / 45); const other = idea(even(60), [0, 1]);
+  assert.equal(T.matched(T.versionOf(other.i, other.i, other.tempo), p), 1); assert.ok(T.recount(p, half.item.id, 0.5)); near(strikes(p, half.item)[1], 60 / 90); T.recount(p, half.item.id, 0.5); assert.equal(T.recount(p, half.item.id, 0.5), false);
 });
-test("where one already starts, another is a version of it, and can be layered instead", () => {
-  const p = T.newPiece("P"), a = item(idea(even(90), [0, 1, 2, 3])), b = item(idea(even(90), [0, 1, 2], { note: 74 })), c = item(idea(even(90), [0, 1, 2, 3, 4], { note: 73 })); T.place(p, a, 0); const r = T.place(p, b, 0);
-  assert.equal(r.version, true); assert.equal(p.placed.length, 1); assert.equal(strikes(p, a).length, 3); T.pick(p, a.id, 1); assert.equal(strikes(p, a).length, 4); assert.equal(T.conducts(p, a), true, "choosing a version doesn't change who conducts");
-  T.pick(p, a.id, 1); const own = T.layer(p, a.id); assert.equal(p.placed.length, 2); assert.equal(p.parts.length, 2); assert.equal(strikes(p, a).length, 4); assert.equal(strikes(p, own).length, 3);
-  const q = T.place(p, c, 2); assert.equal(q.version, false, "one that starts elsewhere has a part of its own"); assert.equal(p.parts.length, 3);
-  const d = item(idea(even(90), [0, 1], { note: 72 })), s = T.place(p, d, 1, { part: a.part }); assert.equal(s.version, true); near(strikes(p, a)[0], 60 / 90, 0.002, "a version keeps its own place");
+test("Add uses the chosen track, or the first empty one, and never covers anything", () => {
+  const p = P(), put = (at, how) => T.place(p, item(idea(even(90), [0, 1, 2, 3])), at, how), [a, b, c, d] = p.parts.map((x) => x.id); assert.equal(put(0).part.id, a); assert.equal(put(0).part.id, b, "the first empty one"); assert.equal(put(8, { part: a }).part.id, a, "the chosen one, where there's room"); assert.equal(put(8, { part: a }).part.id, c, "or else the first empty one");
+  assert.equal(put(0, { part: d }).part.id, d); assert.equal(put(40), null, "none is empty, and none was chosen"); assert.equal(put(0, { part: a }), null); assert.equal(p.placed.length, 5); const n = item(idea(even(90), [0, 1])); p.aside.push(n); assert.equal(T.bringBack(p, n.id, 0), null); assert.equal(p.aside.length, 1, "it isn't lost"); assert.equal(T.bringBack(p, n.id, 40, { part: b }).part.id, b); assert.equal(p.aside.length, 0);
 });
-test("never more than four parts by itself", () => { const p = T.newPiece("P"); for (const note of [36, 50, 64, 78, 92]) T.place(p, item(idea(even(90), [0, 1, 2, 3], { note })), 0); assert.equal(p.parts.length, 4); assert.equal(p.placed.length, 5); });
+test("dropped on top of another it's a version of it; by its end, it isn't", () => {
+  const p = P(), [t, u] = p.parts.map((x) => x.id), a = item(idea(even(90), [0, 1, 2, 3])), b = item(idea(even(90), [0, 1, 2], { note: 74 })); T.place(p, a, 0); const r = T.place(p, b, 1, { part: t, drop: true }); assert.equal(r.version, true); assert.equal(p.placed.length, 1); near(strikes(p, a)[0], 60 / 90, 0.002, "keeping its own place:");
+  T.pick(p, a.id, 1); assert.equal(strikes(p, a).length, 4); assert.ok(T.conducts(p, a)); T.pick(p, a.id, 1); const own = T.layer(p, a.id); assert.equal(own.part, u); assert.equal(own.at, 1); assert.equal(used(p), 2);
+  assert.equal(T.place(p, item(idea(even(90), [0, 1, 2, 3])), 3, { part: t, drop: true }).version, false, "it only touches the end"); assert.equal(T.onTrack(p, t).length, 2);
+  // Moved: along a track, onto another, and on top of something.
+  const m = T.move(p, own.id, 20, { part: p.parts[2].id }); assert.equal(m, own); assert.equal(own.part, p.parts[2].id); T.move(p, own.id, 0, { part: t, join: false }); assert.equal(T.onTrack(p, t).length, 3); const onto = T.move(p, a.id, 0, { part: u }); assert.equal(onto, a); assert.equal(T.move(p, own.id, 0, { part: u }), a); assert.equal(a.versions.length, 2); assert.equal(p.placed.length, 2); assert.ok(T.conducts(p, a));
+});
+test("a track has one instrument, whatever its ideas were played on", () => {
+  const p = P(), x = plays(idea(even(90), all), "Felt"), y = plays(idea(even(90), [0, 1]), "Grand"), a = T.place(p, item(x), 0), b = T.place(p, item(y), 20, { part: a.part.id }).item; assert.equal(T.clipOf(b, p).sound.name, "Felt"); assert.equal(b.versions[0].sound.name, "Grand", "the idea is as it was");
+  const was = T.clipOf(b, p).key; T.setSound(a.part, { name: "Upright", patch: { u: 1 } }); assert.equal(T.clipOf(b, p).sound.name, "Upright"); assert.notEqual(T.clipOf(b, p).key, was); assert.equal(T.nameOf(p, a.part), "Upright");
+  T.setAside(p, b.id); T.setAside(p, a.item.id); assert.equal(T.nameOf(p, a.part), "Upright", "picked by hand, it stays"); const c = T.place(p, item(y), 0); assert.equal(c.part, a.part); assert.equal(T.clipOf(c.item, p).sound.name, "Upright");
+  const d = T.place(p, item(y), 0), e = T.place(p, item(y), 0); assert.deepEqual([d, e].map((r) => T.nameOf(p, r.part)), ["Grand", "Grand 2"]); T.setAside(p, d.item.id); assert.equal(T.nameOf(p, d.part), "Track 2"); assert.equal(T.nameOf(p, e.part), "Grand"); assert.equal(new Set(p.parts.map((q) => T.colorNumber(p, q.id))).size, 4);
+});
+test("a piece from before there were four tracks sounds as it did", () => {
+  const p = free(), a = T.place(p, item(plays(idea(bent, all), "Felt")), 0).item, b = T.place(p, item(plays(idea(even(90), [0, 1]), "Grand")), 0).item; b.at = -8; p.parts = [{ id: a.part, name: "Melody", volume: 0.5 }]; b.part = a.part; delete p.tempo; const gap = (q) => strikes(q, q.placed[0])[3] - strikes(q, q.placed[1])[0], was = gap(p);
+  const q = T.opened(JSON.parse(JSON.stringify(T.fileOf(p)))); assert.equal(q.parts.length, 4); assert.deepEqual(q.placed.map((i) => i.at), [8, 0]); near(gap(q), was); assert.equal(q.steady, false); assert.equal(T.nameOf(q, q.parts[0]), "Melody"); assert.deepEqual(q.placed.map((i) => T.clipOf(i, q).sound.name), ["Felt", "Grand"], "each idea with its own sound, as then");
+});
 test("solo is louder than silence, but not than mute", () => { const p = { parts: [{ id: 1 }, { id: 2, solo: true }, { id: 3, solo: true, muted: true }] }; assert.deepEqual(p.parts.map((x) => T.audible(p, x)), [false, true, false]); near(T.gainOf({ volume: 0.8 }), 1); assert.equal(T.gainOf({ volume: 0 }), 0); });
 test("what's played over it lands where it was played", () => {
-  const p = T.newPiece("P"), a = idea(bent, [0, 1, 2, 3, 4, 5, 6, 7]); T.place(p, item(a), 0); const clock = T.clockOf(p), page = 100;
+  const p = free(), a = idea(bent, all); T.place(p, item(a), 0); const clock = T.clockOf(p), page = 100;
   // Struck on beats 5, 6 and 6.5, as they were heard; its clock begins somewhere else.
   const zero = 90, hits = [5, 6, 6.5].map((q) => page + clock.at(q) - zero), events = hits.flatMap((t) => [[t, on(48)], [t + 0.1, off(48)]]), i = { name: "x", events, before: [], from: hits[0], to: hits[2] + 0.1, length: hits[2] + 0.1, sound };
   const r = T.playedOver(i, { at: 4, beats: [4, 5, 6, 7, 8].map((q) => page + clock.at(q) - zero) }, 4, "Over"), it = T.itemOf([r.version]); T.place(p, it, r.at, { count: false });
@@ -72,7 +81,7 @@ test("a looped piece is the same music on a timeline, takes and all", () => {
     const a = idea(bent, [0, 1, 2, 3, 4, 5, 6, 7]); a.i.steady = steady; a.i.loop = { bars: 2, times: 6 }; a.i.meter = 4; const loop = loopOf(a.i, a.tempo);
     const play = (list) => { const c = new Catcher(loop.take * loop.cycle); for (const [t, n] of list) { c.take(t, on(n)); c.take(t + 0.2, off(n)); } return addTake(a.i, c.cut(), loop, sound); };
     play([[0.4, 50], [1.3, 51], [loop.cycle + 0.4, 52], [loop.cycle + 3, 53]]); settle(a.i); play([[1, 60], [2, 61], [3, 62]]); play([[1, 64], [2, 65], [3.5, 66], [4, 67]]);
-    const p = T.fromLooped(a.i, a.tempo); assert.equal(p.parts.length, 3); assert.deepEqual(p.region, { from: 0, to: 16, on: true }); assert.equal(p.placed.find((i) => i.part === p.parts[2].id).versions.length, 2);
+    const p = T.fromLooped(a.i, a.tempo); assert.equal(p.parts.length, 4); assert.equal(used(p), 3); assert.deepEqual(p.region, { from: 0, to: 16, on: true }); assert.equal(p.placed.find((i) => i.part === p.parts[2].id).versions.length, 2);
     const notes = (l) => l.filter(([, b]) => (b[0] & 0xf0) === 0x90).map(([t, b]) => [t, b[1]]).sort((x, y) => x[0] - y[0] || x[1] - y[1]), two = { ...loop, times: 2 };
     const was = piecesOf(a.i).slice(0, 2).flatMap((t) => notes(wholePart(t, a.i, two).events)), is = p.placed.filter((i) => i.part !== p.parts[2].id).flatMap((i) => { const c = T.clipOf(i, p); return notes(c.events).map(([t, n]) => [t + c.start, n]); }), sort = (l) => l.sort((x, y) => x[0] - y[0]);
     assert.equal(is.length, was.length); sort(was); sort(is).forEach(([t, n], k) => { assert.equal(n, was[k][1]); near(t, was[k][0], 0.012); });
@@ -82,6 +91,6 @@ test("a looped piece is the same music on a timeline, takes and all", () => {
 test("it's saved and opened as it was, and every change can be undone", () => {
   const p = T.newPiece("P"), h = new History(); h.settle(p); const a = item(idea(bent, [0, 1, 2, 3, 4, 5, 6, 7])); T.place(p, a, 0); h.note(p, "adding"); T.move(p, a.id, 4); h.note(p, "moving");
   const q = T.opened(JSON.parse(JSON.stringify(T.fileOf(p)))); assert.deepEqual(strikes(q, q.placed[0]), strikes(p, p.placed[0])); assert.ok(T.isTimeline(T.fileOf(p))); assert.equal(q.flowstation, undefined);
-  h.undo(); assert.equal(p.placed[0].at, 0); assert.equal(p.conductor.at, 0); h.undo(); assert.equal(p.placed.length, 0); assert.equal(p.conductor, null); h.redo(); assert.equal(p.placed[0].versions[0].events, a.versions[0].events);
+  h.undo(); assert.equal(p.placed[0].at, 0); assert.equal(p.conductor.at, 0); h.undo(); assert.equal(p.placed.length, 0); assert.equal(p.tempo, null); assert.equal(p.conductor, null); h.redo(); assert.equal(p.placed[0].versions[0].events, a.versions[0].events);
   assert.equal(T.opened({ timeline: 1, name: "x", parts: [], placed: [{ at: "no" }], aside: null }).placed.length, 0);
 });
