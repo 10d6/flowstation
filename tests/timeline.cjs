@@ -65,9 +65,11 @@ const step = (s) => console.log("·", s), near = (a, b, e, m) => assert.ok(Math.
 
   // What's played over it lands where it was heard.
   await W(() => { const w = window.flowstation; w.work.go(0); }); await page.waitForFunction(() => window.flowstation.pieces.playing && window.flowstation.pieces.beat > 0.5);
+  // What puts the page back while it's played over, if anything does.
+  await W(() => { const l = document.body.classList, was = l.remove.bind(l); window.put = []; l.remove = (...c) => { if (c.includes("playing") && l.contains("playing")) window.put.push(`${new Error().stack.split("\n").slice(2, 5).map((x) => x.trim()).join(" < ")} ${window.event ? `${window.event.type} ${window.event.movementX},${window.event.movementY} trusted ${window.event.isTrusted}` : ""} at beat ${window.flowstation.pieces.beat}`); was(...c); }; });
   const struck = await W(async () => { const f = window.flowstation, P = f.pieces, heard = []; for (const q of [2, 3, 4, 5]) { while (P.beat < q) await new Promise((r) => setTimeout(r, 2)); heard.push(P.plan.clock.beat(f.engine.ctx.currentTime - P.late - P.playing.base)); sendMidi(0x90, 84 + q, 90); await new Promise((r) => setTimeout(r, 150)); sendMidi(0x80, 84 + q, 60); } return heard; });
   await page.waitForTimeout(700); await page.screenshot({ path: path.join(out, "t5-played-over.png") });
-  assert.ok(await W(() => document.body.classList.contains("playing"))); await page.keyboard.press("Enter"); await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 4 || window.flowstation.work.piece.placed.some((i) => i.versions.length > 1), null, { timeout: 15000 });
+  got = await W(() => [document.body.classList.contains("playing"), window.put]); assert.ok(got[0], `the page stays away: ${got[1].join("; ")}`); await page.keyboard.press("Enter"); await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 4 || window.flowstation.work.piece.placed.some((i) => i.versions.length > 1), null, { timeout: 15000 });
   got = await W(() => { const w = window.flowstation.work, s = [...w.roll.shown.values()].find((x) => x.notes.some((n) => n.n === 86)); return s.notes.map((n) => s.item.at + n.q); }); got.forEach((q, k) => near(q, struck[k], 0.08, "it lands where it was heard"));
   step(`played over it, it lands where it was heard (${got.map((q) => q.toFixed(2)).join(", ")})`);
 
