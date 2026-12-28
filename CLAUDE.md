@@ -6,10 +6,10 @@ the preview link on each PR and gives feedback; Claude writes the code and opens
 PRs. README.md says what it does and how it's put together.
 
 **docs/DESIGN.md is where it's going**: the workspace for developing ideas, decided
-but not built. Read it before designing or building anything for pieces, tracks,
+and being built step by step: the timeline is there. Read it before designing or building anything for pieces, tracks,
 chords or the timeline. The rules below marked *today* describe what's there now,
 and hold until the part of the design that replaces them is built; that PR updates
-them. Its "Open" questions are the owner's to answer.
+them.
 
 ## What to protect
 
@@ -40,7 +40,11 @@ them. Its "Open" questions are the owner's to answer.
   sound or phrases, so a new world touches only `web/js/world/`.
 - Steady is a way of playing an idea back and saving it; its events are never rewritten. It never
   quantises: only beats move. If the beat isn't clear, say so rather than guess.
-- *Today:* with My timing the first track is the conductor: the grid, the metronome and the other tracks follow its beats
+- A piece on a timeline (`timeline.js`) has places in beats from bar 1, negative before it, and one conductor whose beats everything follows (docs/DESIGN.md).
+  Its timing is kept in the piece, so taking it out changes nothing. Changes go through `pieces.touch`. It's played from audio rendered in the background, never
+  from another live piano.
+- **Previews share the browser's storage with the live page.** Never raise the version of the `flowstation` database, change what's in it, or clear anything of someone's from a preview.
+- *Today*, for looped pieces: with My timing the first track is the conductor: the grid, the metronome and the other tracks follow its beats
   as it was played. Steady has no conductor. Deleting the first track only hides it; its beats still count.
 - The metronome's accent is beat one. What's played to it keeps its bar (`onBar`: the first beat given begins one),
   and a first note a little early still belongs to the bar it was meant for. There's one metronome with one switch,
@@ -53,7 +57,7 @@ them. Its "Open" questions are the owner's to answer.
 - Quantizing (`quantize.js`) is only ever asked for, and is a setting beside the notes (`quant`), applied as
   they're played, shown or written out. The notes themselves are never changed.
   An early note belongs to the beat it was meant for, also across the loop's seam and an area's edge.
-- *Today:* an idea becomes a piece (`piece: true`) the first time it's worked on; the idea stays on the shelf as it was.
+- *Today:* an idea becomes a looped piece (`piece: true`) the first time it's played over; the idea stays on the shelf as it was.
   Save writes a piece's `piece.json` alone; audio and MIDI are Export's. An idea's Save writes all of it.
 - Everything done to an idea or piece goes through `ideas.touch(idea, what)`, which is what makes it undoable
   (`history.js`). A new field that can be changed goes in its `FIELDS`.
@@ -65,7 +69,7 @@ them. Its "Open" questions are the owner's to answer.
 - A take or an idea starts with the pedals as they stood, even if they went down before it.
 - `piece.json` holds everything needed to open a piece again, notes and all. Add to it; never drop or rename a
   field, and go on reading old ones. Opening never replaces an idea that differs.
-- `phrases.js`, `loop.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
+- `phrases.js`, `loop.js`, `timeline.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
 - The instrument is used as built: worklet and wasi.js come from the piano's own
   pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 - New scenery goes in at every level of detail (`LEVELS` in lake.js
@@ -81,6 +85,6 @@ them. Its "Open" questions are the owner's to answer.
 
 Open PRs against `main`, not on top of another PR: a stacked one can be merged without reaching `main`.
 
-`tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs`.
+`tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs && node tests/timeline.cjs`.
 Look at the screenshots in `test-out/` after any visual change. The workspace
 has no GPU, so frame times there say nothing about a real one.
