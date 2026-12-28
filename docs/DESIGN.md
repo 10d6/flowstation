@@ -86,7 +86,7 @@ A drawing to go by, not a finished design. Its music is made up.
 
 From top to bottom: the piece's name, tempo and Play; the bar numbers; the **chord track**; and **four tracks**, all on one timeline.
 
-**Scratch is beside them**, down the right (proposed). It isn't on the timeline, since what's in it has no place yet, and a list by date and session needs height, which four tracks above one another don't leave.
+**Scratch is beside them**, down the right. It isn't on the timeline, since what's in it has no place yet, and a list by date and session needs height, which four tracks above one another don't leave.
 
 - **All four tracks are always there**, empty or not. Nothing has to be added or set up.
 - **Putting the first idea on a track starts a piece**, and a new session with it. Until then there's no piece, only scratch.
@@ -116,7 +116,7 @@ what's in it, quick to hear and quick to tidy.
 **What can be done with one**
 
 - **Hear it**: click it. That also shows its buttons. The arrow keys go to the next, so a session can be gone through quickly.
-- **Put it on a track**: drag it there, or press **Add**. One that remembers its spot goes exactly there; another goes to the playhead. Enter, and a key or pedal of the person's choosing,
+- **Put it on a track**: drag it to the track and the place you want, or press **Add**. One that remembers its spot goes exactly there; another goes to the playhead. Enter, and a key or pedal of the person's choosing,
   add what was just played.
 - **Remove it**: the × on it, or Delete. It goes at once, without a question, and Undo brings it back. Proposed: several can be chosen (Shift-click) and removed together.
 - **Clear a session**: from its heading. That asks first.
@@ -125,7 +125,8 @@ what's in it, quick to hear and quick to tidy.
 
 Putting an idea on a track makes a copy. Removing it from scratch never touches what's on a track, nor the other way round. An idea that's on a track says so, so it's clear what's been used.
 
-**Which track Add uses** (proposed): the one that's chosen, if there's room at that spot; else the first empty one. It never covers something without being told to.
+**Which track Add uses**: the one that's chosen, or the first empty one if none is. Proposed: if the chosen one has something at that spot, the first empty one too, and if none is empty
+the app asks for a track to be chosen. Add never covers something; only dropping an idea there does.
 
 ## Sessions
 
@@ -405,6 +406,9 @@ the composer copies a theme, makes one minor, one half speed, and hears the mood
 | Where does playing along go? | To scratch, remembering its spot |
 | Does a track have one instrument? | Yes, the first idea sets it |
 | What if something goes before bar 1? | The bars are counted again, so the piece still begins at bar 1 |
+| Where does scratch go? | Beside the tracks |
+| Which track does Add use? | A chosen one, or else the first empty one. Dragging goes wherever it's dropped |
+| Now that removing is easy, are old sessions still cleared? | Yes, for now |
 | Do versions stay? Does playing still hide the window? | Yes to both |
 | Can one wrong note be fixed? | Not for now |
 | Do unheard versions show? | No |
