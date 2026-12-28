@@ -69,7 +69,7 @@ them.
 - A take or an idea starts with the pedals as they stood, even if they went down before it.
 - `piece.json` holds everything needed to open a piece again, notes and all. Add to it; never drop or rename a
   field, and go on reading old ones. Opening never replaces an idea that differs.
-- `phrases.js`, `loop.js`, `timeline.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
+- `phrases.js`, `loop.js`, `timeline.js`, `rows.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
 - The instrument is used as built: worklet and wasi.js come from the piano's own
   pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 - New scenery goes in at every level of detail (`LEVELS` in lake.js

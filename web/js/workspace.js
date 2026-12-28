@@ -5,6 +5,7 @@ import { h, store } from "./dom.js";
 import { clickControls } from "./click-panel.js";
 import { quantizeControls } from "./quantize-panel.js";
 import { Roll, colorOf, sketch } from "./roll.js";
+import { GAPS } from "./rows.js";
 import { PARTS, barName, bpmOf, bringBack, conduct, conducts, fromLooped, heard, itemOf, layer, letGo, move, notesIn, pick, place, playedOver, recount, setAside, toPart, versionsOf } from "./timeline.js";
 
 const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids);
@@ -33,14 +34,32 @@ export class Workspace {
     this.bpm = h("span", { className: "facts" }); this.ways = h("div", { className: "levels", role: "group", "aria-label": "Hear" });
     this.loop = btn({ className: "small", title: "Play a stretch over and over. Drag along the bar numbers to choose it", onclick: () => this.round() }, "Loop");
     this.met = btn({ className: "small", title: "The metronome's sound, volume and beats in a bar", onclick: () => this.metro() }, "Metronome"); this.ticks = btn({ className: "switch", role: "switch", "aria-label": "Metronome", title: "Metronome on or off (R)", onclick: () => this.tick() });
+    const look = (this.look = { gap: 7, tall: 0, open: "combo", keep: false, ...store.get("roll", {}) }), save = () => store.set("roll", look);
+    const fold = (which, name) => btn({ className: "fold", onclick: () => this.opened(which) }, h("i"), name);
+    this.kept = btn({ className: "small", title: "It stays open when another is opened", onclick: () => { look.keep = !look.keep; save(); this.lay(); } }, "Keep open");
+    this.comboHead = h("div", { className: "label" }, fold("combo", "Combo"), this.kept, h("div", { className: "sight" }, h("label", {}, "Row height", h("input", { type: "range", min: 0, max: 1, step: 0.02, value: look.tall, title: "At its lowest, every note is in view", oninput: (e) => { look.tall = Number(e.target.value); this.roll.set({ tall: look.tall }); save(); } })),
+      h("label", { title: "An empty stretch between parts takes less room. A part's own leaps never do" }, "Squeeze gaps", h("select", { "aria-label": "Squeeze gaps", onchange: (e) => { look.gap = Number(e.target.value); e.target.blur(); this.roll.set({ gap: look.gap }); save(); } }, Object.entries(GAPS).reverse().sort((a, b) => (Number(a[0]) || 99) - (Number(b[0]) || 99)).map(([k, name]) => h("option", { value: k, selected: Number(k) === look.gap }, name)))),
+      h("div", { className: "steps", role: "group", "aria-label": "Zoom" }, btn({ "aria-label": "Zoom out", onclick: () => this.roll.zoom(1 / 1.5) }, "−"), btn({ className: "fit", title: "Show all of it", onclick: () => this.roll.fit() }, "Fit"), btn({ "aria-label": "Zoom in", onclick: () => this.roll.zoom(1.5) }, "+"))));
+    this.ideasHead = h("div", { className: "label" }, fold("ideas", "Ideas"));
     this.head = h("div", { className: "top" }, this.play, this.title, this.bpm, this.ways, h("span", { className: "gap" }), this.loop, h("div", { className: "two met" }, this.met, this.ticks),
-      h("div", { className: "steps", role: "group", "aria-label": "Zoom" }, btn({ "aria-label": "Zoom out", onclick: () => this.roll.zoom(1 / 1.5) }, "−"), btn({ className: "fit", title: "Show all of it", onclick: () => this.roll.fit() }, "Fit"), btn({ "aria-label": "Zoom in", onclick: () => this.roll.zoom(1.5) }, "+")),
       btn({ className: "small", title: "The piece as a file, to open here again", onclick: () => this.pieces.save(piece) }, "Save"), btn({ className: "small", title: "Audio and MIDI, for use elsewhere", onclick: () => this.exporting() }, "Export"), btn({ className: "small done", title: "Put it away. It's under Ideas", onclick: () => this.hide() }, "Done"));
     this.parts = h("div", { className: "parts" }); this.bench = h("div", { className: "bench" }); this.tray = h("div", { className: "tray" });
-    this.el.replaceChildren(this.head, h("div", { className: "desk" }, this.parts, this.roll.el), this.bench, this.tray);
+    this.el.replaceChildren(this.head, this.combo = h("div", { className: "track combo" }, this.comboHead, h("div", { className: "desk" }, this.parts, this.roll.el), this.bench), this.scratch = h("div", { className: "track scratch" }, this.ideasHead, this.tray));
+    this.roll.set({ gap: look.gap, tall: look.tall }); this.lay();
     this.piece = piece; this.pieces.open(piece); this.el.hidden = false; this.trayed = null; this.refresh(true); this.follow();
   }
   hide() { if (!this.piece) return; this.float(); this.pieces.close(); this.piece = null; this.el.hidden = true; this.closed?.(); }
+  // Tracks are compact unless they're being worked on. Opening one closes the other, unless it's kept open.
+  opened(which, on) {
+    const l = this.look, was = this.showing(which); if (on === was) return;
+    if (was) { if (which === "combo") l.keep = false; l.open = which === "ideas" && l.keep ? "combo" : null; } else l.open = which;
+    store.set("roll", l); this.lay();
+  }
+  showing(which) { return this.look.open === which || (which === "combo" && this.look.keep); }
+  lay() {
+    for (const [which, el] of [["combo", this.combo], ["ideas", this.scratch]]) { const on = this.showing(which); el.classList.toggle("compact", !on); const f = el.querySelector(".fold"); f.setAttribute("aria-expanded", String(on)); f.title = on ? "Close it up" : "Open it out"; }
+    this.kept.setAttribute("aria-pressed", String(!!this.look.keep)); this.roll.set({ compact: !this.showing("combo") }); if (!this.showing("combo")) this.float();
+  }
   // Something was done to the piece.
   did(what, join) { this.pieces.touch(this.piece, what, join); this.refresh(); }
   // Something was undone, or done again.

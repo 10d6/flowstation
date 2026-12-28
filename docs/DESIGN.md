@@ -3,7 +3,7 @@
 flowStation has been a place to **find** ideas. This is the design for making it a place to
 **develop** them too: from one phrase you like to a longer, fuller piece worth taking elsewhere.
 
-**The first step is built** (the timeline; see [In what order](#in-what-order)). README.md describes the app as it is today. This document says where
+**The first two steps are built** (the timeline and the combo roll; see [In what order](#in-what-order)). README.md describes the app as it is today. This document says where
 it's going, and is meant to be enough for someone new to design and build from. Agreed 27 December 2026; the open questions were answered the same day,
 and are [at the end](#answered).
 
@@ -92,6 +92,7 @@ the piece's name, the key, the tempo and Play.
   lines, chords as their names, rhythm as ticks, ideas as small outlines. Opening one closes the others, except one marked
   **Keep open**. (Working on chords wants the combo track open too, to see the notes light up.)
 - **While playing**, all of it goes away except thin colored lines over the scenery, one for each part.
+- Until there are chords and rhythm, only the combo track and *Ideas* (which becomes scratch) are there.
 - **A new piece** shows the scratch track and three empty tracks. Nothing has to be set up or named before playing.
 - **It saves itself** once it has something in it. It gets a name by itself; renaming is always easy and never asked for,
   except perhaps on leaving.
@@ -140,7 +141,7 @@ nudges people to go on in time rather than to stack parts.
 
 - **Parts are named by purpose** (Melody, Bass, Counter line), with the instrument beneath. Each has **mute, solo and volume**.
   There's no other mixing.
-- **Colors** differ in lightness as well as hue. Where two parts share a note at the same time, it's striped in both colors.
+- **Colors** differ in lightness as well as hue, and a part keeps its own while others come and go. Where two parts share a note at the same time, it's striped in both colors.
 - **Clicking a note chooses its whole idea**, which the transformations then act on.
 - **Dragging across notes selects just those**, from any part. The chords are then ranked for them.
 - **The scale** shows as lighter rows, its home note lightest. **The chords** in the chord track light up their notes, for as long as each lasts, and
@@ -151,6 +152,7 @@ nudges people to go on in time rather than to stack parts.
 - **Squeezed gaps:** rows keep their even spacing, so a melody's shape is true, except in an empty gap between parts wider than
   a set distance. There they shrink to thin lines, and chord notes still show. Proposed: over a fifth (7 semitones), with an octave
   or never as choices. The owner is unsure of a fifth, so test it. Leave one full row either side of a gap.
+  Built this way (`rows.js`): only a gap *between* parts is squeezed, never a leap inside one.
 
 Squeezing every empty row was tried and dropped: it distorted the melody's shape.
 
@@ -384,7 +386,7 @@ Each is a PR of its own against `main`, playable from its preview.
 
 1. **The timeline.** *Built.* Several ideas placed freely, in one roll, with parts, a conductor, mute, solo and volume, and what's not placed yet. Looped pieces open as they were,
    and can be put on a timeline as a copy.
-2. **The combo roll in full.** Compact tracks, squeezed gaps and row height.
+2. **The combo roll in full.** *Built.* Compact tracks, squeezed gaps, row height, and shared notes in both colors. Dragging across notes to select them comes with chords (step 4), which is what it's for.
 3. **Scratch track and sessions.** Keep goes, and looped pieces with it. At first the list only says what it *would* clear; clearing is turned on after that has been used a while.
 4. **Key, chord track and finding chords.** The mockup is close to what's wanted.
 5. **Copies and versions.** Mock up first.

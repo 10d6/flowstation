@@ -4,7 +4,7 @@
 //
 // Places are in beats from bar 1, which begins at 0; they can be negative.
 //   timeline   1, which says it's one of these and not a looped piece (loop.js)
-//   parts      [{ id, name, volume, muted, solo }]
+//   parts      [{ id, name, volume, muted, solo, color }]
 //   placed     [{ id, part, at, pick, versions }]   one version is heard
 //   aside      the same, for what belongs to the piece but has no place yet
 //   conductor  { id, version, at, mine, even, bpm } or null. The timing is kept here too,
@@ -110,9 +110,11 @@ export const itemOf = (versions, at = 0, part = null) => ({ id: newId("n"), part
 const pitch = (v) => { const n = v.events.filter(([t, b]) => isOn(b) && t >= v.from - 1e-6 && t < v.to).map(([, b]) => b[1]); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : 60; };
 const pitchOf = (piece, part) => { const l = piece.placed.filter((i) => i.part === part.id).map((i) => pitch(heard(i))); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null; };
 const meets = (a, b) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 0.25;
+// A part keeps its colour whatever comes and goes around it.
+export const colorNumber = (piece, id) => { const i = piece.parts.findIndex((p) => p.id === id); return piece.parts[i]?.color ?? Math.max(0, i); };
 function newPart(piece, v) {
   const names = piece.parts.map((p) => p.name), low = pitch(v) < 52, name = [low ? "Bass" : "Melody", low ? "Low line" : "Counter line", `Part ${piece.parts.length + 1}`, `Part ${piece.parts.length + 2}`].find((n) => !names.includes(n)) || "Part";
-  const part = { id: newId("t"), name, volume: 0.8 };
+  const taken = piece.parts.map((p) => colorNumber(piece, p.id)), part = { id: newId("t"), name, volume: 0.8, color: [0, 1, 2, 3, 4, 5].find((c) => !taken.includes(c)) ?? 0 };
   piece.parts.push(part);
   return part;
 }

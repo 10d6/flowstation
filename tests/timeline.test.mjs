@@ -59,6 +59,7 @@ test("where one already starts, another is a version of it, and can be layered i
   const d = item(idea(even(90), [0, 1], { note: 72 })), s = T.place(p, d, 1, { part: a.part }); assert.equal(s.version, true); near(strikes(p, a)[0], 60 / 90, 0.002, "a version keeps its own place");
 });
 test("never more than four parts by itself", () => { const p = T.newPiece("P"); for (const note of [36, 50, 64, 78, 92]) T.place(p, item(idea(even(90), [0, 1, 2, 3], { note })), 0); assert.equal(p.parts.length, 4); assert.equal(p.placed.length, 5); });
+test("a part keeps its colour while others go", () => { const p = T.newPiece("P"), l = [36, 72, 50].map((note) => T.place(p, item(idea(even(90), [0, 1, 2, 3], { note })), 0)); const was = T.colorNumber(p, l[2].part.id); T.setAside(p, l[0].item.id); assert.equal(T.colorNumber(p, l[2].part.id), was); T.bringBack(p, l[0].item.id, 0); assert.equal(new Set(p.parts.map((x) => T.colorNumber(p, x.id))).size, 3); });
 test("solo is louder than silence, but not than mute", () => { const p = { parts: [{ id: 1 }, { id: 2, solo: true }, { id: 3, solo: true, muted: true }] }; assert.deepEqual(p.parts.map((x) => T.audible(p, x)), [false, true, false]); near(T.gainOf({ volume: 0.8 }), 1); assert.equal(T.gainOf({ volume: 0 }), 0); });
 test("what's played over it lands where it was played", () => {
   const p = T.newPiece("P"), a = idea(bent, [0, 1, 2, 3, 4, 5, 6, 7]); T.place(p, item(a), 0); const clock = T.clockOf(p), page = 100;

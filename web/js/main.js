@@ -262,7 +262,7 @@ const link = (t, u) => h("a", { href: u, target: "_blank", rel: "noopener" }, t)
 const CREDITS = () => h("details", {}, h("summary", {}, "Where the pianos come from"),
   h("p", {}, "Modelled from recordings, changed into measurements and short strike sounds: ", link("Salamander Grand Piano V3", "https://github.com/sfzinstruments/SalamanderGrandPiano"), " by Alexander Holm (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); ", link("The bitKlavier Grand", "https://bitklavier.com/the-bitklavier-grand/"), " by Daniel Trueman, Andrés Villalta, Matthew Wang, Jeffrey Gordon, Katie Chou and Christien Ayers (", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "); prepared piano samples by Kurt James Werner (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); the University of Iowa Musical Instrument Samples; and the Versilian Community Sample Library, with the Knight upright by Simon Dalzell (CC0)."));
 
-const SHORTCUTS = [["Space", "Play or pause"], ["Shift Space", "Play from the start"], ["Enter", "Keep what I just played. Over a loop: start a new track"], ["Q", "My timing or Steady, without stopping"], ["R", "Metronome"], ["Ctrl Z", "Undo"], ["Ctrl Shift Z", "Redo (or Ctrl Y)"], ["← →", "Back or on a bar"], ["↑ ↓", "Open the window out, or close it up"], ["Esc", "Put things away"], ["On a timeline", "← → move the chosen idea a beat (Shift: a bar), Delete sets it aside"]];
+const SHORTCUTS = [["Space", "Play or pause"], ["Shift Space", "Play from the start"], ["Enter", "Keep what I just played. Over a loop: start a new track"], ["Q", "My timing or Steady, without stopping"], ["R", "Metronome"], ["Ctrl Z", "Undo"], ["Ctrl Shift Z", "Redo (or Ctrl Y)"], ["← →", "Back or on a bar"], ["↑ ↓", "Open the window out, or close it up"], ["Esc", "Put things away"], ["On a timeline", "← → move the chosen idea a beat (Shift: a bar), Delete sets it aside, ↑ ↓ open and close Combo"]];
 const PANELS = {
   world: () => {
     const s = world?.settings || { ...MOODS[mood] };
@@ -390,6 +390,7 @@ function workKey(e, k, at) {
   else if (k === "KeyQ" && !e.repeat) { if (!work.piece.conductor) return say("Nothing conducts yet"); work.steady(!work.piece.steady); say(work.piece.steady ? "Steady" : "My timing"); }
   else if (k === "KeyR" && !e.repeat) say(work.tick() ? "Metronome on, over the piece" : "Metronome off");
   else if (at && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); const d = k === "ArrowLeft" ? -1 : 1; if (!work.nudge(d * (e.shiftKey ? work.piece.meter : 1))) work.skip(d); }
+  else if (at && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); work.opened("combo", k === "ArrowUp"); }
   else if (at && (k === "Delete" || k === "Backspace")) { e.preventDefault(); work.aside(); }
 }
 const taken = (t) => t.matches?.("input:not([type=range]):not([type=checkbox]), textarea, select, summary, a, button:not([role=slider], .idea)") && t.id !== "keep";

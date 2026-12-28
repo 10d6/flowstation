@@ -43,6 +43,9 @@ have. **New piece** (in Ideas) starts an empty one.
 - **One idea conducts**, the first with a clear beat: the tempo bends as it was played, and the others follow its beats.
   Choose another and press **Make conductor** to change that. **Steady** takes the drift out.
 - **Up to four parts**, by colour, each with mute, solo and volume.
+- **Row height** makes the notes bigger, and then they scroll up and down. **Squeeze gaps** shrinks an empty stretch between parts, so both
+  fit; a part's own leaps are never squeezed. A note two parts share is striped in both colours.
+- **Combo** and **Ideas** each close up to a line. Opening one closes the other, unless you press **Keep open** (↑ and ↓ do it for Combo).
 - **Play over it** and press **Add** (the Keep button, Enter, or your key or pedal): it goes in where you heard it.
   Played while the piece is stopped, it waits under **Not placed yet**, with anything you've set aside.
 - An idea that starts where its part already has one is another **version** of it, and one is heard at a time. **Layer** plays them together.
@@ -92,7 +95,7 @@ Setup can also make the pedals stay down until they're pressed again.
 | `web/js/bar.js`, `strip.js` | what Keep shows, the same in every world |
 | `web/js/tempo.js` | the beat in free playing, and holding it steady (runs in `tempo-worker.js`) |
 | `web/js/timeline.js`, `pieces.js` | pieces on a timeline: what they are, and playing, storing and exporting them |
-| `web/js/workspace.js`, `roll.js` | the window for one, and its notes |
+| `web/js/workspace.js`, `roll.js`, `rows.js` | the window for one, its notes, and how tall each note's row is |
 | `web/js/ideas.js`, `shelf.js`, `folder.js` | playing back, storing and saving ideas |
 | `web/js/input.js`, `main.js` | the ways to play, the page |
 | `instruments/piano` | [10d6/piano](https://github.com/10d6/piano), pinned; its own synthkit supplies the build and the worklet |
