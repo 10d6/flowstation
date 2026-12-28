@@ -4,6 +4,12 @@ A place to play. You choose the weather, a painted lake opens, and what you play
 moves it. Everything is caught as you go; when you like something, you keep it,
 and it's yours as audio, MIDI and the piano's preset.
 
+It's for the first two parts of making music: **finding ideas**, and **developing** them
+into something longer and fuller. Polishing is for another DAW, from what you export.
+Finding them is what works best today. How developing them will work (one piano roll for all the
+parts, a chord track, copies, versions and sections) is designed but not built yet:
+**[docs/DESIGN.md](docs/DESIGN.md)**.
+
 - **Play it:** `main` is at <https://10d6.github.io/flowstation/>, and each PR
   at `https://10d6.github.io/flowstation/pr/<number>/` (linked on the PR). Pages
   has to be turned on once: Settings → Pages → Deploy from a branch →
