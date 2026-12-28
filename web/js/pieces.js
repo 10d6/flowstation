@@ -28,7 +28,8 @@ export class Pieces {
   has(piece) { return this.list.includes(piece); }
 
   // ---- keeping them ----------------------------------------------------------
-  fresh(name) { if (!name) { const n = store.get("pieceCount", 0) + 1; store.set("pieceCount", n); name = `Piece ${n}`; } const p = newPiece(name, this.click.bpm, this.click.meter); this.history.settle(p); return p; }
+  // An empty one that nothing was put in is used again.
+  fresh(name) { if (!name && this.blank && !this.has(this.blank) && !this.blank.placed.length && !this.blank.aside.length) return this.blank; if (!name) { const n = store.get("pieceCount", 0) + 1; store.set("pieceCount", n); name = `Piece ${n}`; } const p = newPiece(name, this.click.bpm, this.click.meter); this.history.settle(p); if (!name || name.startsWith("Piece ")) this.blank = p; return p; }
   // It's kept from the first thing that's in it.
   add(piece) {
     if (this.has(piece)) return;
@@ -155,7 +156,7 @@ export class Pieces {
       const end = clock.at(p.region.to), long = end - clock.at(p.region.from);
       if (long > 0.05) {
         if (p.passes.length < 2 && now > p.base + end - AHEAD) { const base = p.base + long; p.passes.push({ base, from: p.region.from, on: new Map() }); this.mark(p, base, p.region.from); this.sound(); }
-        if (now >= p.base + end) { p.passes.shift(); if (!p.passes.length) { const base = p.base + long * Math.max(1, Math.floor((now - p.base - end) / long) + 1); p.passes.push({ base, from: p.region.from, on: new Map() }); this.sound(); } p.base = p.passes[0].base; p.note = notes.findIndex((n) => n[0] >= clock.at(p.region.from) - 0.005); if (p.note < 0) p.note = notes.length; }
+        if (now >= p.base + end) { this.round?.(p); p.passes.shift(); if (!p.passes.length) { const base = p.base + long * Math.max(1, Math.floor((now - p.base - end) / long) + 1); p.passes.push({ base, from: p.region.from, on: new Map() }); this.sound(); } p.base = p.passes[0].base; p.note = notes.findIndex((n) => n[0] >= clock.at(p.region.from) - 0.005); if (p.note < 0) p.note = notes.length; }
       }
     }
     // The world sees a note as it's heard.
