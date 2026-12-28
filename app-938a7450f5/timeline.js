@@ -14,14 +14,17 @@
 //   conductor  { id, version, at, mine, even, bpm } or null: the idea whose timing can be followed. It's kept
 //              here too, so taking that idea off changes nothing until another is chosen
 //   region     { from, to, on }: the stretch that loops, if it's on
+//   moved      by how many beats everything has moved along, for finding where something was played
 // (Pieces from before there was a tempo have none: steady, they go by the conductor's evened beats.)
 // A version is what was played and how its own beats fell. It's never changed:
 //   { id, name, events, before, sound, from, to, length, meter, beats, times, quant?, shift?, went? }
 //   beats      { zero, mine, even, bpm }, or null if they weren't clear. zero is when the first
 //              fell, on the idea's clock; mine and even count from there, in seconds
+//   source     the idea in scratch it's a copy of (scratch.js); merged: the names of others that are part of it now
+//   beats0     without beats of its own: the time that's at its place, once its start has been moved
 //   went       without beats of its own: the tempo it was counted at, if the piece's was typed since
 import { landing, played } from "./quantize.js";
-import { slice, tracksOf } from "./phrases.js";
+import { slice, snapEnd, snapStart, tracksOf } from "./phrases.js";
 import { givenTempo, steadyBeats } from "./tempo.js";
 import { loopOf, piecesOf } from "./loop.js";
 
@@ -56,7 +59,7 @@ export function clockOf(piece) {
 // An idea's own beats. One without any goes by the piece's tempo, from its first note.
 export function linesOf(v, piece) {
   const times = v.times || 1, b = v.beats;
-  return b ? { zero: b.zero, ...line(counted(b.mine, times), b.bpm * times) } : { zero: v.events.find(([t, x]) => isOn(x) && t >= v.from - 1e-6)?.[0] ?? v.from, ...line([0], (v.went || bpmOf(piece)) * times) };
+  return b ? { zero: b.zero, ...line(counted(b.mine, times), b.bpm * times) } : { zero: v.beats0 ?? v.events.find(([t, x]) => isOn(x) && t >= v.from - 1e-6)?.[0] ?? v.from, ...line([0], (v.went || bpmOf(piece)) * times) };
 }
 
 export const heard = (item) => item.versions.find((v) => v.id === item.pick) || item.versions[0];
@@ -119,6 +122,7 @@ export function begin(piece) {
   for (const i of piece.placed) i.at += by;
   if (piece.region) piece.region = { ...piece.region, from: piece.region.from + by, to: piece.region.to + by };
   if (piece.conductor) piece.conductor = { ...piece.conductor, at: piece.conductor.at + by };
+  piece.moved = (piece.moved || 0) + by;
   return by;
 }
 // Typed. What has no beat of its own stretches along with the rest from now on.
@@ -133,7 +137,7 @@ export function setTempo(piece, bpm) {
 export const newPiece = (name, bpm = 90, meter = 4) => ({ timeline: 1, id: newId("w"), name, created: Date.now(), saved: 0, steady: true, meter, bpm, tempo: null, conductor: null, parts: tracks(), placed: [], aside: [], region: null });
 // An idea, or a track of one, as a version. tempo is the idea's (tempo.js), or null.
 export function versionOf(track, idea, tempo, name = idea.name) {
-  return { id: newId("v"), name, events: track.events, before: track.before || [], sound: track.sound, from: idea.from, to: idea.to, length: idea.length, meter: idea.meter || 4, times: 1, ...(track.quant?.length ? { quant: track.quant } : {}),
+  return { id: newId("v"), ...(idea.id ? { source: idea.id } : {}), name, events: track.events, before: track.before || [], sound: track.sound, from: idea.from, to: idea.to, length: idea.length, meter: idea.meter || 4, times: 1, ...(track.quant?.length ? { quant: track.quant } : {}),
     beats: tempo?.beats.length > 1 ? beatsFrom(tempo, idea.from) : null };
 }
 function beatsFrom(tempo, from) {
@@ -148,17 +152,41 @@ export function playedOver(idea, { beats, at }, meter, name) {
 }
 export const itemOf = (versions, at = 0, part = null) => ({ id: newId("n"), part, at, pick: versions.at(-1).id, versions });
 
-const meets = (a, b) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]), long = (a) => Math.max(0.01, a[1] - a[0]);
-// Is anything there at all; and is it on top of something, not just touching its end?
+const meets = (a, b) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]);
+// Is anything there; and is there something else?
 const clash = (piece, part, span) => onTrack(piece, part).find((i) => meets(spanOf(i, piece), span) > 0.25);
-const under = (piece, part, span, but) => onTrack(piece, part).find((i) => i !== but && meets(spanOf(i, piece), span) >= 0.5 * Math.min(long(spanOf(i, piece)), long(span)));
-const emptyTrack = (piece) => piece.parts.find((p) => !onTrack(piece, p.id).length);
-// item's versions join those of the one it was put on, each keeping its own place.
-function join(piece, item, onto) {
-  for (const x of item.versions) { const by = item.at + (x.shift || 0) - onto.at; if (by) x.shift = by; else delete x.shift; onto.versions.push(x); }
-  onto.pick = item.pick; if (piece.conductor?.id === item.id) piece.conductor.id = onto.id;
+const under = (piece, part, span, but) => onTrack(piece, part).find((i) => i !== but && meets(spanOf(i, piece), span) > 0.25);
+export const emptyTrack = (piece) => piece.parts.find((p) => !onTrack(piece, p.id).length);
+// Two ideas on top of each other become one, with every note of both. It goes by the beats of the one that was
+// there, and each note stays where it was in the piece. What either was quantized to is how it's written now.
+function merge(piece, item, onto) {
+  const v = heard(onto), l = linesOf(v, piece), at = placeOf(onto, v), here = (q) => l.zero + l.at(q - at), a = beatsOf(onto, piece), b = beatsOf(item, piece), keys = new Map(), pedals = new Map(), out = [];
+  const all = [...a.map(([q, x]) => [q, x, 0]), ...b.map(([q, x]) => [q, x, 1])].sort((x, y) => x[0] - y[0] || isOn(x[1]) - isOn(y[1]));
+  for (const [q, x, who] of all) {
+    const st = x[0] & 0xf0, n = x[1];
+    // A key both hold is struck again, and let go of when the last of them does.
+    if (isOn(x)) { const s = keys.get(n) || new Set(); if (s.size) out.push([q, [0x80 | (x[0] & 15), n, 64]]); s.add(who); keys.set(n, s); out.push([q, x]); }
+    else if (isOff(x)) { const s = keys.get(n); if (!s?.delete(who) || s.size) continue; out.push([q, x]); }
+    // A pedal is down while either has it down.
+    else if (st === 0xb0 && n >= 64 && n <= 69) { const p = pedals.get(n) || [0, 0], was = Math.max(...p); p[who] = x[2]; pedals.set(n, p); if (Math.max(...p) !== was) out.push([q, [x[0], n, Math.max(...p)]]); }
+    else out.push([q, x]);
+  }
+  const times = out.map(([q, x]) => [here(q), x]), low = Math.min(...times.map((x) => x[0]), v.from), by = low < 0 ? -low : 0, events = times.map(([t, x]) => [round(t + by), x]), from = events[0]?.[0] ?? v.from + by, to = (events.at(-1)?.[0] ?? v.to + by) + 0.001, other = heard(item);
+  const one = { ...v, events, before: [], from, to, length: to, merged: [...(v.merged || []), other.name, ...(other.merged || [])], ...(v.beats ? { beats: { ...v.beats, zero: round(v.beats.zero + by) } } : { beats0: round(l.zero + by) }) };
+  delete one.quant;
+  onto.versions[onto.versions.indexOf(v)] = one;
+  // Other takes it had are still the piece's.
+  const rest = item.versions.filter((x) => x !== other); if (rest.length) piece.aside.unshift(itemOf(rest));
   return onto;
 }
+// Everything it's on top of, one after another.
+function mergeAll(piece, item) {
+  let into = null;
+  for (let o; (o = under(piece, item.part, spanOf(into || item, piece), into || item)); ) { const from = into || item; merge(piece, from, o); piece.placed = piece.placed.filter((x) => x !== from); into = o; }
+  return into;
+}
+export const labelOf = (v) => (v.merged?.length ? `${v.name} + ${v.merged.length} more` : v.name);
+
 // An idea read at half or twice the speed of the piece, when that's plainly what happened, is counted again.
 export function matched(v, piece) {
   if (!v.beats || !(piece.tempo || piece.conductor)) return 1;
@@ -166,21 +194,22 @@ export function matched(v, piece) {
   return far(best) < 0.2 ? best : 1;
 }
 // Puts an item on a track. Without drop, it's the track given if there's room there, or else the first empty one, and
-// null if there's none: nothing is covered unasked. With drop it goes just there, and on top of another it's a version of it.
-// Returns { item, version: it joined another's versions, part, first: it sets the tempo, times }.
+// null if there's none: nothing is covered unasked. With drop it goes just there, and on top of another they become one.
+// Returns { item, merged: it's part of another now, part, first: it sets the tempo, times, sound: the track's, if it's not what it was played on }.
 export function place(piece, item, at, { part = null, drop = false, count = true } = {}) {
   const v = heard(item), first = !piece.conductor && !!v.beats, alone = !piece.placed.length;
   if (count) for (const x of item.versions) x.times = matched(x, piece);
   item.at = at;
   const span = spanOf(item, piece), said = piece.parts.find((p) => p.id === part), into = said && (drop || !clash(piece, said.id, span)) ? said : emptyTrack(piece);
   if (!into) return null;
-  const onto = drop ? under(piece, into.id, span) : null;
-  if (!onto) { if (!into.picked && !onTrack(piece, into.id).length) into.sound = v.sound; item.part = into.id; piece.placed.push(item); }
-  const now = onto ? join(piece, item, onto) : item;
-  if (first) { if (alone) piece.meter = v.meter || 4; conduct(piece, now.id); }
+  if (!into.picked && !onTrack(piece, into.id).length) into.sound = v.sound;
+  item.part = into.id; piece.placed.push(item);
+  if (first) { if (alone) piece.meter = v.meter || 4; conduct(piece, item.id); }
+  const onto = drop ? mergeAll(piece, item) : null, now = onto || item, sound = switched(into, v);
   const sets = first && !piece.tempo; if (sets) piece.tempo = Math.round(piece.conductor.bpm);
-  return { item: now, version: !!onto, part: into, first: sets, times: v.times || 1 };
+  return { item: now, merged: !!onto, part: into, first: sets, times: v.times || 1, sound };
 }
+const switched = (part, v) => (part.sound && JSON.stringify(part.sound.patch) !== JSON.stringify(v.sound?.patch) ? part.sound : null);
 
 // ---- following an idea's timing ------------------------------------------------
 // The one that's followed, when the piece isn't steady. // False if its beat isn't clear enough to conduct.
@@ -199,13 +228,21 @@ export function follow(piece) {
 export const conducts = (piece, item) => piece.conductor?.id === item.id && item.versions.some((v) => v.id === piece.conductor.version);
 
 // ---- changing it ---------------------------------------------------------------
-// To another place, and track. On top of another idea it becomes a version of that, unless join is false. Returns the one it's in now.
+// To another place, and track. On top of another idea they become one, unless join is false. Returns { item: the one it's in now,
+// merged, sound: the new track's, if it isn't what it was heard on before }.
 export function move(piece, id, at, { part = null, join: joins = true } = {}) {
   const i = piece.placed.find((x) => x.id === id); if (!i) return null;
-  i.at = at;
-  const into = part && part !== i.part && piece.parts.find((p) => p.id === part); if (into) { if (!into.picked && !onTrack(piece, into.id).length) into.sound = soundOf(piece, piece.parts.find((p) => p.id === i.part)) || heard(i).sound; i.part = into.id; }
-  const onto = joins ? under(piece, i.part, spanOf(i, piece), i) : null; if (onto) { join(piece, i, onto); piece.placed = piece.placed.filter((x) => x !== i); }
-  follow(piece); return onto || i;
+  i.at = at; const was = piece.parts.find((p) => p.id === i.part)?.sound || heard(i).sound; let sound = null;
+  const into = part && part !== i.part && piece.parts.find((p) => p.id === part); if (into) { if (!into.picked && !onTrack(piece, into.id).length) into.sound = soundOf(piece, piece.parts.find((p) => p.id === i.part)) || heard(i).sound; i.part = into.id; sound = switched(into, { sound: was }); }
+  const onto = joins ? mergeAll(piece, i) : null;
+  follow(piece); return { item: onto || i, merged: !!onto, sound };
+}
+// Moves one end of an idea to a beat of the piece, or the note nearest it. What's past it is still there.
+export function trim(piece, id, end, q) {
+  const i = piece.placed.find((x) => x.id === id), v = i && heard(i); if (!v) return false;
+  const l = linesOf(v, piece), t = l.zero + l.at(q - placeOf(i, v)), to = end === "from" ? snapStart(v, t) : snapEnd(v, t); if (Math.abs(to - v[end]) < 1e-4) return false;
+  if (!v.beats && end === "from") v.beats0 ??= l.zero;
+  v[end] = to; follow(piece); return true;
 }
 export function recount(piece, id, by) { const v = heard(piece.placed.find((x) => x.id === id)), t = (v.times || 1) * by; if (t > 2 || t < 0.5) return false; v.times = t; follow(piece); return true; }
 // Off its track, but still the piece's.

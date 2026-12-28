@@ -96,6 +96,22 @@ export class Tracker {
     this.onEnd?.(p);
   }
 
+  // What's being played goes on, but as another phrase from here: a loop has come round. A note struck
+  // just before (early, seconds) was meant for what's next, and goes with that.
+  split(t, early = 0.1) {
+    const p = this.current; if (!p) return;
+    const k = p.events.findIndex(([at, b]) => isOn(b) && at >= t - early), next = k > 0 ? p.events.slice(k) : [];
+    if (k === 0) { p.over = this.over?.() || null; return; }   // all of it was
+    const keys = new Set(next.filter(([, b]) => isOn(b)).map(([, b]) => ((b[0] & 15) << 7) | b[1])), held = this.held;
+    if (next.length) p.events = [...p.events.slice(0, k), ...next.filter(([, b]) => isOff(b) && !keys.has(((b[0] & 15) << 7) | b[1]))];
+    p.notes = p.events.filter(([, b]) => isOn(b)).length; this.finish(next.length ? next[0][0] : t);
+    if (!next.length) return;
+    const own = next.filter(([, b]) => !isOff(b) || keys.has(((b[0] & 15) << 7) | b[1]));
+    this.held = new Set([...held].filter((x) => keys.has(x))); this.lastEvent = own.at(-1)[0];
+    this.current = { id: this.nextId++, start: own[0][0], end: own[0][0], before: this.controls.snapshot(), events: own, notes: keys.size, sound: this.sound, click: null, over: this.over?.() || null };
+    this.onStart?.(this.current);
+  }
+
   // Keep. Returns { idea, reached } or, if keys are still down, { waiting: true }
   // (the phrase is kept when it ends), or null with nothing to keep. reach: if
   // the last phrase is kept already, start its idea a phrase earlier.
