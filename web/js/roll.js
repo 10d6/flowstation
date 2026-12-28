@@ -119,8 +119,8 @@ export class Roll {
   frame(dt) {
     if (!this.piece || !this.el.clientWidth) return;
     const f = still() ? 1 : 1 - Math.exp(-dt * 14), go = (o, k, to, near) => { const d = to - o[k]; if (!d) return false; o[k] = Math.abs(d) < near ? to : o[k] + d * f; return true; };
-    // Held near an edge, there's more that way.
-    if (this.hold) { const b = this.el.getBoundingClientRect(), x = this.hold.e.clientX, way = x < b.left + 36 ? -1 : x > b.right - 36 ? 1 : 0; if (way) { this.to.left += (way * dt * 260) / this.view.ppb; this.view.left = this.to.left; this.dirty = true; this.hold.fn(); } }
+    // Held at the edge for a moment, there's more that way. Not at once: what's by the edge can be aimed at too.
+    if (this.hold) { const b = this.el.getBoundingClientRect(), x = this.hold.e.clientX, way = x < b.left + 24 ? -1 : x > b.right - 24 ? 1 : 0; this.edged = way ? (this.edged || 0) + dt : 0; if (this.edged > 0.45) { this.to.left += (way * dt * 320 * Math.min(1, (this.edged - 0.45) * 1.5)) / this.view.ppb; this.view.left = this.to.left; this.dirty = true; this.hold.fn(); } } else this.edged = 0;
     let moving = this.dirty; const v = this.view, t = this.to;
     for (let n = 0; n < 128; n++) moving = go(this.rows, n, this.goal[n], 0.004) || moving;
     for (const k of ["left", "ppb", "row", "up"]) moving = go(v, k, t[k], 0.004) || moving;

@@ -49,10 +49,12 @@ const step = (s) => console.log("·", s), near = (a, b, e, m) => assert.ok(Math.
   step(`the first conducts (${Math.round(got.bpm)} BPM), and one read at half speed is counted again`);
 
   // Dragged up from the tray, to before bar 1.
-  for (let k = 0; k < 2; k++) await page.getByRole("button", { name: "Zoom out" }).click(); await page.waitForTimeout(900);
+  for (let k = 0; k < 3; k++) await page.getByRole("button", { name: "Zoom out" }).click(); await page.waitForTimeout(900);
   const chip = page.locator(".chip", { hasText: "Answer" }).locator(".lift"), a = await chip.boundingBox(), roll = await page.locator(".roll").boundingBox(), spot = await W(() => window.flowstation.work.roll.x(-8));
   await page.mouse.move(a.x + 20, a.y + 10); await page.mouse.down(); await page.mouse.move(a.x + 40, a.y - 60, { steps: 4 }); await page.mouse.move(roll.x + spot, roll.y + 80, { steps: 5 }); await page.screenshot({ path: path.join(out, "t3-dragging.png") }); await page.mouse.up();
   await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 3); assert.equal(await W(() => window.flowstation.work.piece.placed[2].at), -8);
+  // Held at the edge, it scrolls, but not at once.
+  got = await W(async () => { const r = window.flowstation.work.roll, b = r.el.getBoundingClientRect(), wait = (ms) => new Promise((y) => setTimeout(y, ms)), was = r.to.left; r.hold = { e: { clientX: b.left + 5 }, fn() {} }; r.frame(0.05); r.frame(0.05); const soon = r.to.left; for (let k = 0; k < 20; k++) r.frame(0.05); const then = r.to.left; r.hold = null; return [soon === was, then < was - 2]; }); assert.deepEqual(got, [true, true]);
   await settled(); await page.getByRole("button", { name: "Fit" }).click(); await page.waitForTimeout(900); await page.screenshot({ path: path.join(out, "t4-placed.png") });
   await page.waitForFunction(() => !window.flowstation.pieces.rendering); assert.equal(await W(() => window.flowstation.engine.worker), null, "the renderer goes away once everything's ready");
   step("dragged in, before bar 1");
