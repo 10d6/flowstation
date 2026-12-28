@@ -54,6 +54,7 @@ const step = (s) => console.log("·", s), near = (a, b, e, m) => assert.ok(Math.
   await page.mouse.move(a.x + 20, a.y + 10); await page.mouse.down(); await page.mouse.move(a.x + 40, a.y - 60, { steps: 4 }); await page.mouse.move(roll.x + spot, roll.y + 80, { steps: 5 }); await page.screenshot({ path: path.join(out, "t3-dragging.png") }); await page.mouse.up();
   await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 3); assert.equal(await W(() => window.flowstation.work.piece.placed[2].at), -8);
   await settled(); await page.getByRole("button", { name: "Fit" }).click(); await page.waitForTimeout(900); await page.screenshot({ path: path.join(out, "t4-placed.png") });
+  await page.waitForFunction(() => !window.flowstation.pieces.rendering); assert.equal(await W(() => window.flowstation.engine.worker), null, "the renderer goes away once everything's ready");
   step("dragged in, before bar 1");
 
   await page.keyboard.press("Escape"); await page.keyboard.press("Shift+Space"); await page.waitForFunction(() => window.flowstation.pieces.playing); assert.equal(await W(() => window.flowstation.pieces.playing.started), -8);

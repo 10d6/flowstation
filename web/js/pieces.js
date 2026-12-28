@@ -76,7 +76,7 @@ export class Pieces {
   // One at a time, whatever's needed soonest first.
   async render() {
     if (this.rendering || !this.engine.running) return;
-    this.rendering = true;
+    this.rendering = true; this.engine.hold(true);
     try {
       for (;;) {
         const at = this.playing ? this.engine.ctx.currentTime - this.playing.base : -Infinity, next = this.plan?.clips.filter((c) => !this.clips.has(c.key)).sort((a, b) => (a.start + a.seconds < at) - (b.start + b.seconds < at) || a.start - b.start)[0];
@@ -84,7 +84,7 @@ export class Pieces {
         const s = await this.engine.render({ events: next.events, seconds: next.seconds }, next.sound.patch), work = this.plan?.clips.some((c) => c.key === next.key);
         if (work) { const b = new AudioBuffer({ length: Math.max(1, s.left.length), numberOfChannels: 2, sampleRate: s.sampleRate }); b.copyToChannel(s.left, 0); b.copyToChannel(s.right, 1); this.clips.set(next.key, b); this.sound(); }
       }
-    } catch (err) { console.error(err); this.say(`That part couldn't be made ready. ${err.message}`, 6000); this.failed = true; } finally { this.rendering = false; this.changed(); }
+    } catch (err) { console.error(err); this.say(`That part couldn't be made ready. ${err.message}`, 6000); this.failed = true; } finally { this.rendering = false; this.engine.hold(false); this.changed(); }
   }
   // Is what comes in the next few seconds from here ready?
   ready(q) { const t = this.plan.clock.at(q); return this.plan.clips.every((c) => this.clips.has(c.key) || c.start > t + SOON || c.start + c.seconds < t); }
