@@ -8,7 +8,8 @@ import { onBeats } from "./tempo.js";
 import { isTimeline, opened } from "./timeline.js";
 import { isPiece, loopOf, piecesOf, wholePart } from "./loop.js";
 
-export const clean = (s) => String(s).replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").replace(/\s+/g, " ").replace(/[. ]+$/, "").trim().slice(0, 80) || "Idea";
+// (A date and a time keep their shape: 12/28 3:45pm is 12-28 3.45pm.)
+export const clean = (s) => String(s).replace(/(\d)\/(?=\d)/g, "$1-").replace(/(\d):(?=\d)/g, "$1.").replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").replace(/\s+/g, " ").replace(/[. ]+$/, "").trim().slice(0, 80) || "Idea";
 const enc = (s) => new TextEncoder().encode(s);
 
 // What a track has if it was played over a loop: how long it was then, and its other takes.

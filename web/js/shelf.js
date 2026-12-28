@@ -4,7 +4,7 @@
 //
 // Every preview is at the same address as the live page, so they share this with
 // it. Never raise the version of "flowstation" or change what's in it: a page that's
-// a version behind couldn't open it. Pieces on a timeline have a database of their own.
+// a version behind couldn't open it. Pieces and scratch have a database each.
 const database = (name, make) => { let opening; return () => (opening ??= new Promise((resolve, reject) => {
   const r = indexedDB.open(name, 1);
   r.onupgradeneeded = () => make(r.result);
@@ -13,8 +13,9 @@ const database = (name, make) => { let opening; return () => (opening ??= new Pr
 })); };
 const open = database("flowstation", (d) => { d.createObjectStore("ideas", { keyPath: "id" }); d.createObjectStore("kv"); });
 const openPieces = database("flowstation-timeline", (d) => { d.createObjectStore("pieces", { keyPath: "id" }); });
+const openScratch = database("flowstation-scratch", (d) => { d.createObjectStore("scratch", { keyPath: "id" }); });
 const run = async (name, mode, fn) => {
-  const tx = (await (name === "pieces" ? openPieces : open)()).transaction(name, mode), req = fn(tx.objectStore(name));
+  const tx = (await ({ pieces: openPieces, scratch: openScratch }[name] || open)()).transaction(name, mode), req = fn(tx.objectStore(name));
   return new Promise((resolve, reject) => { tx.oncomplete = () => resolve(req.result); tx.onerror = tx.onabort = () => reject(tx.error || new Error("Storage failed")); });
 };
 
@@ -35,3 +36,6 @@ export const setKV = (k, v) => run("kv", "readwrite", (s) => (v === undefined ? 
 export const putPiece = (piece) => run("pieces", "readwrite", (s) => s.put(JSON.parse(JSON.stringify(piece))));
 export const dropPiece = (id) => run("pieces", "readwrite", (s) => s.delete(id));
 export const loadPieces = async () => (await run("pieces", "readonly", (s) => s.getAll())).sort((a, b) => b.created - a.created);
+export const putScratch = (idea) => run("scratch", "readwrite", (s) => s.put(JSON.parse(JSON.stringify(idea))));
+export const dropScratch = (id) => run("scratch", "readwrite", (s) => s.delete(id));
+export const loadScratch = () => run("scratch", "readonly", (s) => s.getAll());

@@ -6,7 +6,7 @@ and it's yours as audio, MIDI and the piano's preset.
 
 It's for the first two parts of making music: **finding ideas**, and **developing** them
 into something longer and fuller. Polishing is for another DAW, from what you export.
-Pieces can be put together on four tracks. What comes next (scratch, a chord track, copies, transformations and sections)
+Pieces can be put together on four tracks. What comes next (a chord track, copies, transformations and sections)
 is designed but not built yet:
 **[docs/DESIGN.md](docs/DESIGN.md)**.
 
@@ -17,48 +17,41 @@ is designed but not built yet:
 - **With:** a MIDI keyboard (Chrome, Edge or Firefox), the computer keyboard
   (A–K play, Z/X octave, C/V touch, B/N/M pedals), or by touching the water.
 
-## Keeping an idea
+## Scratch
 
-There's no record button. Playing is caught as notes and splits into phrases
-where you pause. **Keep** (the button, Enter, or a key, pad or pedal you
-choose in Setup) keeps the phrase you just played, and a window shows its notes:
+**Everything you play lands in Scratch by itself**, an idea each time you pause. Press the round **Scratch** button (or Enter, or a key or pedal you've chosen in Setup)
+to open it, beside the four tracks.
 
-- **Play anything and the window goes away.** The idea is kept as it is.
-- **Keep again** starts it a phrase earlier, as often as you like.
-- **The amber bars** are its start and end; they land on notes. What came before
-  is there, dimmed, and nothing outside the bars is thrown away.
-- **A click** anywhere else moves the playhead, before the start too.
-- **Save** writes a folder into one you choose once, or a zip to Downloads: a 24-bit
-  WAV, MIDI files, the sound (which the Piano plugin can import), and `piece.json`.
-  (Chrome won't open Desktop or Downloads themselves to a page; a folder inside is fine.)
+- **Click an idea to hear it.** ↑ and ↓ go through them. With nothing open, Space plays what you just played.
+- **Remove** one with its ×, or Delete. Shift or Ctrl chooses several. **Clear** empties a session. Ctrl Z brings anything back.
+- **Add** puts it on a track, or drag it there. **Keep with piece** keeps it at the top of the list for later, and **Save as piece** makes it a piece of its own.
+- Ideas are named by instrument, date and time (`Yamaha C5 12/28 3:45pm`), and grouped by session, newest first. Double-click one to rename it.
+- A session that nothing was used from says **would clear** once it's over a day old and you've played more than once since. Nothing is cleared by itself yet.
+- Ideas you kept before are at the bottom.
 
-Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
+## Tracks
 
-## Pieces
-
-**Piece…** beside an idea starts a piece with it, saves it as one for later, or keeps it with a piece you
-have. **New piece** (in Ideas) starts an empty one.
+Putting the first idea on a track starts a piece. It saves itself, under **Pieces**.
 
 - **Four tracks**, each a piano roll with one instrument, mute, solo and volume. The first idea put on a track sets its instrument, and
   the list under its name changes it for the whole track.
-- **Put ideas on them** from the list on the right. Drag one to the track and place you want, or press **Add**: it goes at the playhead, on the
+- **Put ideas on them** from Scratch. Drag one to the track and place you want, or press **Add**: it goes at the playhead, on the
   track you've chosen (click its name), or else on the first empty one. Add never covers anything.
 - **One steady tempo**, from the first idea with a clear beat. Type another over it. **Follow my timing** bends the tempo as an idea was played instead.
 - **It begins at bar 1.** Put something before bar 1 and that becomes bar 1; everything else moves along.
-- **Play over it** and press **Add** (the Keep button, Enter, or your key or pedal): it goes in where you heard it. Played while the piece is
-  stopped, it's kept with the piece, in the list on the right, with anything you've taken off a track.
-- **Click an idea** to choose it. Drag it along or to another track, or use the arrow keys. Dropped on top of another it's a **version** of it, and one is heard at a time. **Layer** plays both.
+- **Play over it** and press **Add** (the round button, Enter, or your key or pedal): it goes in where you heard it. Looping, each time round is an idea of its own.
+  What you take off a track is kept with the piece, at the top of Scratch.
+- **Click an idea** to choose it. Drag it along or to another track, or use the arrow keys. Dropped on top of another, they **merge** into one with all the notes. Drag its edge to trim it.
+- An idea played on another instrument goes by the track's, and says so.
 - It plays through once. Drag along the bar numbers to choose a stretch to loop.
-- It saves itself in this browser. **Save** makes a file of it, and **Export** makes WAV and MIDI.
+- It saves itself in this browser. **Save** makes a file of it in a folder you choose once (or a zip in Downloads), and **Export** makes WAV and MIDI.
 
 A looped piece (below) has a **Tracks** button, which makes a copy of it here, takes and all.
 
-## Looping an idea
+## Looped pieces from before
 
-**Play over it** makes an idea a looped piece you're working on. It goes round, and the
-window stays until **Done**. A short idea loops without a gap for about three minutes; a long one
-gets a bar's rest before it comes round. Loop length, times round and how long each take lasts can
-all be changed.
+Pieces made before there were tracks open in their own window, under **Pieces**, and go round until **Done**. New ones aren't made this way.
+Loop length, times round and how long each take lasts can all be changed.
 
 Play over it as often as you like: a new take begins each time, and the last real one is chosen.
 **Merge takes** makes one more from all of them. Notes that don't collide all go in; where two
@@ -67,8 +60,7 @@ stays. **New track** (the Keep button, key or pedal) makes the chosen take a tra
 play next is another. A track keeps its other takes.
 
 Each track has a row: rename it, quantize it, silence it, choose another of its takes, or delete
-it. **+ New track** under them, or the Keep button, starts the next. The first thing you do makes
-it a piece of its own; the idea it came from stays on the shelf. **Save** keeps the piece to open
+it. **+ New track** under them, or the Keep button, starts the next. **Save** keeps the piece to open
 here again, and **Export** makes WAV or MIDI from it.
 
 **My timing** follows the first track, the conductor: the others, the metronome and quantizing all
@@ -91,9 +83,10 @@ Setup can also make the pedals stay down until they're pressed again.
 | `web/js/world/` | the lake, drawn two ways: painted (`lake.js`, `shaders.js`) and as a photograph (`photo.js`, `photo-shaders.js`). They share the weather (`moods.js`) and the willow and reeds (`plants.js`) |
 | `web/js/engine.js` | the instrument: live, and playing ideas back, in synthkit's AudioWorklet; rendered to audio in a worker (`web/engine/render.js`) only while saving |
 | `web/js/detail.js` | how richly to paint: four levels, or Auto |
-| `web/js/bar.js`, `strip.js` | what Keep shows, the same in every world |
+| `web/js/bar.js`, `strip.js` | the window for looped pieces from before |
 | `web/js/tempo.js` | the beat in free playing, and holding it steady (runs in `tempo-worker.js`) |
 | `web/js/timeline.js`, `pieces.js` | pieces: what they are, and playing, storing and exporting them |
+| `web/js/scratch.js`, `scratch-panel.js` | everything that's played, by session, and its list |
 | `web/js/workspace.js`, `roll.js` | the window for one, and its tracks |
 | `web/js/ideas.js`, `shelf.js`, `folder.js` | playing back, storing and saving ideas |
 | `web/js/input.js`, `main.js` | the ways to play, the page |
@@ -135,7 +128,7 @@ notes move to fit it) or a file brought in to compare. Compare draws what was ta
 drift and what for meant (`compare.js`). Played over, only the line stays. Playback has a
 second piano of its own, so playing over it can't cut its notes off.
 
-**Tracks**: play over an idea while it plays back, press Keep, and what you played is a
+**Tracks in the older looped window**: play over an idea while it plays back, press Keep, and what you played is a
 track of it, where you heard it, with the sound you used. Tracks share one display until you
 give one its own. Playback has two pianos at most (each takes 350 MB), so a third different
 sound borrows the second's while you listen; the saved audio gives every track its own.

@@ -54,7 +54,7 @@ test("zips open again, squeezed or not", async () => {
   const files = [["Ä b/piece.json", new TextEncoder().encode("{}".repeat(500))], ["Ä b/x.mid", new Uint8Array([1, 2, 3])]], back = await readZip(zipFile(files));
   assert.deepEqual(back.map(([n, b]) => [n, [...b]]), files.map(([n, b]) => [n, [...b]]));
 });
-test("names that a disk will take", () => { assert.equal(clean('a/b:c*"?  d.'), "a b c d"); assert.equal(clean("..."), "Idea"); });
+test("names that a disk will take", () => { assert.equal(clean('a/b:c*"?  d.'), "a b c d"); assert.equal(clean("..."), "Idea"); assert.equal(clean("Yamaha C5 12/28 3:45pm 2"), "Yamaha C5 12-28 3.45pm 2"); });
 test("tracks come back too, each with its own files", () => {
   const idea = { ...played(), layers: [{ name: "Knight", events: [[6, [0x90, 80, 70]], [7, [0x80, 80, 0]]], before: [], length: 7, sound: { name: "Knight", patch: { a: 1 } }, muted: true }] }, tempo = readTempo(slice(idea).events), files = filesOf(idea, tempo);
   assert.deepEqual(files.map(([n]) => n).filter((n) => n.endsWith(".mid")), ["Rain at 5 1 Felt.mid", `Rain at 5 1 Felt steady ${tempo.bpm} BPM.mid`, "Rain at 5 2 Knight.mid", `Rain at 5 2 Knight steady ${tempo.bpm} BPM.mid`]);

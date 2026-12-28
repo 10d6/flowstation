@@ -2,7 +2,7 @@
 // outline round each idea to choose it and drag it by, along its track or to
 // another. The bar numbers are above them. Heights are the same for all.
 import { h } from "./dom.js";
-import { audible, barName, colorNumber, conducts, heard, nameOf, notesIn } from "./timeline.js";
+import { audible, barName, colorNumber, conducts, heard, labelOf, nameOf, notesIn } from "./timeline.js";
 import { noteName } from "./phrases.js";
 
 // They differ in lightness as well as hue. More than four only come from older pieces.
@@ -14,9 +14,9 @@ export const GAP = 6, RULER = 26;
 
 export class Roll {
   // seek(beat), choose(id or null), track(id): an empty bit of one was clicked, moved(id, beat, track),
-  // stretch(from, to): bars dragged over
-  constructor({ seek, choose, track, moved, stretch }) {
-    Object.assign(this, { seek, choose, track, moved, stretch, piece: null, shown: new Map(), chosen: null, at: 0, dirty: true, slim: false, tall: 96 });
+  // trimmed(id, "from" or "to", beat), stretch(from, to): bars dragged over
+  constructor({ seek, choose, track, moved, trimmed, stretch }) {
+    Object.assign(this, { seek, choose, track, moved, trimmed, stretch, piece: null, shown: new Map(), chosen: null, at: 0, dirty: true, slim: false, tall: 96 });
     this.view = { left: -2, ppb: 28 }; this.to = { ...this.view }; this.ranges = new Map();
     this.canvas = h("canvas"); this.blocks = h("div", { className: "ideas" }); this.head = h("i", { className: "at" }); this.drop = h("i", { className: "drop", hidden: true });
     this.numbers = h("canvas"); this.mark2 = h("i", { className: "at" }); this.ruler = h("div", { className: "ruler", title: "Click to play from there, or drag across to loop a stretch" }, this.numbers, this.mark2);
@@ -38,7 +38,7 @@ export class Roll {
       const notes = notesIn(i, piece), v = heard(i), was = this.shown.get(i.id), s = was || this.block(i), lane = Math.max(0, piece.parts.findIndex((p) => p.id === i.part)), part = piece.parts[lane]; gone.delete(i.id);
       Object.assign(s, { item: i, notes, to: i.at, lane, part, color: colorOf(piece, i.part), q: notes.length ? Math.min(...notes.map((n) => n.q)) : 0, e: Math.max(0.5, ...notes.map((n) => n.e)) }); if (!was) s.y = lane;
       const lead = !piece.steady && conducts(piece, i), many = i.versions.length > 1 ? `, ${i.versions.indexOf(v) + 1} of ${i.versions.length}` : "";
-      s.label.textContent = `${v.name}${many}${lead ? " · followed" : ""}`; s.el.setAttribute("aria-label", `${v.name}${many}, on ${nameOf(piece, part)}${lead ? ", followed" : ""}`); s.el.style.setProperty("--part", s.color);
+      s.label.textContent = `${labelOf(v).replace(`${v.sound?.name} `, "")}${many}${lead ? " · followed" : ""}`; s.el.setAttribute("aria-label", `${labelOf(v)}${many}, on ${nameOf(piece, part)}${lead ? ", followed" : ""}`); s.el.style.setProperty("--part", s.color);
     }
     for (const id of gone) { this.shown.get(id).el.remove(); this.shown.delete(id); if (this.chosen === id) this.chosen = null; }
     // Each track shows the notes that are on it, and a few to spare.
@@ -54,12 +54,14 @@ export class Roll {
     this.mark();
   }
   block(item) {
-    const label = h("span"), el = h("button", { type: "button", className: "idea" }, label), s = { id: item.id, el, label, at: item.at };
+    const label = h("span"), el = h("button", { type: "button", className: "idea" }, label, h("i", { className: "end from", title: "Drag to change where it starts" }), h("i", { className: "end to", title: "Drag to change where it ends" })), s = { id: item.id, el, label, at: item.at };
     el.addEventListener("focus", () => { if (el.matches(":focus-visible")) this.pick(item.id); });
     this.blocks.append(el); this.shown.set(item.id, s); return s;
   }
   pick(id) { if (this.chosen === id) return; this.chosen = id; this.mark(); this.choose(id); }
   mark() { for (const [id, s] of this.shown) s.el.setAttribute("aria-pressed", String(id === this.chosen)); this.dirty = true; }
+  // A few words on an idea, for a moment.
+  tell(id, text) { this.tip?.el.remove(); const el = h("em", { className: "told", role: "status" }, text), tip = (this.tip = { id, el }); this.el.append(el); this.dirty = true; setTimeout(() => { el.remove(); if (this.tip === tip) this.tip = null; }, 5000); }
   size(tall) { this.tall = tall; if (this.piece) this.el.style.height = `${this.height}px`; this.dirty = true; }
   // Everything moved along by some beats: so does what's in view, and nothing seems to move but the numbers.
   shift(by) { this.view.left += by; this.to.left += by; for (const s of this.shown.values()) { s.at += by; s.to += by; } this.dirty = true; }
@@ -85,30 +87,34 @@ export class Roll {
   setHead(q) { this.at = q; this.head.style.transform = this.mark2.style.transform = `translateX(${this.x(q)}px)`; }
   // Where something dragged in would go: { at, part }, or null.
   aim(e) {
-    const b = this.el.getBoundingClientRect(), on = !!e && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; this.drop.hidden = !on; if (!on) { this.hold = null; return null; }
-    const at = Math.round(this.beat(e)), lane = this.lane(e); this.drop.style.transform = `translate(${this.x(at)}px, ${this.top(lane)}px)`; this.drop.style.height = `${this.tall}px`; this.drop.style.setProperty("--part", colorOf(this.piece, this.piece.parts[lane].id)); this.hold = { e, fn: () => this.aim(e) };
+    const b = this.el.getBoundingClientRect(), on = !!e && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; this.drop.hidden = !on; if (!on) { this.hold = null; this.deep = false; return null; }
+    // Coming in over an edge isn't being held at it.
+    this.deep ||= e.clientX > b.left + 60 && e.clientX < b.right - 60;
+    const at = Math.round(this.beat(e)), lane = this.lane(e); this.drop.style.transform = `translate(${this.x(at)}px, ${this.top(lane)}px)`; this.drop.style.height = `${this.tall}px`; this.drop.style.setProperty("--part", colorOf(this.piece, this.piece.parts[lane].id)); this.hold = this.deep ? { e, fn: () => this.aim(e) } : null;
     return { at, part: this.piece.parts[lane].id };
   }
 
   pointing() {
-    let what = null, x = 0, y = 0, from = 0, s = null, was = 0;
+    let what = null, x = 0, y = 0, from = 0, s = null, was = 0, end = null;
     const down = (e) => {
       if (e.button) return;
       const id = [...this.shown.values()].find((o) => o.el === e.target.closest?.(".idea"))?.id; x = e.clientX; y = e.clientY; from = this.beat(e); was = this.view.left; s = id ? this.shown.get(id) : null;
-      what = s ? "idea" : e.currentTarget === this.ruler ? "ruler" : "back";
+      end = s && e.target.classList.contains("end") ? (e.target.classList.contains("to") ? "to" : "from") : null; what = end ? "end" : s ? "idea" : e.currentTarget === this.ruler ? "ruler" : "back";
       if (s) { this.pick(id); s.el.focus({ preventScroll: true, focusVisible: false }); } e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
     };
     const go = (e) => {
       if (!what || (!this.busy && Math.hypot(e.clientX - x, what === "idea" ? e.clientY - y : 0) < 5)) return;
       this.busy = true; this.dirty = true;
       if (what === "idea") { const to = () => { if (s) { s.to = s.item.at + Math.round(this.beat(e) - from); s.lane = this.lane(e); s.el.classList.add("held"); } this.dirty = true; }; to(); this.hold = { e, fn: to }; }
+      if (what === "end") s.cut = { end, q: this.beat(e) };
       if (what === "back") this.view.left = this.to.left = was - (e.clientX - x) / this.view.ppb;
       if (what === "ruler") this.sweep = this.bars(from, this.beat(e));
     };
     const up = (ok) => (e) => {
       if (!what) return;
-      const w = what, o = s, busy = this.busy, swept = this.sweep; what = null; s = null; this.sweep = this.hold = null; this.busy = false; this.dirty = true; o?.el.classList.remove("held");
+      const w = what, o = s, busy = this.busy, swept = this.sweep, cut = o?.cut; if (o) o.cut = null; what = null; s = null; this.sweep = this.hold = null; this.busy = false; this.dirty = true; o?.el.classList.remove("held");
       if (!busy) { if (ok && w === "ruler") this.seek(Math.max(0, Math.round(this.beat(e)))); if (ok && w === "back") { this.pick(null); this.track(this.piece.parts[this.lane(e)].id); } return; }
+      if (w === "end") { if (ok && cut) this.trimmed(o.item.id, cut.end, cut.q); return; }
       const part = o && this.piece.parts[o.lane]?.id;
       if (ok && o && (o.to !== o.item.at || part !== o.item.part)) this.moved(o.item.id, o.to, part); else if (o) { o.to = o.item.at; o.lane = this.piece.parts.indexOf(o.part); }
       if (ok && w === "ruler") this.stretch(...swept);
@@ -152,9 +158,11 @@ export class Roll {
     }
     for (const s of this.shown.values()) {
       const top = this.top(s.y), row = this.row(s.lo, s.hi), tall = this.slim ? 2 : Math.max(2.5, Math.min(11, row * 0.8)), off = !audible(p, s.part); g.fillStyle = s.color;
-      for (const n of s.notes) { const x = this.x(s.at + n.q), e = this.x(s.at + n.e); if (e < 0 || x > w) continue; g.globalAlpha = (off ? 0.22 : 0.6 + n.v / 320) * (this.slim && off ? 0 : 1); g.beginPath(); g.roundRect(x, top + this.y(n.n, s.lo, s.hi) - tall / 2, Math.max(2.5, e - x - 0.5), tall, tall / 2); g.fill(); }
-      const a = this.x(s.at + s.q), b = this.x(s.at + s.e); Object.assign(s.el.style, { transform: `translate(${a - 3}px, ${top + 2}px)`, width: `${Math.max(16, b - a + 6)}px`, height: `${this.tall - 4}px` });
+      for (const n of s.notes) { const x = this.x(s.at + n.q), e = this.x(s.at + n.e); if (e < 0 || x > w) continue; const out = s.cut && (s.cut.end === "from" ? s.at + n.q < s.cut.q - 0.12 : s.at + n.q > s.cut.q); g.globalAlpha = (off || out ? 0.22 : 0.6 + n.v / 320) * (this.slim && off ? 0 : 1); g.beginPath(); g.roundRect(x, top + this.y(n.n, s.lo, s.hi) - tall / 2, Math.max(2.5, e - x - 0.5), tall, tall / 2); g.fill(); }
+      let a = this.x(s.at + s.q), b = this.x(s.at + s.e); if (s.cut?.end === "from") a = Math.min(b - 12, this.x(s.cut.q)); if (s.cut?.end === "to") b = Math.max(a + 12, this.x(s.cut.q)); Object.assign(s.el.style, { transform: `translate(${a - 3}px, ${top + 2}px)`, width: `${Math.max(16, b - a + 6)}px`, height: `${this.tall - 4}px` });
     }
+    // It stays in sight, wherever the idea is.
+    if (this.tip) { const s = this.shown.get(this.tip.id), el = this.tip.el; if (!s) el.hidden = true; else el.style.translate = `${Math.max(6, Math.min(w - el.offsetWidth - 6, this.x(s.at + s.q) + 2))}px ${this.top(s.y) + this.tall - el.offsetHeight - 8}px`; }
     // The names of the notes that are used, where the rows are tall enough.
     if (!this.slim) p.parts.forEach((part, k) => {
       const l = this.ranges.get(part.id); if (!this.used[k]?.size || !l || this.row(...l) < 10) return; g.font = font(11); g.textBaseline = "middle";

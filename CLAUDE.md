@@ -7,7 +7,7 @@ PRs. README.md says what it does and how it's put together.
 
 **docs/DESIGN.md is where it's going**: the workspace for developing ideas, decided
 and being built step by step. It was revised on 28 December 2026: four ordinary piano roll tracks, a chord track and scratch, familiar unless
-there's a reason. The four tracks are there; scratch is next. Read it before designing or building anything for pieces, tracks,
+there's a reason. The four tracks and scratch are there; chords are next. The older looped window (`bar.js`, `loop.js`) only opens looped pieces from before, and is to be taken out. Read it before designing or building anything for pieces, tracks,
 chords or the timeline. The rules below marked *today* describe what's there now,
 and hold until the part of the design that replaces them is built; that PR updates
 them.
@@ -43,8 +43,9 @@ them.
   quantises: only beats move. If the beat isn't clear, say so rather than guess.
 - A piece (`timeline.js`) has four tracks, always, with one instrument each, and places in beats from bar 1. What's put before bar 1 becomes bar 1 (`begin`, called by `pieces.touch`).
   It has one steady tempo (`tempo`), or it follows one idea's timing (`steady: false`, `conductor`). Pieces from before there was a `tempo` go on sounding as they did.
-  Its timing is kept in the piece, so taking that idea off changes nothing. Add never covers anything; only dropping an idea on another makes it a version. Changes go through `pieces.touch`. It's played from audio rendered in the background, never
+  Its timing is kept in the piece, so taking that idea off changes nothing. Add never covers anything; dropping an idea on another merges them. Changes go through `pieces.touch`. It's played from audio rendered in the background, never
   from another live piano.
+- Everything played goes to scratch (`scratch.js`) as each phrase ends, stored once, in a database of its own. On a track it's a copy. Names are `nameFor`'s. Nothing is cleared by itself yet: `due` only says what would be.
 - **Previews share the browser's storage with the live page.** Never raise the version of the `flowstation` database, change what's in it, or clear anything of someone's from a preview.
 - *Today*, for looped pieces: with My timing the first track is the conductor: the grid, the metronome and the other tracks follow its beats
   as it was played. Steady has no conductor. Deleting the first track only hides it; its beats still count.
@@ -55,7 +56,7 @@ them.
   a late one. It only has the past to go by; `tempo.js` reads a whole idea afterwards. Tune one without the other.
   Following (`readings.js`) weighs many readings of the notes. Judge changes on uneven, amateur playing and on
   ritards, not only on even tunes: what suits a machine's timing does worst for a person's.
-- *Today:* tracks are called after their instrument, the first one too. Ideas are the instrument's name, "Idea" and a number.
+- Tracks are called after their instrument, unless they've been given a name (`nameOf`).
 - Quantizing (`quantize.js`) is only ever asked for, and is a setting beside the notes (`quant`), applied as
   they're played, shown or written out. The notes themselves are never changed.
   An early note belongs to the beat it was meant for, also across the loop's seam and an area's edge.
@@ -71,7 +72,7 @@ them.
 - A take or an idea starts with the pedals as they stood, even if they went down before it.
 - `piece.json` holds everything needed to open a piece again, notes and all. Add to it; never drop or rename a
   field, and go on reading old ones. Opening never replaces an idea that differs.
-- `phrases.js`, `loop.js`, `timeline.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
+- `phrases.js`, `loop.js`, `timeline.js`, `scratch.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
 - The instrument is used as built: worklet and wasi.js come from the piano's own
   pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 - New scenery goes in at every level of detail (`LEVELS` in lake.js

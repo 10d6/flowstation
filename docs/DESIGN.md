@@ -104,7 +104,8 @@ what's in it, quick to hear and quick to tidy.
 - It's always recording, whatever instrument is chosen. Pauses make the boundaries between ideas, as today. The newest is at the top.
 - **There's no Keep.** Nothing needs saving from scratch; it's there already.
 - Played while a piece is playing, an idea **remembers its spot**, and says so ("at bar 5").
-- Proposed: while a stretch loops, each time round is an idea of its own, with the same spot.
+- While a stretch loops, each time round is an idea of its own, with the same spot.
+- With the window closed, the round button, Enter and the key or pedal open it. Space hears what was just played.
 
 **Names**
 
@@ -118,12 +119,12 @@ what's in it, quick to hear and quick to tidy.
 - **Hear it**: click it. That also shows its buttons. The arrow keys go to the next, so a session can be gone through quickly.
 - **Put it on a track**: drag it to the track and the place you want, or press **Add**. One that remembers its spot goes exactly there; another goes to the playhead. Enter, and a key or pedal of the person's choosing,
   add what was just played.
-- **Remove it**: the × on it, or Delete. It goes at once, without a question, and Undo brings it back. Proposed: several can be chosen (Shift-click) and removed together.
+- **Remove it**: the × on it, or Delete. It goes at once, without a question, and Undo brings it back. Several can be chosen (Shift or Ctrl with a click) and removed together.
 - **Clear a session**: from its heading. That asks first.
 - **Save it as a piece** for later, without starting work on it.
 - **Keep it with the piece**: for alternates, and things whose use isn't known yet. They're in a group of their own at the top of scratch while that piece is open.
 
-Putting an idea on a track makes a copy. Removing it from scratch never touches what's on a track, nor the other way round. An idea that's on a track says so, so it's clear what's been used.
+Putting an idea on a track makes a copy, which has no more to do with the one in scratch. Removing it from scratch never touches what's on a track, nor the other way round. An idea that's on a track says so, so it's clear what's been used.
 
 **Which track Add uses**: the one that's chosen, or the first empty one if none is. Proposed: if the chosen one has something at that spot, the first empty one too, and if none is empty
 the app asks for a track to be chosen. Add never covers something; only dropping an idea there does.
@@ -133,8 +134,8 @@ the app asks for a track to be chosen. Add never covers something; only dropping
 Scratch is a list of sessions by date, newest first, each with its ideas by date, newest first.
 
 - A session begins when the app is opened, when a piece is started, and when a piece is opened or closed. One with nothing played in it isn't listed.
-- Its heading is its date and time, and the piece that was open if there was one: **Monday, December 28, 2026, 3:41pm · Piece 2**. The year is here, since names leave it out.
-- The current session is open; earlier ones are closed up to their headings, and open with a click. All of them can be reached whatever piece is open.
+- Its heading is its date and time, and the piece that was open if there was one: **Dec 28, 3:41pm · Piece 2**. Hovering shows the whole date, with the year.
+- The sessions since the app was opened are open; earlier ones are closed up to their headings, and open with a click. All of them can be reached whatever piece is open.
 - **Unused sessions are cleared in time.** One goes when nothing in it was used, more than a day has passed since it was recorded, *and* the app has been used
   more than once since. Opening the page without playing doesn't count as using it.
 - Adding an idea to a piece, keeping it with one, saving it as one, renaming it and exporting it all count as using it, and keep its whole session.
@@ -148,7 +149,10 @@ Four, each a horizontal piano roll with its own range of notes.
 - A track is called after its instrument, or *Track 3* while it's empty, and can be renamed.
 - **Mute, solo and volume.** There's no other mixing.
 - **Clicking a note chooses its whole idea**, to move, copy, transform or take off. An idea moves along its track and to another one, by dragging. It lands on a beat.
-- **Dropping one on top of another** makes it a version of it: one is heard at a time ([below](#copies-and-versions)).
+- **Dropping one on top of another merges them** into one idea with every note of both, going by the beats of the one that was there. Where both play the same key it's struck again, and a pedal is down while either has it down.
+  How to handle notes that overlap is for later.
+- **Dragging an idea's edge** trims it, to the nearest note. What's trimmed is still there.
+- **An idea from another instrument** goes by the track's, and says so for a moment on the idea: *Switching to this track's instrument: Felt Piano*.
 - **Chords light up** in all four tracks, for as long as each lasts, and the scale shows as lighter rows.
 - **There's no editing of single notes**, for now.
 - Each track has a color of its own, so the lines over the scenery can be told apart.
@@ -270,7 +274,7 @@ Not in the mockup yet: mock it up first.
 - **Copies never change when the original does**, nor the other way round. A copy keeps its transformations, which can then be changed on their own.
 - It remembers what it came from. That's for showing where it came from, not for updating it.
 
-**Versions**
+**Versions** (made by asking for one; dropping an idea on another merges them)
 
 - An idea can have several, in the same place, one of them heard. They're the person's own work: copies, transformations, or new playing. The app doesn't write any.
 - **Switching is instant and doesn't stop playback**, from the same point.
@@ -387,7 +391,7 @@ session   { id, began, piece?, ideas }               in scratch, not in a piece
 Each is a PR of its own against `main`, playable from its preview.
 
 1. **Four tracks.** *Built.* They replace the combo track, with a track's instrument, the steady tempo and a piece that begins at bar 1.
-2. **Scratch and sessions.** New names, removing, sessions by date. Keep and the looped window go. At first the headings only say what *would* be cleared; clearing is turned on once that has been used a while.
+2. **Scratch and sessions.** *Built, except clearing, and taking out the looped window's code.* New names, removing, sessions by date. Keep and the looped window go. At first the headings only say what *would* be cleared; clearing is turned on once that has been used a while.
 3. **Key, chord track and finding chords.**
 4. **Copies and versions.** Mock up first.
 5. **Transformations.** Transpose, octave, flip, reverse and snap to chords, then change mode and stretch.
@@ -409,7 +413,9 @@ the composer copies a theme, makes one minor, one half speed, and hears the mood
 | Where does scratch go? | Beside the tracks |
 | Which track does Add use? | A chosen one, or else the first empty one. Dragging goes wherever it's dropped |
 | Now that removing is easy, are old sessions still cleared? | Yes, for now |
-| Do versions stay? Does playing still hide the window? | Yes to both |
+| Does playing still hide the window? | Yes |
+| What happens when an idea is dropped on another? | They merge, keeping all the notes. Once on a track, ideas needn't stay separate or linked to scratch |
+| What if an idea was played on another instrument than the track's? | It goes by the track's, and says so |
 | Can one wrong note be fixed? | Not for now |
 | Do unheard versions show? | No |
 | Do chords come along when a melody is copied? | No, it copies alone |
