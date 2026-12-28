@@ -1,4 +1,4 @@
-// A piece on a timeline, in headless Chromium: ideas are placed, moved and
+// A piece on its four tracks, in headless Chromium: ideas are placed, moved and
 // heard where they should be, one conducts, and it's saved and opened again.
 //   node tests/timeline.cjs [dist] [test-out]
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert/strict");
@@ -10,9 +10,10 @@ const files = new Map(fs.readdirSync(dist, { recursive: true, withFileTypes: tru
 files.set("/preview/", path.join(dist, "index.html"));
 const server = http.createServer((q, r) => { const f = files.get(q.url.split("?")[0]); if (!f) return r.writeHead(404).end(); r.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }).end(fs.readFileSync(f)); });
 const step = (s) => console.log("·", s), near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m}: ${a}, not ${b}`);
+let browser;
 (async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const exe = "/opt/pw-browsers/chromium", browser = await pw.chromium.launch({ ...(fs.existsSync(exe) ? { executablePath: exe } : { channel: "chromium" }), args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=user-gesture-required"] });
+  const exe = "/opt/pw-browsers/chromium"; browser = await pw.chromium.launch({ ...(fs.existsSync(exe) ? { executablePath: exe } : { channel: "chromium" }), args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=user-gesture-required"] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, acceptDownloads: true }), errors = [];
   page.on("pageerror", (e) => { errors.push(e.message); console.error(e.stack); }); page.on("console", (m) => { if (m.type() === "error" && !/favicon/.test(m.text())) errors.push(m.text()); });
   await page.addInitScript(() => {
@@ -44,77 +45,97 @@ const step = (s) => console.log("·", s), near = (a, b, e, m) => assert.ok(Math.
   assert.equal(await page.locator("#bar").isVisible(), false); await page.screenshot({ path: path.join(out, "t2-empty.png") }); assert.equal(await W(() => window.flowstation.pieces.list.length), 1, "an empty one isn't kept");
   await page.getByRole("button", { name: "Add Theme at bar 1" }).click(); await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 1);
   await page.getByRole("button", { name: "Add Low line at bar 1" }).click(); await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 2);
-  let got = await W(() => { const p = window.flowstation.work.piece; return { parts: p.parts.map((x) => x.name), leads: p.conductor.id === p.placed[0].id, times: p.placed[1].versions[0].times, bpm: p.conductor.bpm }; });
-  assert.deepEqual([got.parts, got.leads, got.times], [["Melody", "Bass"], true, 2]);
-  step(`the first conducts (${Math.round(got.bpm)} BPM), and one read at half speed is counted again`);
+  const names = () => W(async () => { const T = await import(new URL(document.querySelector("script[type=module]").src.replace("main.js", "timeline.js"))), p = window.flowstation.work.piece; return p.parts.map((x) => T.nameOf(p, x)); }), P = () => W(() => { const p = window.flowstation.work.piece, on = (id) => p.parts.findIndex((x) => x.id === id) + 1; return { tempo: p.tempo, steady: p.steady, aside: p.aside.map((i) => i.versions[0].name), placed: p.placed.map((i) => [i.versions[0].name, on(i.part), i.at, i.versions.length]) }; });
+  const C5 = await W(() => window.flowstation.tracker.sound.name); assert.deepEqual(await names(), [C5, `${C5} 2`, "Track 3", "Track 4"]);
+  let got = await P(); assert.deepEqual(got.placed, [["Theme", 1, 0, 1], ["Low line", 2, 0, 1]]); assert.equal(got.steady, true); assert.equal(await W(() => window.flowstation.work.piece.placed[1].versions[0].times), 2);
+  step(`Add fills the first empty track; the first idea sets the tempo (${got.tempo} BPM), and one read at half speed is counted again`);
 
-  // Dragged up from the tray, to before bar 1.
-  for (let k = 0; k < 2; k++) await page.getByRole("button", { name: "Zoom out" }).click();
+  // Dragged across from the list, to a track, before bar 1.
+  for (let k = 0; k < 3; k++) await page.getByRole("button", { name: "Zoom out" }).click();
   // The view eases to where it's going, and takes longer on a slow machine. Nothing's measured until it's there.
-  const still = () => page.waitForFunction(() => { const r = window.flowstation.work.roll; return Object.keys(r.to).every((k) => r.view[k] === r.to[k]) && [...r.shown.values()].every((s) => s.at === s.to); }, null, { timeout: 30000 }); await still();
-  const chip = page.locator(".chip", { hasText: "Answer" }).locator(".lift"), a = await chip.boundingBox(), roll = await page.locator(".roll").boundingBox(), spot = await W(() => window.flowstation.work.roll.x(-8));
-  await page.mouse.move(a.x + 20, a.y + 10); await page.mouse.down(); await page.mouse.move(a.x + 40, a.y - 60, { steps: 4 }); await page.mouse.move(roll.x + spot, roll.y + 80, { steps: 5 }); await page.screenshot({ path: path.join(out, "t3-dragging.png") }); await page.mouse.up();
-  await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 3); assert.equal(await W(() => window.flowstation.work.piece.placed[2].at), -8);
+  const still = () => page.waitForFunction(() => { const r = window.flowstation.work.roll; return Object.keys(r.to).every((k) => r.view[k] === r.to[k]) && [...r.shown.values()].every((s) => s.at === s.to && s.y === s.lane); }, null, { timeout: 30000 }); await still();
+  const drag = async (name, beat, lane, pic) => { const el = page.locator(".row", { hasText: name }).first().locator(".lift"), a = await el.boundingBox(), roll = await page.locator(".roll").boundingBox(), o = await W(([q, l]) => { const r = window.flowstation.work.roll; return [r.x(q), r.top(l) + r.tall / 2]; }, [beat, lane]); await page.mouse.move(a.x + 20, a.y + 10); await page.mouse.down(); await page.mouse.move(a.x - 40, a.y + 20, { steps: 4 }); await page.mouse.move(roll.x + o[0], roll.y + o[1], { steps: 5 }); if (pic) await page.screenshot({ path: path.join(out, pic) }); await page.mouse.up(); await page.waitForTimeout(100); };
+  await drag("Answer", -8, 2, "t3-dragging.png");
+  await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 3); assert.deepEqual((await P()).placed, [["Theme", 1, 8, 1], ["Low line", 2, 8, 1], ["Answer", 3, 0, 1]], "what was put before bar 1 is bar 1 now");
+  await page.keyboard.press("Control+z"); assert.deepEqual((await P()).placed.map((x) => x[2]), [0, 0], "and that's undone in one go"); await page.keyboard.press("Control+Shift+z"); assert.equal((await P()).placed.length, 3);
   await settled(); await page.getByRole("button", { name: "Fit" }).click(); await still(); await page.screenshot({ path: path.join(out, "t4-placed.png") });
   await page.waitForFunction(() => !window.flowstation.pieces.rendering); assert.equal(await W(() => window.flowstation.engine.worker), null, "the renderer goes away once everything's ready");
-  step("dragged in, before bar 1");
+  step("dragged onto a track before bar 1, everything else moves along");
 
-  await page.keyboard.press("Escape"); await page.keyboard.press("Shift+Space"); await page.waitForFunction(() => window.flowstation.pieces.playing); assert.equal(await W(() => window.flowstation.pieces.playing.started), -8);
+  await page.keyboard.press("Escape"); await page.keyboard.press("Shift+Space"); await page.waitForFunction(() => window.flowstation.pieces.playing); assert.ok(Math.abs(await W(() => window.flowstation.pieces.playing.started)) < 0.1);
   let loud = 0; for (let k = 0; k < 20 && loud < 0.01; k++) { await page.waitForTimeout(100); loud = await W(() => window.peak()); } assert.ok(loud > 0.01, `it's heard (${loud})`);
-  got = await W(async () => { const w = window.flowstation, wait = (ms) => new Promise((r) => setTimeout(r, ms)), mute = () => document.querySelector('[aria-label="Mute Melody"]').click(); w.work.go(-8); while (!(w.pieces.playing && w.pieces.beat > -7.6)) await wait(10); const on = window.peak(); mute(); await wait(500); const off = window.peak(), at = w.pieces.beat; mute(); await wait(400); return { on, off, at, back: window.peak() }; });
-  assert.ok(got.at < -0.5 && got.on > 0.01 && got.off < got.on * 0.1 && got.back > 0.01, JSON.stringify(got));
-  step(`it plays from the first thing there (peak ${loud.toFixed(2)}); a part is muted at once`);
+  got = await W(async (name) => { const w = window.flowstation, wait = (ms) => new Promise((r) => setTimeout(r, ms)), mute = () => document.querySelector(`[aria-label="Mute ${name}"]`).click(); w.work.go(0); while (!(w.pieces.playing && w.pieces.beat > 0.4)) await wait(10); const on = window.peak(); mute(); await wait(500); const off = window.peak(), at = w.pieces.beat; mute(); await wait(400); return { on, off, at, back: window.peak() }; }, `${C5} 3`);
+  assert.ok(got.at < 7.5 && got.on > 0.01 && got.off < got.on * 0.1 && got.back > 0.01, JSON.stringify(got));
+  step(`it plays from bar 1 (peak ${loud.toFixed(2)}); a track is muted at once`);
 
   // What's played over it lands where it was heard.
-  await W(() => { const w = window.flowstation; w.work.go(0); }); await page.waitForFunction(() => window.flowstation.pieces.playing && window.flowstation.pieces.beat > 0.5);
+  await W(() => { const w = window.flowstation; w.work.go(8); }); await page.waitForFunction(() => window.flowstation.pieces.playing && window.flowstation.pieces.beat > 8.5);
   // What puts the page back while it's played over, if anything does.
   await W(() => { const l = document.body.classList, was = l.remove.bind(l); window.put = []; l.remove = (...c) => { if (c.includes("playing") && l.contains("playing")) window.put.push(`${new Error().stack.split("\n").slice(2, 5).map((x) => x.trim()).join(" < ")} ${window.event ? `${window.event.type} ${window.event.movementX},${window.event.movementY} trusted ${window.event.isTrusted}` : ""} at beat ${window.flowstation.pieces.beat}`); was(...c); }; });
-  const struck = await W(async () => { const f = window.flowstation, P = f.pieces, heard = []; for (const q of [2, 3, 4, 5]) { while (P.beat < q) await new Promise((r) => setTimeout(r, 2)); heard.push(P.plan.clock.beat(f.engine.ctx.currentTime - P.late - P.playing.base)); sendMidi(0x90, 84 + q, 90); await new Promise((r) => setTimeout(r, 150)); sendMidi(0x80, 84 + q, 60); } return heard; });
+  const struck = await W(async () => { const f = window.flowstation, P = f.pieces, heard = []; for (const q of [10, 11, 12, 13]) { while (P.beat < q) await new Promise((r) => setTimeout(r, 2)); heard.push(P.plan.clock.beat(f.engine.ctx.currentTime - P.late - P.playing.base)); sendMidi(0x90, 76 + q, 90); await new Promise((r) => setTimeout(r, 150)); sendMidi(0x80, 76 + q, 60); } return heard; });
   // Looked at before the picture is taken: that can take longer than the six seconds until the page comes back by itself.
   got = await W(() => [document.body.classList.contains("playing"), window.put]); assert.ok(got[0], `the page stays away: ${got[1].join("; ")}`);
   await page.waitForTimeout(700); await page.screenshot({ path: path.join(out, "t5-played-over.png") });
-  await page.keyboard.press("Enter"); await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 4 || window.flowstation.work.piece.placed.some((i) => i.versions.length > 1), null, { timeout: 15000 });
-  got = await W(() => { const w = window.flowstation.work, s = [...w.roll.shown.values()].find((x) => x.notes.some((n) => n.n === 86)); return s.notes.map((n) => s.item.at + n.q); }); got.forEach((q, k) => near(q, struck[k], 0.08, "it lands where it was heard"));
+  await page.keyboard.press("Enter"); await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 4, null, { timeout: 15000 });
+  got = await W(() => { const w = window.flowstation.work, s = [...w.roll.shown.values()].find((x) => x.notes.some((n) => n.n === 86)); return s.notes.map((n) => s.item.at + n.q); }); got.forEach((q, k) => near(q, struck[k], 0.08, "it lands where it was heard")); assert.equal((await P()).placed[3][1], 4);
   step(`played over it, it lands where it was heard (${got.map((q) => q.toFixed(2)).join(", ")})`);
 
   // Moving, undoing, setting aside.
   await W(() => window.flowstation.pieces.stop()); await page.waitForTimeout(100);
   await page.locator(".idea", { hasText: "Low line" }).click(); const at = await W(() => window.flowstation.work.chosen.at); await page.keyboard.press("ArrowRight"); await page.keyboard.press("Shift+ArrowRight"); assert.equal(await W(() => window.flowstation.work.chosen.at), at + 5);
-  await page.keyboard.press("Control+z"); assert.equal(await W(() => window.flowstation.work.piece.placed.find((i) => i.versions[0].name === "Low line").at), at);
+  const low = () => W(() => window.flowstation.work.piece.placed.find((i) => i.versions[0].name === "Low line").at);
+  await page.keyboard.press("Control+z"); if ((await low()) !== at) await page.keyboard.press("Control+z");   // one step if they were pressed close together, or else two
+  assert.equal(await low(), at);
   await page.locator(".idea", { hasText: "Low line" }).click(); await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, "t6-chosen.png") });
-  await page.keyboard.press("Delete"); assert.deepEqual(await W(() => { const p = window.flowstation.work.piece; return [p.aside.length, p.parts.some((x) => x.name === "Bass")]; }), [1, false]); await page.screenshot({ path: path.join(out, "t7-aside.png") });
-  await page.getByRole("button", { name: /^Add Low line/ }).first().click(); await page.waitForFunction(() => window.flowstation.work.piece.aside.length === 0);
-  step("moved by keys, undone, set aside and put back");
+  await page.keyboard.press("Delete"); got = await P(); assert.deepEqual(got.aside, ["Low line"]); assert.equal((await names())[1], "Track 2"); await page.screenshot({ path: path.join(out, "t7-aside.png") });
+  await page.getByRole("button", { name: /^Add Low line/ }).first().click(); await page.waitForFunction(() => window.flowstation.work.piece.aside.length === 0); assert.equal((await P()).placed.at(-1)[1], 2);
+  step("moved by keys, undone, taken off and put back");
+
+  // A chosen track; one with something there; and on top of another.
+  await W(() => window.flowstation.work.go(24)); await page.getByRole("button", { name: `Choose ${C5} 3` }).click(); await page.getByRole("button", { name: "Add Theme at bar 7" }).click(); await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 5); assert.deepEqual((await P()).placed.at(-1), ["Theme", 3, 24, 1], "Add uses the chosen track");
+  await page.getByRole("button", { name: "Add Answer at bar 7" }).click(); await page.waitForTimeout(300); assert.equal((await P()).placed.length, 5, "there's something there and no empty track, so it asks"); assert.match(await page.locator("#toast").textContent(), /something there already/);
+  await page.getByRole("button", { name: "Fit" }).click(); await still(); await drag("Answer", 24, 2); await page.waitForFunction(() => window.flowstation.work.piece.placed.some((i) => i.versions.length === 2)); assert.equal((await P()).placed.length, 5); await page.waitForTimeout(300); await page.screenshot({ path: path.join(out, "t11-version.png") });
+  // Along to another track with the mouse.
+  const from = await page.locator(".idea", { hasText: "2 of 2" }).boundingBox(); await page.mouse.move(from.x + 30, from.y + 40); await page.mouse.down(); await page.mouse.move(from.x + 32, from.y + 100, { steps: 4 }); await page.mouse.move(from.x + 30, from.y + 142, { steps: 4 }); await page.mouse.up(); assert.deepEqual((await P()).placed.find((x) => x[3] === 2).slice(1, 3), [4, 24]); await page.keyboard.press("ArrowUp"); assert.equal((await P()).placed.find((x) => x[3] === 2)[1], 3);
+  await page.keyboard.press("Delete"); await page.keyboard.press("Escape");
+  step("a chosen track, room for nothing, and a version when dropped on top");
+
+  // One instrument for a track, and a typed tempo.
+  const sel = page.getByLabel(`Instrument of ${C5}`, { exact: true }); await sel.focus(); const other = await sel.locator("option").nth(3).textContent(); await sel.selectOption({ label: other }); assert.equal((await names())[0], other); await settled(); assert.ok(await W((n) => window.flowstation.pieces.plan.clips.some((c) => c.sound.name === n), other));
+  await page.getByLabel("Tempo in BPM").fill("120"); await page.keyboard.press("Enter"); assert.equal((await P()).tempo, 120); near(await W(() => window.flowstation.pieces.plan.clock.at(4)), 2, 1e-6, "four beats at 120"); await page.keyboard.press("Control+z"); assert.notEqual((await P()).tempo, 120); await settled();
+  step(`a whole track changes instrument (${other}), and the tempo can be typed`);
 
   // Played while it's stopped, it waits with the piece.
-  await W(async () => { for (const n of [60, 64, 67]) { sendMidi(0x90, n, 80); await new Promise((r) => setTimeout(r, 150)); sendMidi(0x80, n, 60); } }); await page.keyboard.press("Enter"); await page.waitForFunction(() => window.flowstation.work.piece.aside.length === 1, null, { timeout: 15000 });
-  await page.keyboard.press("Enter"); assert.equal(await W(() => window.flowstation.work.piece.aside.length), 1, "only once");
+  const kept = (await P()).aside.length;
+  await W(async () => { for (const n of [60, 64, 67]) { sendMidi(0x90, n, 80); await new Promise((r) => setTimeout(r, 150)); sendMidi(0x80, n, 60); } }); await page.keyboard.press("Enter"); await page.waitForFunction((n) => window.flowstation.work.piece.aside.length === n, kept + 1, { timeout: 15000 });
+  await page.keyboard.press("Enter"); assert.equal((await P()).aside.length, kept + 1, "only once");
   step("played while it's stopped, it waits with the piece until it has a place");
 
   // Going round, over the seam.
-  await W(() => { const w = window.flowstation.work; w.piece.region = { from: 0, to: 4, on: true }; w.did("the loop"); w.toggle(3); }); await page.waitForFunction(() => window.flowstation.pieces.playing && window.flowstation.pieces.beat < 2, null, { timeout: 15000 });
-  await page.waitForTimeout(300); assert.ok(await W(() => window.peak()) > 0.01); await W(() => window.flowstation.work.steady(true)); await page.waitForTimeout(150); assert.ok(await W(() => !!window.flowstation.pieces.playing), "My timing or Steady, without stopping");
+  await W(() => { const w = window.flowstation.work; w.piece.region = { from: 8, to: 12, on: true }; w.did("the loop"); w.toggle(11); }); await page.waitForFunction(() => window.flowstation.pieces.playing && window.flowstation.pieces.beat < 10, null, { timeout: 15000 });
+  await page.waitForTimeout(300); assert.ok(await W(() => window.peak()) > 0.01); await W(() => window.flowstation.work.steady(false)); await page.waitForTimeout(150); assert.ok(await W(() => !!window.flowstation.pieces.playing), "followed or steady, without stopping"); await W(() => window.flowstation.work.steady(true));
   await page.keyboard.press("Space"); assert.equal(await W(() => window.flowstation.pieces.playing), null); await page.waitForTimeout(400); assert.ok(await W(() => window.peak()) < 0.01, "stopped, it's quiet");
   step("a stretch goes round");
 
   // Files, and coming back.
   let wait = page.waitForEvent("download", { timeout: 120000 }); await W(() => window.flowstation.pieces.export(window.flowstation.work.piece, { mix: true, tracks: true, midi: true })); const zip = fs.readFileSync(await (await wait).path()); fs.writeFileSync(path.join(out, "piece.zip"), zip);
-  const { readZip, readMidi } = await import(require("url").pathToFileURL(path.resolve(__dirname, "../web/js/files.js")).href), l = await readZip(zip), names = l.map(([n]) => n.split("/").pop()); assert.equal(names.filter((n) => /\.mid$/.test(n)).length, await W(() => window.flowstation.work.piece.parts.length)); assert.ok(names.includes("piece.json"));
-  const wavs = l.filter(([n]) => /\.wav$/.test(n)); assert.equal(wavs.length, names.filter((n) => /\.mid$/.test(n)).length + 1); for (const [n, b] of wavs) { const v = new DataView(b.buffer, b.byteOffset); let top = 0; for (let k = 44; k + 3 <= b.length; k += 303) top = Math.max(top, Math.abs(v.getInt8(k + 2))); assert.ok(top > 1, `${n} has sound in it`); }
-  const m = readMidi(l.find(([n]) => /Melody.*\.mid$/.test(n))[1]); near(m.events.find(([, b]) => (b[0] & 0xf0) === 0x90)[0], 0, 0.02, "the files begin at the first bar with something in it");
+  const { readZip, readMidi } = await import(require("url").pathToFileURL(path.resolve(__dirname, "../web/js/files.js")).href), l = await readZip(zip), files2 = l.map(([n]) => n.split("/").pop()); assert.equal(files2.filter((n) => /\.mid$/.test(n)).length, 4); assert.ok(files2.includes("piece.json"));
+  const wavs = l.filter(([n]) => /\.wav$/.test(n)); assert.equal(wavs.length, 5); for (const [n, b] of wavs) { const v = new DataView(b.buffer, b.byteOffset); let top = 0; for (let k = 44; k + 3 <= b.length; k += 303) top = Math.max(top, Math.abs(v.getInt8(k + 2))); assert.ok(top > 1, `${n} has sound in it`); }
+  const m = readMidi(l.filter(([n]) => /\.mid$/.test(n))[2][1]); near(m.events.find(([, b]) => (b[0] & 0xf0) === 0x90)[0], 0, 0.02, "the files begin at bar 1");
   const was = await W(() => { const p = window.flowstation.work.piece; return JSON.stringify([p.name, p.placed.map((i) => [i.at, i.versions.length, i.versions[0].events.length]), p.conductor]); });
   await enter(); await page.waitForFunction(() => window.flowstation.pieces.list.length === 2); await page.getByRole("button", { name: "Ideas", exact: true }).click(); await page.screenshot({ path: path.join(out, "t8-list.png") }); await page.locator(".shelf .open").first().click();
   const is = () => W(() => { const p = window.flowstation.work.piece; return JSON.stringify([p.name, p.placed.map((i) => [i.at, i.versions.length, i.versions[0].events.length]), p.conductor]); }); assert.equal(await is(), was);
-  await W((b) => window.flowstation.openAll([["a.zip", new Uint8Array(b)]]), [...zip]); await page.waitForFunction(() => window.flowstation.pieces.list.length === 3); assert.equal(JSON.parse(await is())[1].length, JSON.parse(was)[1].length);
+  await W((b) => window.flowstation.openAll([["a.zip", Uint8Array.from(atob(b), (c) => c.charCodeAt(0))]]), zip.toString("base64")); await page.waitForFunction(() => window.flowstation.pieces.list.length === 3); assert.equal(JSON.parse(await is())[1].length, JSON.parse(was)[1].length);
   step("it's there after a reload, and opens from its file");
   // The live page's own database is as it was: same version, same stores.
   assert.deepEqual(await W(() => new Promise((y) => { const r = indexedDB.open("flowstation"); r.onsuccess = () => y([r.result.version, [...r.result.objectStoreNames]]); })), [1, ["ideas", "kv"]]); step("the live page's storage is untouched");
 
   // A looped piece, onto a timeline.
-  await W(() => { const f = window.flowstation; f.work.hide(); shelve("Riff", 120, [0, 1, 2, 3], 64); f.bar.show(f.ideas.list[0], { work: true }); }); await page.waitForFunction(() => window.flowstation.bar.loop); await page.getByRole("button", { name: "Timeline", exact: true }).click();
+  await W(() => { const f = window.flowstation; f.work.hide(); shelve("Riff", 120, [0, 1, 2, 3], 64); f.bar.show(f.ideas.list[0], { work: true }); }); await page.waitForFunction(() => window.flowstation.bar.loop); await page.getByRole("button", { name: "Tracks", exact: true }).click();
   await page.waitForFunction(() => window.flowstation.work.piece?.name === "Riff"); assert.deepEqual(await W(() => window.flowstation.work.piece.region), { from: 0, to: 4, on: true }); await settled(); await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, "t9-looped.png") });
-  step("a looped piece opens on a timeline");
+  step("a looped piece opens on the tracks");
   await page.setViewportSize({ width: 960, height: 560 }); await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, "t10-small.png") });
+  got = await W(() => { const w = document.getElementById("work").getBoundingClientRect(), d = document.querySelector("#work .desk"), f = document.querySelector("#work .foot").getBoundingClientRect(); return [w.bottom <= innerHeight, f.bottom <= w.bottom + 1, d.scrollHeight > d.clientHeight]; }); assert.deepEqual(got, [true, true, true], "in a short window, the tracks scroll");
   assert.deepEqual(errors, []); step("no errors on the page");
   await browser.close(); server.close();
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch(async (e) => { console.error(e); await browser?.close().catch(() => {}); process.exit(1); });
