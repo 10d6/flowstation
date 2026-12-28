@@ -5,6 +5,7 @@ import { midiFile, readMidi } from "./files.js";
 import { gridOf, played } from "./quantize.js";
 import { ownName, slice, tracksOf } from "./phrases.js";
 import { onBeats } from "./tempo.js";
+import { isTimeline, opened } from "./timeline.js";
 import { isPiece, loopOf, piecesOf, wholePart } from "./loop.js";
 
 export const clean = (s) => String(s).replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").replace(/\s+/g, " ").replace(/[. ]+$/, "").trim().slice(0, 80) || "Idea";
@@ -72,13 +73,14 @@ export function versionOf(name, bytes) {
 const ideaFromMidi = (v, sound) => ({ events: v.events, before: [], starts: [v.first], from: v.first, to: v.length, length: v.length, given: v.beats, sound: v.about?.sound?.patch ? v.about.sound : sound, name: v.name || v.file.replace(/\.midi?$/i, ""), steady: false, times: 1, meter: 4 });
 
 // files: [[path, bytes]…], from a folder, a zip, or picked by hand.
-// sound: the instrument for notes that don't say. Returns { ideas, versions }:
+// sound: the instrument for notes that don't say. Returns { ideas, versions, pieces }: pieces are on a timeline (timeline.js);
 // versions are MIDI files that may be compared with a piece already here.
 export function openFiles(files, sound) {
-  const ideas = [], versions = [], dir = (p) => p.slice(0, p.lastIndexOf("/") + 1), used = new Set();
+  const ideas = [], versions = [], pieces = [], dir = (p) => p.slice(0, p.lastIndexOf("/") + 1), used = new Set();
   for (const [path, bytes] of files) if (/(^|\/)piece\.json$/i.test(path) || /\.json$/i.test(path)) {
     let p = null;
     try { p = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* not ours */ }
+    if (isTimeline(p)) { for (const [q] of files) if (dir(q) === dir(path)) used.add(q); const t = opened(p); for (const i of [...t.placed, ...t.aside]) for (const v of i.versions) v.sound = { name: v.sound?.name || "Piano", patch: v.sound?.patch ?? sound.patch }; pieces.push(t); continue; }
     if (!ours(p)) continue;
     const idea = ideaOf(p);
     idea.sound.patch ??= sound.patch; for (const l of idea.layers || []) l.sound.patch ??= sound.patch;
@@ -87,5 +89,5 @@ export function openFiles(files, sound) {
     ideas.push(idea);
   }
   for (const [path, bytes] of files) if (/\.midi?$/i.test(path) && !used.has(path)) versions.push(versionOf(path.slice(dir(path).length), bytes));
-  return { ideas, versions, asIdea: (v) => ideaFromMidi(v, sound) };
+  return { ideas, versions, pieces, asIdea: (v) => ideaFromMidi(v, sound) };
 }

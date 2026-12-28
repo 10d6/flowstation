@@ -32,6 +32,7 @@ export class Bar {
   facts() { if (this.whole && this.loop) { const n = piecesOf(this.idea).length, k = keyOf(this.idea); return [time(this.loop.times * this.loop.cycle), n > 1 && `${n} tracks`, k && `around ${k.name}`].filter(Boolean).join(" · "); } const s = slice(this.idea), k = keyOf(this.idea), n = tracksOf(this.idea).length; return [time(s.seconds), n > 1 ? `${n} tracks` : `${s.notes} ${s.notes === 1 ? "note" : "notes"}`, k && `around ${k.name}`].filter(Boolean).join(" · "); }
   // work: it's being worked on. whole: all of the piece is shown, rather than the idea it's made of.
   show(idea, { work = !!idea.piece, whole = work } = {}) {
+    this.before?.();
     if (this.idea && (this.idea !== idea || this.whole !== whole)) this.ideas.stop();
     this.idea = idea; this.working = work; this.whole = whole; this.loop = null; this.looking = null; this.since = performance.now() / 1000; this.ideas.piece = whole ? idea : null; if (whole) idea.hearing = null;
     this.tempo = undefined; this.settings = this.floating = null;
@@ -59,13 +60,14 @@ export class Bar {
     this.fold = btn({ className: "icon", onclick: () => this.expand(!this.open) });
     this.over = work ? h("div", { className: "levels which", role: "group", "aria-label": "Show" }, [[false, "Idea", "The first track by itself: where it starts and ends, and how it compares"], [true, "Piece", "All of it, going round"]].map(([w, name, title]) => h("button", { type: "button", title, "aria-pressed": String(w === whole), onclick: () => { if (w !== this.whole) this.show(idea, { work: true, whole: w }); } }, name)))
       : btn({ className: "small", title: "It goes round, and what you play over it becomes a new track", onclick: () => this.work() }, "Play over it");
+    this.into = btn({ className: "small into", title: work ? "The same music as a piece on a timeline, where ideas can go anywhere. This one stays as it is" : "Start a piece with it, or keep it as one for later", onclick: () => (work ? this.onTimeline(idea) : this.piecing()) }, work ? "Timeline" : "Piece…");
     this.strip.el.classList.toggle("whole", whole);
     this.rounds = h("div", { className: "tempo rounds" }); this.takes = h("div", { className: "tempo takes" });
     this.beat = h("div", { className: "tempo beat" });
     this.panel = h("div", { className: "compare" });
     this.grip = btn({ className: "corner", "aria-label": "Resize", onpointerdown: (e) => this.resize(e) });
     this.el.replaceChildren(this.play, this.title = h("input", { className: "title", value: idea.name, "aria-label": "Name", maxLength: 60, spellcheck: false, onchange: (e) => { idea.name = e.target.value.trim() || idea.name; e.target.value = idea.name; I.touch(idea, "the name"); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } }), this.text,
-      this.rows = h("div", { className: "tracks" }), this.bpm, this.over, this.cmp, h("div", { className: "metro" }, this.met, this.ticks), this.save, this.out, this.fold, work ? btn({ className: "small done", title: "Put it away. It stays under Ideas, with everything in it", onclick: () => this.hide() }, "Done") : btn({ className: "icon close", "aria-label": "Close", onclick: () => this.hide() }, "×"), this.takes, this.rounds, this.beat, this.panel, this.grip);
+      this.rows = h("div", { className: "tracks" }), this.bpm, this.over, this.into, this.cmp, h("div", { className: "metro" }, this.met, this.ticks), this.save, this.out, this.fold, work ? btn({ className: "small done", title: "Put it away. It stays under Ideas, with everything in it", onclick: () => this.hide() }, "Done") : btn({ className: "icon close", "aria-label": "Close", onclick: () => this.hide() }, "×"), this.takes, this.rounds, this.beat, this.panel, this.grip);
     this.text.textContent = this.facts();
     this.el.hidden = false; this.settings = null;
     this.tracks();
@@ -261,6 +263,12 @@ export class Bar {
   asPlayed() {
     if (this.floating === "input") return this.float();
     this.float("input", "Quantize what I play", quantizeControls(this.ideas.input, (q) => { this.ideas.setInput(q); this.round(); this.fit(); }), h("p", {}, "Each new take is drawn to the beat as it's caught. You hear yourself as you play; the take comes back quantized. It can be changed for any track afterwards."));
+  }
+  // Where it could go: a piece of its own, now or later, or one that's there already.
+  piecing() {
+    if (this.floating === "piece") return this.float();
+    const idea = this.idea, go = (how, to) => { this.float(); this.toPiece(idea, how, to); }, some = this.piecesNow().slice(0, 6), one = (label, about, fn) => h("button", { type: "button", className: "small wide", onclick: fn }, h("span", {}, label), about ? h("em", {}, about) : null);
+    this.float("piece", "Make a piece", one("Start a piece with it", "Opens the timeline", () => go("start")), one("Save as a piece", "For later. You go on as you were", () => go("save")), ...(some.length ? [h("p", {}, "Or keep it with a piece you have, to place when you know where:"), ...some.map((p) => one(p.name, "", () => go("add", p)))] : []));
   }
   exporting() {
     if (this.floating === "export") return this.float();

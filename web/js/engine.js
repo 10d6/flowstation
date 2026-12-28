@@ -135,7 +135,8 @@ export class Engine {
       this.worker.postMessage({ id, events: part.events, seconds: part.seconds, patch: JSON.stringify(patch), sampleRate: this.ctx?.sampleRate || 48000 });
     });
   }
-  rest() { if (!this.jobs.size) { this.worker?.terminate(); this.worker = null; } }
+  // (It waits a moment: a piece's ideas are rendered one after another.)
+  rest() { clearTimeout(this.resting); this.resting = setTimeout(() => { if (!this.jobs.size) { this.worker?.terminate(); this.worker = null; } }, 1500); }
 
   // Dropouts, as Chrome counts them (AudioContext.playbackStats): the moments
   // the piano was late and the speakers got silence. null where there's no count.

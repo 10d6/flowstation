@@ -6,8 +6,8 @@ and it's yours as audio, MIDI and the piano's preset.
 
 It's for the first two parts of making music: **finding ideas**, and **developing** them
 into something longer and fuller. Polishing is for another DAW, from what you export.
-Finding them is what works best today. How developing them will work (one piano roll for all the
-parts, a chord track, copies, versions and sections) is designed but not built yet:
+Pieces can be put together on a timeline. What comes next (a chord track, copies, transformations and sections)
+is designed but not built yet:
 **[docs/DESIGN.md](docs/DESIGN.md)**.
 
 - **Play it:** `main` is at <https://10d6.github.io/flowstation/>, and each PR
@@ -34,9 +34,26 @@ choose in Setup) keeps the phrase you just played, and a window shows its notes:
 
 Kept ideas stay on the shelf (*Ideas*), in this browser, until you let them go.
 
-## Working on a piece
+## Pieces on a timeline
 
-**Play over it**, or opening an idea, makes it a piece you're working on. It goes round, and the
+**Piece…** beside an idea starts a piece with it, saves it as one for later, or keeps it with a piece you
+have. **New piece** (in Ideas) starts an empty one.
+
+- **Put ideas anywhere**, before bar 1 too: drag one up from the row at the bottom, or press **Add**. Drag it along to move it.
+- **One idea conducts**, the first with a clear beat: the tempo bends as it was played, and the others follow its beats.
+  Choose another and press **Make conductor** to change that. **Steady** takes the drift out.
+- **Up to four parts**, by colour, each with mute, solo and volume.
+- **Play over it** and press **Add** (the Keep button, Enter, or your key or pedal): it goes in where you heard it.
+  Played while the piece is stopped, it waits under **Not placed yet**, with anything you've set aside.
+- An idea that starts where its part already has one is another **version** of it, and one is heard at a time. **Layer** plays them together.
+- It plays through once. Drag along the bar numbers to choose a stretch to loop.
+- It saves itself in this browser. **Save** makes a file of it, and **Export** makes WAV and MIDI.
+
+A looped piece (below) has a **Timeline** button, which makes a copy of it here, takes and all.
+
+## Looping an idea
+
+**Play over it** makes an idea a looped piece you're working on. It goes round, and the
 window stays until **Done**. A short idea loops without a gap for about three minutes; a long one
 gets a bar's rest before it comes round. Loop length, times round and how long each take lasts can
 all be changed.
@@ -74,6 +91,8 @@ Setup can also make the pedals stay down until they're pressed again.
 | `web/js/detail.js` | how richly to paint: four levels, or Auto |
 | `web/js/bar.js`, `strip.js` | what Keep shows, the same in every world |
 | `web/js/tempo.js` | the beat in free playing, and holding it steady (runs in `tempo-worker.js`) |
+| `web/js/timeline.js`, `pieces.js` | pieces on a timeline: what they are, and playing, storing and exporting them |
+| `web/js/workspace.js`, `roll.js` | the window for one, and its notes |
 | `web/js/ideas.js`, `shelf.js`, `folder.js` | playing back, storing and saving ideas |
 | `web/js/input.js`, `main.js` | the ways to play, the page |
 | `instruments/piano` | [10d6/piano](https://github.com/10d6/piano), pinned; its own synthkit supplies the build and the worklet |
@@ -160,6 +179,7 @@ tools/build.sh                                    # → dist/ ("page" skips the 
 python3 -m http.server -d dist                    # needs a server, not file://
 node --test tests/*.test.mjs                      # the musical logic
 node tests/browser.cjs                            # the whole thing, in Chromium
+node tests/timeline.cjs                           # pieces on a timeline, in Chromium
 ```
 
 To move to a newer Piano: `git -C instruments/piano checkout <commit>`, then

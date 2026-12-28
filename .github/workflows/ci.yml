@@ -48,6 +48,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Play it in Chromium
         run: node tests/browser.cjs dist test-out
+      - name: Put a piece on a timeline in Chromium
+        run: node tests/timeline.cjs dist test-out
       - name: Upload the page
         if: always()
         uses: actions/upload-artifact@v6

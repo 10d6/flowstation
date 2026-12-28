@@ -3,14 +3,15 @@
 flowStation has been a place to **find** ideas. This is the design for making it a place to
 **develop** them too: from one phrase you like to a longer, fuller piece worth taking elsewhere.
 
-**None of this is built yet.** README.md describes the app as it is today. This document says where
-it's going, and is meant to be enough for someone new to design and build from. Agreed 27 December 2026.
+**The first step is built** (the timeline; see [In what order](#in-what-order)). README.md describes the app as it is today. This document says where
+it's going, and is meant to be enough for someone new to design and build from. Agreed 27 December 2026; the open questions were answered the same day,
+and are [at the end](#answered).
 
 How to read it:
 
 - Anything not marked is **decided** by the owner.
 - **Proposed** marks a default suggested while designing. Use it, but expect it to be tested or changed.
-- **Open** marks a question to put to the owner before building that part. They're collected at the end.
+- **Open** marks a question to put to the owner before building that part. None are left; what was asked is answered at the end.
 
 Contents: [Purpose](#purpose) · [Principles](#principles) · [Words](#words) ·
 [The workspace](#the-workspace) · [Scratch track](#scratch-track) · [Sessions](#sessions) ·
@@ -18,7 +19,7 @@ Contents: [Purpose](#purpose) · [Principles](#principles) · [Words](#words) ·
 [Transformations](#transformations) · [Copies and versions](#copies-and-versions) · [Sections](#sections) ·
 [Rhythm](#rhythm) · [Recognizing played chords](#recognizing-played-chords) ·
 [Not now](#not-now) · [What this replaces](#what-this-replaces) · [Building it](#building-it) ·
-[Open questions](#open-questions)
+[Answered](#answered)
 
 ## Purpose
 
@@ -112,6 +113,12 @@ Where playing lands. It replaces arming and naming tracks: play, and put what yo
 - To add another part, choose another instrument and go on playing. There's no "new track".
 - An idea that's been added can be taken back out.
 - It holds everything in its session, but needn't show it all at once.
+- **There's no Keep.** The button, Enter, and a key or pedal of the person's choosing add what was just played to the piece.
+
+**Not placed yet.** A piece has an area for ideas that belong to it but have no place: alternates, and things whose use isn't known yet. They're kept with the piece,
+and can be put on the timeline and taken off again. What's played while the piece is stopped waits there too.
+
+**Save as a piece.** An idea can be made a piece without starting work on it, so it's safe for later.
 
 Proposed: an idea dropped where that part already has one becomes a **version** of it, with "layer them" as the other choice.
 
@@ -120,9 +127,11 @@ Proposed: an idea dropped where that part already has one becomes a **version** 
 - A session runs from opening to closing the app, or a piece. Work done with a piece open is saved with that piece.
 - The app opens to a fresh session. A piece opens with the session it last had. Earlier sessions can be opened at any time.
 - The person can clear a session whenever they like.
-- **Unused sessions are cleared in time.** One qualifies if it belongs to no piece, nothing in it was used, and
-  there has since been more than one session over more than one day.
-- Proposed: never silently. The list says when each will be cleared, with **Keep** beside it. How many days is open.
+- **Unused sessions are cleared in time.** One goes when it belongs to no piece, nothing in it was used, more than a day has passed since it was recorded, *and*
+  the app has been used more than once since. Opening the page without playing doesn't count as using it.
+- Saving an idea as a piece, adding it to one, renaming it and exporting it all count as using it, and keep its whole session.
+- Never silently: the list says when each will be cleared. Ideas kept before sessions existed are never cleared.
+- Ideas and pieces are one list: pieces, then sessions by date with their ideas inside.
 
 ## Combo track
 
@@ -136,12 +145,24 @@ nudges people to go on in time rather than to stack parts.
 - **Dragging across notes selects just those**, from any part. The chords are then ranked for them.
 - **The scale** shows as lighter rows, its home note lightest. **The chords** in the chord track light up their notes, for as long as each lasts, and
   a chord being tried lights up in another color.
+- **Only the version that's heard shows.** Unheard ones aren't in the roll, and don't count towards the four parts.
+- **There's no editing of single notes**, for now.
 - **Row height** has a slider. The timeline needs a zoom as well (not in the mockup).
 - **Squeezed gaps:** rows keep their even spacing, so a melody's shape is true, except in an empty gap between parts wider than
   a set distance. There they shrink to thin lines, and chord notes still show. Proposed: over a fifth (7 semitones), with an octave
   or never as choices. The owner is unsure of a fifth, so test it. Leave one full row either side of a gap.
 
 Squeezing every empty row was tried and dropped: it distorted the melody's shape.
+
+## The conductor
+
+There's one conductor at a time. The first idea put in the piece with a clear beat conducts: everything follows its beats, as they were played. Another can take over.
+
+- Every other idea leaves its own tempo behind, and keeps how it leans between beats.
+- Taken out of the piece, the conductor leaves its timing until another is chosen.
+- Before and after the conductor's own stretch, the beat is even, at its tempo. So a copy of it placed elsewhere is even too: its push and pull is only heard where it conducts.
+- *Steady* takes the conductor's drift out, as it does today.
+- An idea with no clear beat goes by the piece's tempo. One plainly read at half or twice the piece's speed is counted again. Both are easily changed.
 
 ## Key
 
@@ -202,9 +223,8 @@ The mockup's rule, as a place to start:
   anything but a triad or a four-note chord, so plainer chords win ties.
 - At most one chord for each root, four in all. Without that, all four were kinds of A.
 
-To improve on it: count strong beats for more and quick passing notes for less; use pedaled lengths; and weigh the chords either side. **Genre** was
-in the owner's original request, to help the app's analysis (jazz favors sevenths, film allows distant chords). It isn't in the mockup, and it should only
-change the order.
+To improve on it: count strong beats for more and quick passing notes for less; use pedaled lengths; and weigh the chords either side. **Genre** isn't something that's
+set.
 
 ### Trying and placing
 
@@ -243,6 +263,7 @@ Not in the mockup yet: mock it up first.
 **Copies**
 
 - Copy an idea, or everything in a stretch or section, and put it anywhere, before or after.
+- A copied melody goes alone: the chords under it stay where they are.
 - **Copies never change when the original does**, nor the other way round. A copy keeps its transformations, which can then be changed on their own.
 - It remembers what it came from. That's for showing where it came from, not for updating it.
 
@@ -317,7 +338,7 @@ If it's taken up, start with 3. A piece that changes meter part-way also needs t
 | Tracks are called after their instrument | Parts are named by purpose, with the instrument beneath |
 | A row for each track (the "Together" display was dropped) | One roll for up to four parts. It's told apart by color, which "Together" wasn't |
 | **+ New track** after each | Choose an instrument and keep playing; add what you like |
-| Keep puts an idea on the shelf | The scratch track holds everything, by session. Whether Keep and the shelf remain is [open](#open-questions) |
+| Keep puts an idea on the shelf | The scratch track holds everything, by session. Keep is gone, and the shelf becomes the list of pieces and sessions |
 | A piece is one idea going round until Done | A piece is a timeline of ideas, played through. Looping is chosen |
 | Takes are made by looping | They become versions, however they were made |
 | Nothing good gets lost | Still so for anything used or kept. Scratch sessions with nothing used are cleared, with warning |
@@ -333,7 +354,9 @@ Until each piece is built, CLAUDE.md's rules about today's behavior hold.
 
 - **A piece has one cycle.** `loopOf` and `unroll` (`loop.js`) repeat one idea; layers can span several rounds but nothing can be placed freely. A timeline of ideas is the
   largest change. Do it first, with places before bar 1 allowed from the start.
-- **Two sounds at once.** Playback has two pianos at most, about 350 MB each, and piano is the only instrument. A combo track of four different ones needs lighter
+- **Storage is shared.** Every preview is at the same web address as the live page, so they have one browser database between them. Never change `flowstation`'s version or what's in it from a preview.
+  Pieces on a timeline are in `flowstation-timeline`. Sessions should get their own too, and nothing may be cleared from a preview.
+- **Two sounds at once.** (Done for the timeline: each idea is rendered in the background and played as audio. 30 seconds took one or two to render.) Playback has two pianos at most, about 350 MB each, and piano is the only instrument. A combo track of four different ones needs lighter
   instruments, or parts rendered to audio in the background. Build the workflow with piano sounds first.
 - **`keyOf`** (`phrases.js`) goes by when keys are let go, so it doesn't count what the pedal holds, and knows only major and minor. `feel.js` uses `guessKey` too: don't change how it behaves for the weather by accident.
 - **Swapping what's heard without stopping** exists: `renew()` in `ideas.js` replaces only the tracks that changed. Auditioning chords and switching versions should use it.
@@ -345,9 +368,11 @@ A shape for the data, proposed. Places are in beats from bar 1, and can be negat
 
 ```
 key       { home, scale, chosen }                    chosen: false while it's still a guess
+conductor { id, version, at, mine, even, bpm }       built, as are parts, placed and aside: see timeline.js
+aside     [ like placed ]                            belongs to the piece, without a place yet
 parts     [{ id, name, sound, volume, muted, solo }]
 placed    [{ id, part, at, pick, from?,              from: the id it was copied from
-             versions: [{ id, name, events, before, sound, quant?, change? }] }]
+             versions: [{ id, name, events, before, sound, from, to, beats, times, quant?, change? }] }]
 change    { reverse, stretch, mode, flip, steps, exact, octave, snap }
 chords    [{ at, length, root, notes, name }]        in order, never overlapping
 sections  [{ at, length, name }]
@@ -357,26 +382,31 @@ sections  [{ at, length, name }]
 
 Each is a PR of its own against `main`, playable from its preview.
 
-1. **The timeline and combo track.** Several ideas placed freely, in one roll, with parts, mute, solo, volume, compact tracks and squeezed gaps. Existing pieces open as they were.
-2. **Scratch track and sessions.** Ideas remember where they were played, and are added from there.
-3. **Key, chord track and finding chords.** The mockup is close to what's wanted.
-4. **Copies and versions.** Mock up first.
-5. **Transformations.** Those in the mockup, then change mode and stretch.
-6. **Sections**, and zooming out.
-7. **Recognizing played chords.**
-8. **Rhythm track and groove**, once there are instruments for them.
+1. **The timeline.** *Built.* Several ideas placed freely, in one roll, with parts, a conductor, mute, solo and volume, and what's not placed yet. Looped pieces open as they were,
+   and can be put on a timeline as a copy.
+2. **The combo roll in full.** Compact tracks, squeezed gaps and row height.
+3. **Scratch track and sessions.** Keep goes, and looped pieces with it. At first the list only says what it *would* clear; clearing is turned on after that has been used a while.
+4. **Key, chord track and finding chords.** The mockup is close to what's wanted.
+5. **Copies and versions.** Mock up first.
+6. **Transformations.** Those in the mockup, then change mode and stretch.
+7. **Sections**, and zooming out.
+8. **Recognizing played chords.**
+9. **Rhythm track and groove**, once there are instruments for them.
 
-After 4 to 6 the two people above should each be able to finish their job: the songwriter copies a verse, moves it up, gives it new chords and compares two choruses after the same verse;
+After 5 to 7 the two people above should each be able to finish their job: the songwriter copies a verse, moves it up, gives it new chords and compares two choruses after the same verse;
 the composer copies a theme, makes one minor, one half speed, and hears the moods in a row. **That's the test of this design.**
 
-## Open questions
+## Answered
 
-1. **Keep and the shelf.** If scratch holds everything, does Keep mean "add it to the piece", "protect it from clearing", or both? Do Ideas and sessions become one list?
-2. **Which idea sets the beat?** Today the first track conducts. With ideas side by side in time, each played at its own tempo, does the first still conduct everything, does each conduct its own stretch, or is a piece always steady?
-3. **Moving single notes.** Clicking a note chooses its idea. Can one wrong note be fixed, and how, without this becoming an editor?
-4. **The four-part limit and versions.** Do unheard versions show in the roll, faintly, or not at all?
-5. **Chords under a copy.** When only the melody is copied, do its chords come too?
-6. **Drag or button.** Which is easier, with hands coming off a keyboard?
-7. **How long before an unused session is cleared?**
-8. **Genre.** Which ones first, and is it one setting for the piece?
-9. **Is a "maybe" chord needed?** A gap says nothing's decided. It can't say "C or Am". Versions of a stretch of chords might be enough.
+| Asked | Answer |
+|---|---|
+| Does Keep stay? | No. Ideas are organized by session, in one list with pieces |
+| Which idea sets the beat? | The first one added. Another can replace it; there's only ever one |
+| Can one wrong note be fixed? | Not for now |
+| Do unheard versions show in the roll? | No |
+| Do chords come along when a melody is copied? | No, it copies alone |
+| Drag or button? | Both. Neither is easier for everyone |
+| When is an unused session cleared? | More than a day after it was recorded, and once the app has been used more than once since |
+| Genre? | It isn't set |
+| A "maybe" chord? | Not needed now |
+| What protects an idea that isn't in a piece? | Saving it as a piece for later. A piece also has somewhere for alternates without a place |
