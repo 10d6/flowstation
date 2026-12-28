@@ -49,7 +49,9 @@ const step = (s) => console.log("·", s), near = (a, b, e, m) => assert.ok(Math.
   step(`the first conducts (${Math.round(got.bpm)} BPM), and one read at half speed is counted again`);
 
   // Dragged up from the tray, to before bar 1.
-  for (let k = 0; k < 3; k++) await page.getByRole("button", { name: "Zoom out" }).click(); await page.waitForTimeout(900);
+  for (let k = 0; k < 3; k++) await page.getByRole("button", { name: "Zoom out" }).click();
+  const still = () => page.waitForFunction(() => { const r = window.flowstation.work.roll; return ["left", "ppb", "row", "up"].every((k) => r.view[k] === r.to[k]); }, null, { timeout: 30000 }); await still();
+  const zoomed = await W(() => window.flowstation.work.roll.to.ppb); await page.setViewportSize({ width: 1290, height: 770 }); await page.waitForTimeout(400); assert.equal(await W(() => window.flowstation.work.roll.to.ppb), zoomed, "a window that changes size keeps the zoom"); await page.setViewportSize({ width: 1280, height: 760 }); await page.waitForTimeout(400); await still();
   const chip = page.locator(".chip", { hasText: "Answer" }).locator(".lift"), a = await chip.boundingBox(), roll = await page.locator(".roll").boundingBox(), spot = await W(() => window.flowstation.work.roll.x(-8));
   await page.mouse.move(a.x + 20, a.y + 10); await page.mouse.down(); await page.mouse.move(a.x + 40, a.y - 60, { steps: 4 }); await page.mouse.move(roll.x + spot, roll.y + 80, { steps: 5 }); await page.screenshot({ path: path.join(out, "t3-dragging.png") }); await page.mouse.up();
   await page.waitForFunction(() => window.flowstation.work.piece.placed.length === 3); assert.equal(await W(() => window.flowstation.work.piece.placed[2].at), -8);

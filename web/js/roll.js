@@ -49,6 +49,8 @@ export class Roll {
     this.stripes = shared(all.filter((s) => s.part && audible(piece, s.part)).flatMap((s) => s.notes.map((n) => ({ n: n.n, from: s.to + n.q, to: s.to + n.e, part: colorNumber(piece, s.part.id) }))));
     if (fresh) this.rows = this.goal.slice(); this.size(fresh);
     if (fresh) { this.fit(true); if (this.el.clientWidth) this.fresh = !all.length; }
+    // From its first idea on, how it's seen is the person's to change, not the window's.
+    else if (all.length) this.fresh = false;
     this.mark(); this.dirty = true;
   }
   block(item) {
