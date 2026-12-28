@@ -1,0 +1,173 @@
+// The tracks: a piano roll for each, one above another on one timeline, with an
+// outline round each idea to choose it and drag it by, along its track or to
+// another. The bar numbers are above them. Heights are the same for all.
+import { h } from "./dom.js";
+import { audible, barName, colorNumber, conducts, heard, nameOf, notesIn } from "./timeline.js";
+import { noteName } from "./phrases.js";
+
+// They differ in lightness as well as hue. More than four only come from older pieces.
+export const COLORS = ["#ffc069", "#6f9df0", "#c9f0d8", "#d9708f", "#b9a3f5", "#9aa7b8"];
+export const colorOf = (piece, part) => COLORS[colorNumber(piece, part) % COLORS.length];
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const LEFT = 10, HEAD = 18, LEAST = 14, INK = "#f8f1e4";   // HEAD: for an idea's name, LEAST: rows there's room for, however few are used
+export const GAP = 6, RULER = 26;
+
+export class Roll {
+  // seek(beat), choose(id or null), track(id): an empty bit of one was clicked, moved(id, beat, track),
+  // stretch(from, to): bars dragged over
+  constructor({ seek, choose, track, moved, stretch }) {
+    Object.assign(this, { seek, choose, track, moved, stretch, piece: null, shown: new Map(), chosen: null, at: 0, dirty: true, slim: false, tall: 96 });
+    this.view = { left: -2, ppb: 28 }; this.to = { ...this.view }; this.ranges = new Map();
+    this.canvas = h("canvas"); this.blocks = h("div", { className: "ideas" }); this.head = h("i", { className: "at" }); this.drop = h("i", { className: "drop", hidden: true });
+    this.numbers = h("canvas"); this.mark2 = h("i", { className: "at" }); this.ruler = h("div", { className: "ruler", title: "Click to play from there, or drag across to loop a stretch" }, this.numbers, this.mark2);
+    this.el = h("div", { className: "roll", role: "group", "aria-label": "Tracks" }, this.canvas, this.blocks, this.drop, this.head);
+    new ResizeObserver(() => { if (this.fresh && this.el.clientWidth) this.fit(true); this.draw(); }).observe(this.el);
+    for (const el of [this.el, this.ruler]) el.addEventListener("wheel", (e) => {
+      if (e.ctrlKey || e.metaKey) { e.preventDefault(); return this.zoom(Math.exp(-e.deltaY / 300), this.beat(e)); }
+      // Up and down is for the tracks, if they don't all fit; sideways with Shift, or a sideways wheel.
+      const desk = this.el.parentElement; if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX) && desk.scrollHeight > desk.clientHeight + 2) return;
+      e.preventDefault(); this.to.left += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / this.to.ppb; this.view.left = this.to.left; this.dirty = true;
+    }, { passive: false });
+    this.pointing();
+  }
+  // Another piece, or the same one changed.
+  show(piece, { fresh = false } = {}) {
+    if (this.piece !== piece || fresh) { this.shown.clear(); this.blocks.replaceChildren(); this.chosen = null; this.fresh = fresh = true; }
+    this.piece = piece; const gone = new Set(this.shown.keys());
+    for (const i of piece.placed) {
+      const notes = notesIn(i, piece), v = heard(i), was = this.shown.get(i.id), s = was || this.block(i), lane = Math.max(0, piece.parts.findIndex((p) => p.id === i.part)), part = piece.parts[lane]; gone.delete(i.id);
+      Object.assign(s, { item: i, notes, to: i.at, lane, part, color: colorOf(piece, i.part), q: notes.length ? Math.min(...notes.map((n) => n.q)) : 0, e: Math.max(0.5, ...notes.map((n) => n.e)) }); if (!was) s.y = lane;
+      const lead = !piece.steady && conducts(piece, i), many = i.versions.length > 1 ? `, ${i.versions.indexOf(v) + 1} of ${i.versions.length}` : "";
+      s.label.textContent = `${v.name}${many}${lead ? " · followed" : ""}`; s.el.setAttribute("aria-label", `${v.name}${many}, on ${nameOf(piece, part)}${lead ? ", followed" : ""}`); s.el.style.setProperty("--part", s.color);
+    }
+    for (const id of gone) { this.shown.get(id).el.remove(); this.shown.delete(id); if (this.chosen === id) this.chosen = null; }
+    // Each track shows the notes that are on it, and a few to spare.
+    const all = [...this.shown.values()];
+    this.used = piece.parts.map((p) => {
+      const n = all.filter((s) => s.part === p).flatMap((s) => s.notes.map((x) => x.n)); if (!n.length) return new Set();
+      const lo = Math.min(...n), hi = Math.max(...n), more = Math.max(0, LEAST - (hi - lo + 1)) / 2; this.ranges.set(p.id, [lo - more, hi + more]); return new Set(n);
+    });
+    for (const s of all) { const r = this.ranges.get(s.part.id); s.goal = r || [54, 68]; if (s.lo === undefined) [s.lo, s.hi] = s.goal; }
+    this.el.style.height = `${this.height}px`;
+    // From its first idea on, how it's seen is the person's to change, not the window's.
+    if (fresh) { this.fit(true); if (this.el.clientWidth) this.fresh = !all.length; } else if (all.length) this.fresh = false;
+    this.mark();
+  }
+  block(item) {
+    const label = h("span"), el = h("button", { type: "button", className: "idea" }, label), s = { id: item.id, el, label, at: item.at };
+    el.addEventListener("focus", () => { if (el.matches(":focus-visible")) this.pick(item.id); });
+    this.blocks.append(el); this.shown.set(item.id, s); return s;
+  }
+  pick(id) { if (this.chosen === id) return; this.chosen = id; this.mark(); this.choose(id); }
+  mark() { for (const [id, s] of this.shown) s.el.setAttribute("aria-pressed", String(id === this.chosen)); this.dirty = true; }
+  size(tall) { this.tall = tall; if (this.piece) this.el.style.height = `${this.height}px`; this.dirty = true; }
+  // Everything moved along by some beats: so does what's in view, and nothing seems to move but the numbers.
+  shift(by) { this.view.left += by; this.to.left += by; for (const s of this.shown.values()) { s.at += by; s.to += by; } this.dirty = true; }
+
+  // ---- where things are ----------------------------------------------------------
+  get height() { return (this.piece?.parts.length || 4) * (this.tall + GAP) - GAP; }
+  x(q) { return LEFT + (q - this.view.left) * this.view.ppb; }
+  beat(e) { const b = this.el.getBoundingClientRect(); return this.view.left + (e.clientX - b.left - LEFT) / this.view.ppb; }
+  lane(e) { const b = this.el.getBoundingClientRect(); return Math.max(0, Math.min(this.piece.parts.length - 1, Math.floor((e.clientY - b.top) / (this.tall + GAP)))); }
+  top(lane) { return lane * (this.tall + GAP); }
+  get wide() { return Math.max(50, this.el.clientWidth - 2 * LEFT); }
+  // Within a track: how tall a row is, and where a note's middle is.
+  row(lo, hi) { return Math.min(14, (this.tall - HEAD - 8) / (hi - lo + 1)); }
+  y(n, lo, hi) { const r = this.row(lo, hi), room = this.tall - HEAD - 8; return HEAD + 2 + (room - r * (hi - lo + 1)) / 2 + (hi - n + 0.5) * r; }
+  zoom(by, q = this.view.left + this.wide / this.view.ppb / 2) { const p = Math.max(1.5, Math.min(120, this.to.ppb * by)), x = (q - this.to.left) * this.to.ppb; this.to.ppb = p; this.to.left = q - x / p; this.dirty = true; }
+  // All of it, with a little room before bar 1 to put something there.
+  fit(now = false) {
+    const m = this.piece?.meter || 4, b = Math.max(m * 6, ...[...this.shown.values()].map((s) => s.to + s.e)), from = -m / 2, to = Math.ceil(b / m + 0.6) * m;
+    this.to.ppb = Math.max(1.5, Math.min(60, this.wide / (to - from))); this.to.left = from; if (now) Object.assign(this.view, this.to); this.dirty = true;
+  }
+  // Keeps the playhead in sight while it moves.
+  follow(q) { const l = this.to.left, w = this.wide / this.to.ppb; if (!this.busy && (q > l + w * 0.92 || q < l)) { this.to.left = q - w * 0.12; this.dirty = true; } }
+  setHead(q) { this.at = q; this.head.style.transform = this.mark2.style.transform = `translateX(${this.x(q)}px)`; }
+  // Where something dragged in would go: { at, part }, or null.
+  aim(e) {
+    const b = this.el.getBoundingClientRect(), on = !!e && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; this.drop.hidden = !on; if (!on) { this.hold = null; return null; }
+    const at = Math.round(this.beat(e)), lane = this.lane(e); this.drop.style.transform = `translate(${this.x(at)}px, ${this.top(lane)}px)`; this.drop.style.height = `${this.tall}px`; this.drop.style.setProperty("--part", colorOf(this.piece, this.piece.parts[lane].id)); this.hold = { e, fn: () => this.aim(e) };
+    return { at, part: this.piece.parts[lane].id };
+  }
+
+  pointing() {
+    let what = null, x = 0, y = 0, from = 0, s = null, was = 0;
+    const down = (e) => {
+      if (e.button) return;
+      const id = [...this.shown.values()].find((o) => o.el === e.target.closest?.(".idea"))?.id; x = e.clientX; y = e.clientY; from = this.beat(e); was = this.view.left; s = id ? this.shown.get(id) : null;
+      what = s ? "idea" : e.currentTarget === this.ruler ? "ruler" : "back";
+      if (s) { this.pick(id); s.el.focus({ preventScroll: true, focusVisible: false }); } e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+    };
+    const go = (e) => {
+      if (!what || (!this.busy && Math.hypot(e.clientX - x, what === "idea" ? e.clientY - y : 0) < 5)) return;
+      this.busy = true; this.dirty = true;
+      if (what === "idea") { const to = () => { if (s) { s.to = s.item.at + Math.round(this.beat(e) - from); s.lane = this.lane(e); s.el.classList.add("held"); } this.dirty = true; }; to(); this.hold = { e, fn: to }; }
+      if (what === "back") this.view.left = this.to.left = was - (e.clientX - x) / this.view.ppb;
+      if (what === "ruler") this.sweep = this.bars(from, this.beat(e));
+    };
+    const up = (ok) => (e) => {
+      if (!what) return;
+      const w = what, o = s, busy = this.busy, swept = this.sweep; what = null; s = null; this.sweep = this.hold = null; this.busy = false; this.dirty = true; o?.el.classList.remove("held");
+      if (!busy) { if (ok && w === "ruler") this.seek(Math.max(0, Math.round(this.beat(e)))); if (ok && w === "back") { this.pick(null); this.track(this.piece.parts[this.lane(e)].id); } return; }
+      const part = o && this.piece.parts[o.lane]?.id;
+      if (ok && o && (o.to !== o.item.at || part !== o.item.part)) this.moved(o.item.id, o.to, part); else if (o) { o.to = o.item.at; o.lane = this.piece.parts.indexOf(o.part); }
+      if (ok && w === "ruler") this.stretch(...swept);
+    };
+    for (const el of [this.el, this.ruler]) { el.addEventListener("pointerdown", down); el.addEventListener("pointermove", go); el.addEventListener("pointerup", up(true)); el.addEventListener("pointercancel", up(false)); }
+  }
+  bars(a, b) { const m = this.piece.meter; if (b < a) [a, b] = [b, a]; const l = Math.max(0, Math.floor(a / m)) * m; return [l, Math.max(l + m, Math.ceil(b / m) * m)]; }
+
+  // ---- drawing -------------------------------------------------------------------
+  // Everything eases to where it's going. dt: seconds.
+  frame(dt) {
+    if (!this.piece || !this.el.clientWidth) return;
+    const f = still() ? 1 : 1 - Math.exp(-dt * 14), go = (o, k, to, near) => { const d = to - o[k]; if (!d) return false; o[k] = Math.abs(d) < near ? to : o[k] + d * f; return true; };
+    // Held at the edge for a moment, there's more that way. Not at once: what's by the edge can be aimed at too.
+    if (this.hold) {
+      const b = this.el.getBoundingClientRect(), x = this.hold.e.clientX, way = x < b.left + 24 ? -1 : x > b.right - 24 ? 1 : 0; this.edged = way ? (this.edged || 0) + dt : 0;
+      if (this.edged > 0.45) { this.to.left += (way * dt * 320 * Math.min(1, (this.edged - 0.45) * 1.5)) / this.view.ppb; this.view.left = this.to.left; this.dirty = true; this.hold.fn(); }
+    } else this.edged = 0;
+    let moving = this.dirty;
+    for (const k of ["left", "ppb"]) moving = go(this.view, k, this.to[k], 0.004) || moving;
+    for (const s of this.shown.values()) { moving = go(s, "at", s.to, 0.01) || moving; moving = go(s, "y", s.lane, 0.005) || moving; moving = go(s, "lo", s.goal[0], 0.02) || moving; moving = go(s, "hi", s.goal[1], 0.02) || moving; }
+    if (moving) this.draw();
+  }
+  paper(c, w, hh) { const d = Math.min(2, devicePixelRatio || 1), W = Math.round(w * d), H = Math.round(hh * d); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, hh); return g; }
+  draw() {
+    const w = this.el.clientWidth, hh = this.el.clientHeight, p = this.piece; if (!w || !hh || !p) return;
+    this.dirty = false;
+    const g = this.paper(this.canvas, w, hh), v = this.view, m = p.meter, each = v.ppb * m, by = [1, 2, 4, 8, 16, 32, 64].find((n) => each * n >= 34) || 128, r = this.sweep ? { from: this.sweep[0], to: this.sweep[1], on: true } : p.region, font = (n) => `${n}px Palatino, Georgia, serif`;
+    if (!this.slim) {
+      p.parts.forEach((part, k) => {
+        const top = this.top(k); g.save(); g.beginPath(); g.roundRect(0, top, w, this.tall, 9); g.clip(); g.fillStyle = "#0d1426"; g.globalAlpha = this.track2 === part.id ? 0.86 : 0.7; g.fillRect(0, top, w, this.tall);
+        if (r) { g.fillStyle = "#ffb454"; g.globalAlpha = r.on ? 0.09 : 0.03; g.fillRect(this.x(r.from), top, this.x(r.to) - this.x(r.from), this.tall); }
+        g.fillStyle = INK; for (let q = Math.max(0, Math.floor(v.left / m) * m); this.x(q) < w; q++) { const bar = q % m === 0; if ((!bar && v.ppb < 11) || (bar && each < 7 && (q / m) % by)) continue; g.globalAlpha = bar ? 0.2 : 0.07; g.fillRect(Math.round(this.x(q)), top, 1, this.tall); }
+        // Before bar 1 there's room, but nothing yet.
+        if (this.x(0) > 0) { g.fillStyle = "#050914"; g.globalAlpha = 0.45; g.fillRect(0, top, this.x(0), this.tall); }
+        g.restore();
+      });
+      const n = this.paper(this.numbers, w, RULER); n.font = font(12); n.textBaseline = "middle";
+      if (r) { const a = this.x(r.from), b = this.x(r.to); n.fillStyle = "#ffb454"; n.globalAlpha = r.on ? 0.2 : 0.07; n.fillRect(a, 0, b - a, RULER); n.globalAlpha = r.on ? 0.95 : 0.35; n.fillRect(a, 0, b - a, 3); }
+      n.fillStyle = INK; for (let q = Math.max(0, Math.floor(v.left / m) * m); this.x(q) < w; q += m) { if ((q / m) % by) continue; const x = Math.round(this.x(q)); n.globalAlpha = 0.35; n.fillRect(x, RULER - 7, 1, 7); n.globalAlpha = 0.8; n.fillText(barName(q / m), x + 4, 13); }
+    }
+    for (const s of this.shown.values()) {
+      const top = this.top(s.y), row = this.row(s.lo, s.hi), tall = this.slim ? 2 : Math.max(2.5, Math.min(11, row * 0.8)), off = !audible(p, s.part); g.fillStyle = s.color;
+      for (const n of s.notes) { const x = this.x(s.at + n.q), e = this.x(s.at + n.e); if (e < 0 || x > w) continue; g.globalAlpha = (off ? 0.22 : 0.6 + n.v / 320) * (this.slim && off ? 0 : 1); g.beginPath(); g.roundRect(x, top + this.y(n.n, s.lo, s.hi) - tall / 2, Math.max(2.5, e - x - 0.5), tall, tall / 2); g.fill(); }
+      const a = this.x(s.at + s.q), b = this.x(s.at + s.e); Object.assign(s.el.style, { transform: `translate(${a - 3}px, ${top + 2}px)`, width: `${Math.max(16, b - a + 6)}px`, height: `${this.tall - 4}px` });
+    }
+    // The names of the notes that are used, where the rows are tall enough.
+    if (!this.slim) p.parts.forEach((part, k) => {
+      const l = this.ranges.get(part.id); if (!this.used[k]?.size || !l || this.row(...l) < 10) return; g.font = font(11); g.textBaseline = "middle";
+      for (const n of this.used[k]) { const y = this.top(k) + this.y(n, ...l), t = noteName(n), wide = g.measureText(t).width; g.globalAlpha = 0.72; g.fillStyle = "#0d1426"; g.beginPath(); g.roundRect(2, y - 6, wide + 6, 12, 4); g.fill(); g.globalAlpha = 0.8; g.fillStyle = INK; g.fillText(t, 5, y + 0.5); }
+    });
+    g.globalAlpha = 1; this.setHead(this.at);
+  }
+}
+// An idea's notes, small.
+export function sketch(notes, color, w = 58, hh = 26) {
+  const d = Math.min(2, devicePixelRatio || 1), c = h("canvas", { width: w * d, height: hh * d, "aria-hidden": "true" }); c.style.width = `${w}px`; c.style.height = `${hh}px`;
+  if (!notes.length) return c;
+  const g = c.getContext("2d"), a = Math.min(...notes.map((n) => n.q)), b = Math.max(...notes.map((n) => n.e)), lo = Math.min(...notes.map((n) => n.n)), hi = Math.max(...notes.map((n) => n.n)); g.scale(d, d); g.fillStyle = color;
+  for (const n of notes) { const x = 2 + ((n.q - a) / (b - a)) * (w - 4); g.fillRect(x, 3 + ((hi - n.n) / Math.max(1, hi - lo)) * (hh - 8), Math.max(1.5, ((n.e - n.q) / (b - a)) * (w - 4) - 0.5), 2); }
+  return c;
+}

@@ -218,6 +218,7 @@ export function slice(idea) {
 // Krumhansl and Kessler's key profiles against how long each pitch class sounds.
 const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
 const MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+export const noteName = (n) => `${NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
 const NAMES = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 export function guessKey(weights) {
   const total = weights.reduce((a, b) => a + b, 0);

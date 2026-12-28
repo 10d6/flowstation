@@ -60,7 +60,7 @@ export class Bar {
     this.fold = btn({ className: "icon", onclick: () => this.expand(!this.open) });
     this.over = work ? h("div", { className: "levels which", role: "group", "aria-label": "Show" }, [[false, "Idea", "The first track by itself: where it starts and ends, and how it compares"], [true, "Piece", "All of it, going round"]].map(([w, name, title]) => h("button", { type: "button", title, "aria-pressed": String(w === whole), onclick: () => { if (w !== this.whole) this.show(idea, { work: true, whole: w }); } }, name)))
       : btn({ className: "small", title: "It goes round, and what you play over it becomes a new track", onclick: () => this.work() }, "Play over it");
-    this.into = btn({ className: "small into", title: work ? "The same music as a piece on a timeline, where ideas can go anywhere. This one stays as it is" : "Start a piece with it, or keep it as one for later", onclick: () => (work ? this.onTimeline(idea) : this.piecing()) }, work ? "Timeline" : "Piece…");
+    this.into = btn({ className: "small into", title: work ? "The same music as a piece on four tracks, where ideas can go anywhere. This one stays as it is" : "Start a piece with it, or keep it as one for later", onclick: () => (work ? this.onTimeline(idea) : this.piecing()) }, work ? "Tracks" : "Piece…");
     this.strip.el.classList.toggle("whole", whole);
     this.rounds = h("div", { className: "tempo rounds" }); this.takes = h("div", { className: "tempo takes" });
     this.beat = h("div", { className: "tempo beat" });
@@ -268,7 +268,7 @@ export class Bar {
   piecing() {
     if (this.floating === "piece") return this.float();
     const idea = this.idea, go = (how, to) => { this.float(); this.toPiece(idea, how, to); }, some = this.piecesNow().slice(0, 6), one = (label, about, fn) => h("button", { type: "button", className: "small wide", onclick: fn }, h("span", {}, label), about ? h("em", {}, about) : null);
-    this.float("piece", "Make a piece", one("Start a piece with it", "Opens the timeline", () => go("start")), one("Save as a piece", "For later. You go on as you were", () => go("save")), ...(some.length ? [h("p", {}, "Or keep it with a piece you have, to place when you know where:"), ...some.map((p) => one(p.name, "", () => go("add", p)))] : []));
+    this.float("piece", "Make a piece", one("Start a piece with it", "Opens its tracks", () => go("start")), one("Save as a piece", "For later. You go on as you were", () => go("save")), ...(some.length ? [h("p", {}, "Or keep it with a piece you have, to place when you know where:"), ...some.map((p) => one(p.name, "", () => go("add", p)))] : []));
   }
   exporting() {
     if (this.floating === "export") return this.float();

@@ -2,13 +2,13 @@
 // piece is, and what it sounds like, is in timeline.js.
 //
 // Each placed idea is rendered to audio in the background (engine/render.js) and
-// played as a clip through its part's own volume. So four parts need no more
+// played as a clip through its track's own volume. So four tracks need no more
 // pianos than one, and changing the volume, or silencing a part, renders nothing.
 // A clip that's changed plays on as it was until the new one is ready.
 import { store } from "./dom.js";
 import { midiFile, wavFile } from "./files.js";
 import { clean, together, trackName } from "./piece.js";
-import { audible, clipOf, clockOf, extent, fileOf, gainOf, newPiece, wholeOf } from "./timeline.js";
+import { audible, begin, clipOf, clockOf, extent, fileOf, gainOf, nameOf, newPiece, ready, wholeOf } from "./timeline.js";
 import { dropPiece, loadPieces, putPiece } from "./shelf.js";
 
 const AHEAD = 0.4, SOON = 4, isOn = (b) => (b[0] & 0xf0) === 0x90 && b[2] > 0;
@@ -22,7 +22,7 @@ export class Pieces {
     this.playing = null;
     this.clips = new Map();   // key → its audio, for the piece that's open
     this.parts = new Map();   // part → its volume
-    this.loaded = loadPieces().then((l) => { for (const p of l) this.history.settle(p); this.list = [...this.list, ...l]; this.changed(); }).catch((err) => { console.error(err); this.lost(); });
+    this.loaded = loadPieces().then((l) => { for (const p of l) { ready(p); this.history.settle(p); } this.list = [...this.list, ...l]; this.changed(); }).catch((err) => { console.error(err); this.lost(); });
   }
   lost() { this.say("This browser isn't storing pieces. Save the ones you want before you close the page.", 8000); }
   has(piece) { return this.list.includes(piece); }
@@ -37,10 +37,12 @@ export class Pieces {
     this.list.unshift(piece);
   }
   // Something was done to it: it's stored, can be undone, and is heard. what, join: see history.js.
+  // Returns how many beats everything moved along, if something was put before bar 1.
   touch(piece, what, join) {
+    const by = begin(piece);
     if (!this.has(piece) && (piece.placed.length || piece.aside.length)) this.add(piece);
     this.history.note(piece, what, join);
-    this.store(piece); if (piece === this.work) this.renew();
+    this.store(piece); if (piece === this.work) this.renew(by); return by;
   }
   store(piece) { if (this.has(piece)) putPiece(piece).catch((err) => { console.error(err); this.lost(); }); this.changed(); }
   remove(piece) {
@@ -53,9 +55,10 @@ export class Pieces {
 
   // ---- what's to be heard ------------------------------------------------------
   // Works it out again. What's playing goes on from the same beat, with what changed.
-  renew() {
+  // by: beats everything moved along by, and the playhead with it.
+  renew(by = 0) {
     const piece = this.work; if (!piece) return;
-    const p = this.playing, clock = clockOf(piece), clips = piece.placed.map((i) => clipOf(i, piece, clock)), span = extent(piece), was = p && this.beat;
+    const p = this.playing, clock = clockOf(piece), clips = piece.placed.map((i) => clipOf(i, piece, clock)), span = extent(piece), was = p && this.beat + by; if (p && by) { p.started += by; for (const x of p.trail) x.by = (x.by || 0) + by; } if (this.waiting) this.waiting.from += by;
     this.plan = { clock, clips, from: span?.[0] ?? 0, to: Math.max(span?.[1] ?? 0, 0), notes: clips.flatMap((c) => c.events.map(([t, b]) => [c.start + t, b, c.part])).sort((a, b) => a[0] - b[0]) };
     const want = new Set(clips.map((c) => c.key)); for (const k of this.clips.keys()) if (!want.has(k)) this.clips.delete(k);
     this.levels(); this.render();
@@ -96,7 +99,7 @@ export class Pieces {
     this.stop(true); this.ideas.stop(); this.quiet();
     if (this.click.running) this.click.stop();
     const r = piece.region?.on ? piece.region : null;
-    if (r && (from < r.from || from >= r.to - 0.01)) from = r.from; else if (from >= plan.to - 0.01) from = Math.floor(plan.from);
+    if (r && (from < r.from || from >= r.to - 0.01)) from = r.from; else if (from >= plan.to - 0.01) from = Math.min(0, plan.from);
     this.failed = false; this.waiting = { from }; this.render(); this.begin(); this.changed(); return true;
   }
   begin() {
@@ -185,7 +188,7 @@ export class Pieces {
       for (let q = i === k ? at : Math.ceil(x.from - 0.01); ; q++) { const t = x.base + x.clock.at(q); if (t >= x.until - 0.02 || t > to + 4) break; beats.push(t); }
     }
     while (beats.length < 3) beats.push(beats.length > 1 ? 2 * beats.at(-1) - beats.at(-2) : (beats[0] ?? from) + 60 / 90);
-    return { at, beats };
+    return { at: at + (first.by || 0), beats };
   }
 
   // ---- writing it out ---------------------------------------------------------------
@@ -194,25 +197,25 @@ export class Pieces {
   }
   own(piece) { return ["piece.json", new TextEncoder().encode(JSON.stringify(fileOf(piece)) + "\n")]; }
   nowhere() { this.say("No folder chosen. Choose one in Setup, or use Downloads.", 7000); return false; }
-  // what: { mix, tracks, midi }. All from the bar the first thing's in, so they line up.
+  // what: { mix, tracks, midi }. All from bar 1, so they line up.
   async export(piece, what) {
     try {
-      const all = wholeOf(piece); if (!all) { this.say("There's nothing on the timeline yet"); return false; }
+      const all = wholeOf(piece); if (!all) { this.say("There's nothing on the tracks yet"); return false; }
       if (!(await this.ideas.folder.ready())) return this.nowhere();
-      const n = clean(piece.name), as = piece.steady && piece.conductor ? ` steady ${Math.round(piece.conductor.bpm)} BPM` : "", files = [this.own(piece)], mix = [];
+      const n = clean(piece.name), files = [this.own(piece)], mix = [];
       for (const [i, x] of all.parts.entries()) {
-        const name = trackName(n, i, x.part.name), on = audible(piece, x.part);
-        if (what.midi) files.push([`${name}${as}.mid`, midiFile({ events: x.events, seconds: all.seconds, beats: all.beats }, name)]);
+        const own = nameOf(piece, x.part), name = trackName(n, i, own), on = audible(piece, x.part);
+        if (what.midi) files.push([`${name}.mid`, midiFile({ events: x.events, seconds: all.seconds, beats: all.beats }, name)]);
         if (!(what.tracks || (what.mix && on))) continue;
-        this.say(`Exporting ${x.part.name}…`, 600000);
+        this.say(`Exporting ${own}…`, 600000);
         const done = []; for (const c of x.clips) done.push({ c, s: await this.engine.render({ events: c.events, seconds: c.seconds }, c.sound.patch) });
         const rate = done[0].s.sampleRate, place = (c) => Math.max(0, Math.round((c.start - all.start) * rate)), long = Math.max(...done.map(({ c, s }) => place(c) + s.left.length)), left = new Float32Array(long), right = new Float32Array(long), g = gainOf(x.part);
         for (const { c, s } of done) { const o = place(c); for (let k = 0; k < s.left.length; k++) { left[o + k] += s.left[k] * g; right[o + k] += s.right[k] * g; } }
         const sound = together([{ left, right, sampleRate: rate }, { left: new Float32Array(1), right: new Float32Array(1), sampleRate: rate }]);
-        if (what.tracks) files.push([`${name}${as}.wav`, wavFile(sound.left, sound.right, rate)]);
+        if (what.tracks) files.push([`${name}.wav`, wavFile(sound.left, sound.right, rate)]);
         if (what.mix && on) mix.push({ left, right, sampleRate: rate });
       }
-      if (mix.length) { const s = together(mix.length > 1 ? mix : [mix[0], { left: new Float32Array(1), right: new Float32Array(1), sampleRate: mix[0].sampleRate }]); files.push([`${n}${as}.wav`, wavFile(s.left, s.right, s.sampleRate)]); }
+      if (mix.length) { const s = together(mix.length > 1 ? mix : [mix[0], { left: new Float32Array(1), right: new Float32Array(1), sampleRate: mix[0].sampleRate }]); files.push([`${n}.wav`, wavFile(s.left, s.right, s.sampleRate)]); }
       return this.ideas.wrote(piece, await this.ideas.folder.write(n, piece.id, files), "Exported");
     } catch (err) { return this.ideas.unsaved(err); }
   }
