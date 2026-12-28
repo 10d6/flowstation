@@ -6,7 +6,8 @@ the preview link on each PR and gives feedback; Claude writes the code and opens
 PRs. README.md says what it does and how it's put together.
 
 **docs/DESIGN.md is where it's going**: the workspace for developing ideas, decided
-and being built step by step: the timeline is there. Read it before designing or building anything for pieces, tracks,
+and being built step by step. It was revised on 28 December 2026: four ordinary piano roll tracks, a chord track and scratch, familiar unless
+there's a reason. The timeline that's there now is from before that, with one roll for all its parts, and step 1 replaces it. Read it before designing or building anything for pieces, tracks,
 chords or the timeline. The rules below marked *today* describe what's there now,
 and hold until the part of the design that replaces them is built; that PR updates
 them.
