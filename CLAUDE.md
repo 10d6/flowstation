@@ -1,23 +1,35 @@
 # flowStation: notes for Claude
 
-An inspiration space for someone playing, not editing. The owner plays it from
+A place to find musical ideas and develop them. It isn't for polishing: that's for
+another DAW, from an export. The owner plays it from
 the preview link on each PR and gives feedback; Claude writes the code and opens
 PRs. README.md says what it does and how it's put together.
 
+**docs/DESIGN.md is where it's going**: the workspace for developing ideas, decided
+but not built. Read it before designing or building anything for pieces, tracks,
+chords or the timeline. The rules below marked *today* describe what's there now,
+and hold until the part of the design that replaces them is built; that PR updates
+them. Its "Open" questions are the owner's to answer.
+
 ## What to protect
 
-1. **Hands stay on the instrument.** No timeline, no waveform editing, no
-   mixer. A new control has to earn its place; most belong in a panel.
-2. **Nothing good gets lost.** Capture is always on. Cuts only move an idea's
-   ends; the notes around it stay.
-3. **Motion is the quality bar**, more than detail. Nothing jumps: values ease
+1. **Playing comes first, and developing is as engaging as playing.** Playing puts
+   the interface away. The timeline, piano roll and chords belong to the workspace
+   for developing. No waveform editing, automation or effects, and no mixing beyond
+   mute, solo and volume. A new control has to earn its place.
+2. **The person names the change; the app carries it out.** Guess, say why, and be
+   easy to overrule. Don't write music for them unasked, or suggest what comes next.
+3. **Nothing good gets lost.** Capture is always on. Cuts only move an idea's
+   ends; the notes around it stay. Changes are settings beside the notes. (Scratch
+   sessions nobody used will be cleared in time, never without warning.)
+4. **Motion is the quality bar**, more than detail. Nothing jumps: values ease
    (feel.js), things have weight (springs in lake.js), strokes are fixed to what
    they paint. A note shows on the next frame.
-4. **Sound comes first.** Nothing the page does may disturb the audio thread.
+5. **Sound comes first.** Nothing the page does may disturb the audio thread.
    Thirty steady frames a second are enough for the owner; richness comes before sixty.
    On Auto the scene drops detail by itself when frames are slow or the sound
    drops out; a level chosen by hand is left alone. Nothing may grow with how long, or how much, someone plays.
-5. **Silence looks beautiful too.** No flashing; honour reduced motion.
+6. **Silence looks beautiful too.** No flashing; honour reduced motion.
 
 ## Boundaries
 
@@ -28,7 +40,7 @@ PRs. README.md says what it does and how it's put together.
   sound or phrases, so a new world touches only `web/js/world/`.
 - Steady is a way of playing an idea back and saving it; its events are never rewritten. It never
   quantises: only beats move. If the beat isn't clear, say so rather than guess.
-- With My timing the first track is the conductor: the grid, the metronome and the other tracks follow its beats
+- *Today:* with My timing the first track is the conductor: the grid, the metronome and the other tracks follow its beats
   as it was played. Steady has no conductor. Deleting the first track only hides it; its beats still count.
 - The metronome's accent is beat one. What's played to it keeps its bar (`onBar`: the first beat given begins one),
   and a first note a little early still belongs to the bar it was meant for. There's one metronome with one switch,
@@ -37,16 +49,16 @@ PRs. README.md says what it does and how it's put together.
   a late one. It only has the past to go by; `tempo.js` reads a whole idea afterwards. Tune one without the other.
   Following (`readings.js`) weighs many readings of the notes. Judge changes on uneven, amateur playing and on
   ritards, not only on even tunes: what suits a machine's timing does worst for a person's.
-- Tracks are called after their instrument, the first one too. Ideas are the instrument's name, "Idea" and a number.
+- *Today:* tracks are called after their instrument, the first one too. Ideas are the instrument's name, "Idea" and a number.
 - Quantizing (`quantize.js`) is only ever asked for, and is a setting beside the notes (`quant`), applied as
   they're played, shown or written out. The notes themselves are never changed.
   An early note belongs to the beat it was meant for, also across the loop's seam and an area's edge.
-- An idea becomes a piece (`piece: true`) the first time it's worked on; the idea stays on the shelf as it was.
+- *Today:* an idea becomes a piece (`piece: true`) the first time it's worked on; the idea stays on the shelf as it was.
   Save writes a piece's `piece.json` alone; audio and MIDI are Export's. An idea's Save writes all of it.
 - Everything done to an idea or piece goes through `ideas.touch(idea, what)`, which is what makes it undoable
   (`history.js`). A new field that can be changed goes in its `FIELDS`.
-- A track is played over an idea, never drawn. The idea's own notes set its tempo and its ends.
-- An idea that's being worked on (`loop.js`) goes round until Done; playing never puts it away. Each time
+- Notes come from playing, never from drawing them in. (Chords will be placed by hand.) *Today* a track is played over an idea, whose own notes set its tempo and its ends.
+- *Today:* an idea that's being worked on (`loop.js`) goes round until Done; playing never puts it away. Each time
   round is a take; the last real one is chosen, and Keep makes it a track. Its first loop is only a
   suggestion (`auto`) until it's played over or changed, and until then it's saved as a plain idea.
   Takes are never altered: merging makes one more.
