@@ -321,7 +321,8 @@ export class Ideas {
     try {
       const all = [];
       for (const [path, bytes] of files) if (/\.zip$/i.test(path)) all.push(...await readZip(bytes)); else all.push([path, bytes]);
-      const { ideas, versions, asIdea } = openFiles(all, sound);
+      const { ideas, versions, pieces, asIdea } = openFiles(all, sound);
+      if (pieces.length) { this.openPieces(pieces); if (!ideas.length && !versions.length) return null; }
       if (!ideas.length && beside && versions.length === 1) { beside.file = versions[0]; beside.hearing = "file"; this.say(`Now hearing ${versions[0].file}. Q switches back`, 6000); return beside; }
       const fresh = [...ideas, ...versions.map(asIdea)];
       if (!fresh.length) { this.say("Nothing to open there. It takes a piece's folder or zip, or MIDI files.", 7000); return null; }
