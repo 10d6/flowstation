@@ -109,3 +109,18 @@ test("it's saved and opened as it was, and every change can be undone", () => {
   h.undo(); assert.equal(p.placed[0].at, 0); assert.equal(p.conductor.at, 0); h.undo(); assert.equal(p.placed.length, 0); assert.equal(p.tempo, null); assert.equal(p.conductor, null); h.redo(); assert.equal(p.placed[0].versions[0].events, a.versions[0].events);
   assert.equal(T.opened({ timeline: 1, name: "x", parts: [], placed: [{ at: "no" }], aside: null }).placed.length, 0);
 });
+
+test("a track conducts: everything on it sets the tempo, and another can take over", () => {
+  const p = P(90), bent = (bpm, by) => { const b = [0]; for (let k = 1; k < 9; k++) b.push(b[k - 1] + (60 / bpm) * (1 + by * k)); return b; }, one = item(idea(bent(100, 0.02), [0, 1, 2, 3, 4, 5, 6, 7])), a = T.place(p, one, 0, { lead: true });
+  assert.equal(a.led, true); assert.equal(p.lead, p.parts[0].id); assert.equal(p.steady, false);
+  const d = (q) => { const c = T.clockOf(p); return c.at(q + 1) - c.at(q); }; assert.ok(d(6) > d(0) * 1.08, "it bends as it was played");
+  // More on the same track goes on controlling it, and what's between is even.
+  const two = item(idea(even(150), [0, 1, 2, 3])); T.place(p, two, 12, { part: p.lead, drop: true }); assert.ok(Math.abs(d(13) - 0.4) < 0.01, `${d(13)}`); assert.ok(Math.abs(d(9) - d(10)) < 1e-3); assert.ok(Math.abs(d(30) - 0.4) < 0.01, "and so it goes on after it");
+  // Another takes over, and what's on the first keeps its beats.
+  const other = item(idea(even(60), [0, 1, 2, 3])); T.place(p, other, 0, { part: p.parts[1].id }); const was = T.beatsOf(one, p).map((x) => x[0]); assert.ok(T.lead(p, p.parts[1].id)); assert.ok(Math.abs(d(1) - 1) < 0.01); assert.deepEqual(T.beatsOf(one, p).map((x) => x[0]), was);
+  assert.equal(T.lead(p, p.parts[3].id), false, "nothing's on that one"); assert.equal(p.lead, p.parts[1].id);
+  T.setAside(p, other.id); assert.ok(Math.abs(d(1) - 1) < 0.01, "its timing stays when it's taken off");
+  T.lead(p, null); assert.equal(p.steady, true); assert.ok(Math.abs(d(0) - 60 / p.tempo) < 1e-6);
+  const again = T.opened(JSON.parse(JSON.stringify(T.fileOf(p)))); assert.equal(again.steady, true); assert.equal(again.lead, null);
+});
+test("what was played to a metronome has nothing to follow", () => { const p = P(90), r = T.place(p, item(idea(even(100), [0, 1, 2, 3])), 0, { lead: true }); assert.equal(r.led, false); assert.equal(p.steady, true); });

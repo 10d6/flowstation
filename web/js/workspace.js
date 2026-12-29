@@ -1,19 +1,21 @@
 // The window for a piece (timeline.js): its four tracks, what can be done to the
-// idea that's chosen, and beside them the ideas that could go in. Playing puts
-// all of it away but the thin coloured lines of what's sounding.
+// idea that's chosen, and the ideas that could go in, put away until they're wanted.
+// It records as any DAW does: arm a track, press Record. Nothing else that's played here is kept.
 import { h, store } from "./dom.js";
 import { clickControls } from "./click-panel.js";
 import { quantizeControls } from "./quantize-panel.js";
 import { Roll, colorOf } from "./roll.js";
 import { ScratchPanel } from "./scratch-panel.js";
 import { spotIn } from "./scratch.js";
-import { barName, bpmOf, bringBack, conduct, conducts, emptyTrack, fromLooped, heard, itemOf, labelOf, layer, letGo, move, nameOf, onTrack, pick, place, playedOver, recount, setAside, setSound, setTempo, soundOf, trim, versionsOf } from "./timeline.js";
+import { barName, bends, bpmOf, bringBack, conducts, emptyTrack, fromLooped, heard, itemOf, labelOf, layer, lead, leader, letGo, line, move, nameOf, onTrack, pick, place, playedOver, recount, setAside, setSound, setTempo, soundOf, spanOf, trim, versionOf, versionsOf } from "./timeline.js";
+import { ideaFrom } from "./phrases.js";
 
 const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids);
 
 export class Workspace {
   constructor(el, pieces, click, ideas, scratch) {
-    Object.assign(this, { el, pieces, click, ideas, scratch, kepts: new WeakMap(), piece: null, at: 0, track: null, sounds: () => [] });
+    Object.assign(this, { el, pieces, click, ideas, scratch, kepts: new WeakMap(), piece: null, at: 0, track: null, armed: null, rec: null, sounds: () => [] });
+    pieces.begun = (p) => this.begun(p); pieces.recorded = (p) => this.ended(p);
     new ResizeObserver(() => { if (this.piece) document.body.style.setProperty("--bar", `${el.offsetHeight}px`); }).observe(el);
     el.addEventListener("click", (e) => { const a = document.activeElement; if (e.detail && el.contains(a) && a.matches("button:not(.idea, .take)")) a.blur(); });   // so Space goes on meaning play
     this.roll = new Roll({
@@ -41,18 +43,22 @@ export class Workspace {
     this.play = btn({ className: "play", onclick: () => this.toggle() });
     this.title = h("input", { className: "title", value: piece.name, "aria-label": "Name of the piece", maxLength: 60, spellcheck: false, onchange: (e) => { piece.name = e.target.value.trim() || piece.name; e.target.value = piece.name; this.did("the name"); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } });
     this.bpm = h("input", { type: "number", min: 20, max: 300, step: 1, "aria-label": "Tempo in BPM", onchange: (e) => { const was = bpmOf(piece); if (Number(e.target.value) !== was && setTempo(piece, Number(e.target.value))) this.did("the tempo"); else this.update(); e.target.blur(); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } });
-    this.ways = btn({ className: "small", onclick: () => this.steady(!piece.steady) }, "Follow my timing");
+    this.red = btn({ className: "record", onclick: () => this.record() }, h("i"));
+    this.ways = btn({ className: "small ways", title: "The tempo bends as this track was played. Click for one steady tempo (Q)", onclick: () => this.steady(true) });
     this.loop = btn({ className: "small", title: "Play a stretch over and over. Drag along the bar numbers to choose it", onclick: () => this.round() }, "Loop");
     this.met = btn({ className: "small", title: "The metronome's sound, volume and beats in a bar", onclick: () => this.metro() }, "Metronome"); this.ticks = btn({ className: "switch", role: "switch", "aria-label": "Metronome", title: "Metronome on or off (R)", onclick: () => this.tick() });
-    this.head = h("div", { className: "top" }, this.play, this.title, h("label", { className: "tempo" }, this.bpm, "BPM"), this.ways, h("span", { className: "gap" }), this.loop, h("div", { className: "two met" }, this.met, this.ticks),
-      this.files = h("div", { className: "two" }, btn({ className: "small", title: "The piece as a file, to open here again", onclick: () => this.pieces.save(piece) }, "Save"), btn({ className: "small", title: "Audio and MIDI, for use elsewhere", onclick: () => this.exporting() }, "Export"), btn({ className: "small done", title: "Close it, and start a new one. It stays under Pieces", onclick: () => { this.hide(); this.pieces.say(`${piece.name} is under Pieces. This is a new one`, 4000); } }, "Done")));
+    this.side = btn({ className: "small side", title: "Your ideas, to hear and drag onto a track", onclick: () => this.aim(!this.wide) }, "Ideas");
+    this.head = h("div", { className: "top" }, this.play, this.red, this.title, h("label", { className: "tempo" }, this.bpm, "BPM"), this.ways, h("span", { className: "gap" }), this.loop, h("div", { className: "two met" }, this.met, this.ticks),
+      this.files = h("div", { className: "two" }, btn({ className: "small", title: "The piece as a file, to open here again", onclick: () => this.pieces.save(piece) }, "Save"), btn({ className: "small", title: "Audio and MIDI, for use elsewhere", onclick: () => this.exporting() }, "Export"), btn({ className: "small done", title: "Close it, and go back to playing", onclick: () => { this.hide(); if (this.pieces.has(piece)) this.pieces.say(`${piece.name} is under Pieces`, 4000); } }, "Done")), this.side);
     const sight = this.sight = h("div", { className: "sight" }, h("label", { className: "tallness", title: "How tall the tracks are" }, "Height", h("input", { type: "range", min: 48, max: 240, step: 4, value: this.roll.tall, "aria-label": "Height of the tracks", oninput: (e) => { this.roll.size(Number(e.target.value)); store.set("trackHeight", this.roll.tall); } })),
       h("div", { className: "steps", role: "group", "aria-label": "Zoom" }, btn({ "aria-label": "Zoom out", onclick: () => this.roll.zoom(1 / 1.5) }, "−"), btn({ className: "fit", title: "Show all of it", onclick: () => this.roll.fit() }, "Fit"), btn({ "aria-label": "Zoom in", onclick: () => this.roll.zoom(1.5) }, "+")));
     this.parts = h("div", { className: "parts" }); this.bench = h("div", { className: "bench" }); this.panel.key = null;
     this.el.replaceChildren(h("div", { className: "main" }, this.head, this.desk = h("div", { className: "desk" }, h("i", { className: "corner" }), this.roll.ruler, this.parts, this.roll.el), h("div", { className: "foot" }, this.bench, sight)), this.panel.el); this.desk.addEventListener("scroll", () => this.desk.classList.toggle("scrolled", this.desk.scrollTop > 0), { passive: true });
-    this.piece = piece; this.pieces.open(piece); this.el.hidden = false; this.refresh(true); this.follow();
+    this.piece = piece; this.pieces.open(piece); this.el.hidden = false; this.aim(false); this.shown(); this.refresh(true); this.follow();
   }
-  hide() { if (!this.piece) return; this.float(); this.pieces.close(); this.click.armed = null; const was = this.piece; this.piece = null; this.panel.chosen.clear(); this.el.hidden = true; this.closed?.(was); }
+  hide() { if (!this.piece) return; this.float(); this.pieces.close(); this.arm(null); const was = this.piece; this.piece = null; this.click.stop(); this.panel.chosen.clear(); this.el.hidden = true; this.closed?.(was); }
+  // The ideas, beside the tracks or put away.
+  aim(on) { this.wide = on; this.el.classList.toggle("wide", on); this.side.setAttribute("aria-pressed", String(on)); if (!on && this.panel.chosen.size) { this.ideas.stop(); this.panel.choose(null); } }
   // Something was done to the piece.
   did(what, join) {
     const new2 = !this.pieces.has(this.piece), by = this.pieces.touch(this.piece, what, join); if (new2 && this.pieces.has(this.piece)) this.began?.(this.piece);
@@ -71,26 +77,26 @@ export class Workspace {
   }
   // What may change by itself: playing, getting ready, the shelf.
   update() {
-    const p = this.piece, P = this.pieces; if (!p) return;
+    const p = this.piece, P = this.pieces; if (!p) return this.keepTime();
     const on = !!P.playing, wait = !!P.waiting; if (this.was && !on && P.ended !== null && P.ended !== undefined) this.at = P.ended; this.was = on;
-    this.play.textContent = on ? "❚❚" : wait ? "…" : "▶"; this.play.setAttribute("aria-label", on ? "Pause" : wait ? "Getting ready" : "Play"); this.play.disabled = !p.placed.length;
-    const c = p.conductor && p.placed.find((i) => conducts(p, i)), clear = p.tempo || p.conductor; if (document.activeElement !== this.bpm) this.bpm.value = String(Math.round(bpmOf(p) * 10) / 10);
+    this.play.textContent = on ? "❚❚" : wait ? "…" : "▶"; this.play.setAttribute("aria-label", on ? "Pause" : wait ? "Getting ready" : "Play"); this.play.disabled = !p.placed.length && !on && !wait; this.voice();
+    const led = leader(p), clear = p.tempo || p.conductor; if (document.activeElement !== this.bpm) this.bpm.value = String(Math.round(bpmOf(p) * 10) / 10);
     this.bpm.parentElement.title = !p.steady && p.conductor ? "It bends as an idea was played. Type a number for one steady tempo" : clear || !p.placed.length ? "The tempo. Type another to change it" : "No idea here has a clear beat, so this is the metronome's tempo";
-    this.ways.hidden = !p.conductor; this.ways.setAttribute("aria-pressed", String(!p.steady)); this.ways.title = c ? `The tempo bends as ${heard(c).name} was played (Q)` : "The tempo bends as it was played (Q)";
-    this.loop.setAttribute("aria-pressed", String(!!p.region?.on)); this.loop.hidden = this.sight.hidden = !p.placed.length; this.files.hidden = !P.has(p); this.keepTime(); this.lit(); this.panel.update();
+    this.ways.hidden = p.steady || !p.conductor; this.ways.setAttribute("aria-pressed", "true"); this.ways.textContent = led ? `Following ${nameOf(p, p.parts.find((x) => x.id === led))}` : "Following your timing";
+    this.loop.setAttribute("aria-pressed", String(!!p.region?.on)); this.loop.hidden = this.sight.hidden = !p.placed.length; for (const b of this.files.children) b.hidden = !P.has(p) && !b.matches(".done"); this.keepTime(); this.lit(); this.panel.update();
   }
   // The metronome goes by what's playing back. When nothing is, it goes by itself at the piece's tempo: at once, or
   // from the first note that's played. One that listens does so until the piece has a tempo.
   keepTime() {
-    const c = this.click, p = this.piece, P = this.pieces, blank = p && !p.tempo && !p.placed.length; if (!p) return;
-    if (blank && !P.has(p)) { p.bpm = c.bpm; p.meter = c.meter; }
+    const c = this.click, p = this.piece, P = this.pieces, blank = !p || (!p.tempo && !p.placed.length); if (!p && !this.loose?.()) return;
+    if (p && blank && !P.has(p)) { p.bpm = c.bpm; p.meter = c.meter; }
     if (!this.ideas.clicking || P.playing || P.waiting || this.ideas.playing) { if (c.running || c.armed) c.stop(); return; }
-    const listen = blank && c.mode !== "set", wait = c.starts === "play", own = { bpm: bpmOf(p), meter: p.meter };
+    const listen = blank && c.mode !== "set", wait = c.starts === "play", own = p ? { bpm: bpmOf(p), meter: p.meter } : { bpm: c.bpm, meter: c.meter };
     if (listen ? c.ears : !c.ears && (wait ? c.armed : c.free && !c.armed)) { if (!listen) c.retime(own.bpm, own.meter); return; }
     c.stop(); c.start(performance.now() / 1000, { ...own, listen, wait });
   }
   // What it's doing, in words. It can be on and silent, and that should never look like a fault.
-  get timing() { const c = this.click; return !this.ideas.clicking ? "Metronome off" : this.pieces.playing || this.ideas.playing ? "Metronome on" : c.ears ? "Metronome on. Play, and it joins in when it's sure of your tempo" : c.armed ? `Metronome on. It starts when you play, at ${Math.round(c.armed.bpm)} BPM` : `Metronome on, at ${Math.round(bpmOf(this.piece))} BPM`; }
+  get timing() { const c = this.click; return !this.ideas.clicking ? "Metronome off" : this.pieces.playing || this.ideas.playing ? "Metronome on" : c.ears ? "Metronome on. Play, and it joins in when it's sure of your tempo" : c.armed ? `Metronome on. It starts when you play, at ${Math.round(c.armed.bpm)} BPM` : `Metronome on, at ${Math.round(this.piece ? bpmOf(this.piece) : c.bpm)} BPM`; }
   lit() { if (this.piece) this.ticks.setAttribute("aria-checked", String(this.ideas.clicking)); }
 
   // ---- the tracks -----------------------------------------------------------------
@@ -101,8 +107,8 @@ export class Workspace {
       const name = nameOf(p, x), sound = soundOf(p, x), empty = !onTrack(p, x.id).length, on = this.track === x.id;
       const one = h("div", { className: "part", onclick: (e) => { if (!e.target.closest("button, input, select")) this.choose(x.id); } }, h("div", { className: "named" },
         btn({ className: "dot", "aria-pressed": String(on), "aria-label": `Choose ${name}`, title: on ? "Ideas are added here" : "Choose it, and ideas are added here", onclick: () => this.choose(x.id) }),
-        h("input", { value: x.name || "", placeholder: name, "aria-label": `Name of ${name}`, maxLength: 40, spellcheck: false, onchange: (e) => { const to = e.target.value.trim(); if (to) x.name = to; else delete x.name; e.target.blur(); this.did("the name of a track"); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } }), btn({ className: "ms", "aria-pressed": String(!!x.muted), "aria-label": `Mute ${name}`, title: "Mute", onclick: () => flip(x, "muted", x.muted ? `hearing ${name}` : `muting ${name}`) }, "M"), btn({ className: "ms", "aria-pressed": String(!!x.solo), "aria-label": `Solo ${name}`, title: "Solo", onclick: () => flip(x, "solo", `solo for ${name}`) }, "S")),
-        h("div", { className: "level" }, this.instrument(x, name, empty && !x.picked ? null : sound), h("input", { type: "range", min: 0, max: 1, step: 0.01, value: x.volume ?? 0.8, "aria-label": `Volume of ${name}`, title: "Volume. Double-click for as it was played", oninput: (e) => { x.volume = Number(e.target.value); this.pieces.touch(p, `the volume of ${name}`, `v ${x.id}`); }, onchange: (e) => e.target.blur(), ondblclick: (e) => { x.volume = e.target.value = 0.8; this.pieces.touch(p, `the volume of ${name}`); } })));
+        h("input", { value: x.name || "", placeholder: name, title: "Its name", "aria-label": `Name of ${name}`, maxLength: 40, spellcheck: false, onchange: (e) => { const to = e.target.value.trim(); if (to) x.name = to; else delete x.name; e.target.blur(); this.did("the name of a track"); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } }), btn({ className: "ms arm", "aria-pressed": String(this.armed === x.id), "aria-label": `Arm ${name}`, title: this.armed === x.id ? "Armed: Record goes here" : "Arm it, to record on it", onclick: () => this.arm(this.armed === x.id ? null : x.id) }, h("i")), btn({ className: "ms", "aria-pressed": String(!!x.muted), "aria-label": `Mute ${name}`, title: "Mute", onclick: () => flip(x, "muted", x.muted ? `hearing ${name}` : `muting ${name}`) }, "M"), btn({ className: "ms", "aria-pressed": String(!!x.solo), "aria-label": `Solo ${name}`, title: "Solo", onclick: () => flip(x, "solo", `solo for ${name}`) }, "S")),
+        h("div", { className: "level" }, this.instrument(x, name, empty && !x.picked ? null : sound), btn({ className: "ms lead", "aria-pressed": String(leader(p) === x.id), "aria-label": `${name} conducts`, title: leader(p) === x.id ? "The tempo bends as this track was played. Click for one steady tempo" : "Conductor: the tempo bends as this track was played, and the others go along", onclick: () => this.conductor(leader(p) === x.id ? null : x.id) }, "C"), h("input", { type: "range", min: 0, max: 1, step: 0.01, value: x.volume ?? 0.8, "aria-label": `Volume of ${name}`, title: "Volume. Double-click for as it was played", oninput: (e) => { x.volume = Number(e.target.value); this.pieces.touch(p, `the volume of ${name}`, `v ${x.id}`); }, onchange: (e) => e.target.blur(), ondblclick: (e) => { x.volume = e.target.value = 0.8; this.pieces.touch(p, `the volume of ${name}`); } })));
       one.style.setProperty("--part", colorOf(p, x.id)); one.classList.toggle("on", on); one.classList.toggle("empty", empty); one.classList.toggle("picked", !!x.picked); return one;
     })); this.sizes();
     if (had) [...this.parts.querySelectorAll("button, input")].find((e) => e.getAttribute("aria-label") === had)?.focus({ preventScroll: true });
@@ -119,14 +125,13 @@ export class Workspace {
   // ---- the idea that's chosen --------------------------------------------------------
   tools() {
     const p = this.piece, i = this.chosen, B = this.bench; if (!p || !B) return; if (this.about && this.about !== i?.id) this.float();
-    if (!i) { B.replaceChildren(h("p", {}, p.placed.length ? "Click an idea to choose it. Drag it to move it, or its edge to trim it." : "Play something, and it's in Scratch. Drag an idea from there onto a track to start a piece.")); return; }
-    const v = heard(i), n = i.versions.length, leads = conducts(p, i) && !p.steady, own = v.beats && Math.round(v.beats.bpm * (v.times || 1));
+    if (!i) { B.replaceChildren(h("p", {}, p.placed.length ? "Click an idea to choose it. Drag it to move it, or its edge to trim it." : "Arm a track with its red dot and press Record. Or open Ideas, and drag one onto a track.")); return; }
+    const v = heard(i), n = i.versions.length, leads = !p.steady && conducts(p, i), own = v.beats && Math.round(v.beats.bpm * (v.times || 1));
     const times = (x, label, title) => btn({ className: "small", title, "aria-label": title, disabled: (v.times || 1) * x > 2 || (v.times || 1) * x < 0.5, onclick: () => { recount(p, i.id, x); this.did("how it's counted"); } }, label);
     B.replaceChildren(h("b", { title: v.merged ? `${v.name}, and ${v.merged.join(", ")}` : v.name }, labelOf(v)),
       n > 1 ? h("div", { className: "steps", role: "group", "aria-label": "Version" }, btn({ "aria-label": "Version before", onclick: () => { pick(p, i.id, -1); this.did("choosing a version"); } }, "‹"), h("span", {}, `${i.versions.indexOf(v) + 1} of ${n}`), btn({ "aria-label": "Next version", onclick: () => { pick(p, i.id, 1); this.did("choosing a version"); } }, "›")) : "",
       n > 1 ? btn({ className: "small", title: "Hear it together with the others, on a track of its own", onclick: () => { const o = layer(p, i.id); if (!o) return this.pieces.say("There's no empty track to put it on"); this.did("layering them"); this.roll.pick(o.id); } }, "Layer") : "",
-      p.steady || leads ? "" : btn({ className: "small", disabled: !v.beats, title: v.beats ? "Everything follows this one's timing instead" : "Its beat isn't clear enough to follow", onclick: () => { if (conduct(p, i.id)) this.did(`following ${v.name}`); } }, "Follow this one"),
-      h("span", { className: "facts", title: leads ? "" : "What it was played at. Here it goes at the piece's tempo, and keeps how it leans between beats" }, leads ? "Followed" : own ? `${own} BPM` : "No clear beat"), times(0.5, "½", "Count it half as fast"), times(2, "×2", "Count it twice as fast"),
+      h("span", { className: "facts", title: leads ? "" : "What it was played at. Here it goes at the piece's tempo, and keeps how it leans between beats" }, leads ? "Conducts" : own ? `${own} BPM` : "No clear beat"), times(0.5, "½", "Count it half as fast"), times(2, "×2", "Count it twice as fast"),
       btn({ className: "small", "aria-pressed": String(!!v.quant?.length), onclick: () => this.quantize(i) }, "Quantize"), h("span", { className: "gap" }), btn({ className: "small", title: "Off the track, but kept with the piece (Delete)", onclick: () => this.aside() }, "Take off"));
   }
   nudge(d) { const i = this.chosen; if (!i) return false; move(this.piece, i.id, i.at + d, { join: false }); this.did(`moving ${heard(i).name}`, `m ${i.id}`); return true; }
@@ -153,7 +158,7 @@ export class Workspace {
     const p = this.piece, r = fn(o); if (!r) { this.refresh(); this.pieces.say(this.track ? "There's something there already, and no track is empty. Drag it to where you want it" : "No track is empty. Choose one that has room, or drag it to where you want it", 6000); return null; }
     this.did(`adding ${name}`); this.roll.pick(r.item.id); this.tools(); this.switched(r); this.added?.();
     const v = heard(r.item), bpm = v.beats && Math.round(v.beats.bpm * (v.times || 1)), home = Math.round(bpmOf(p)), on = nameOf(p, r.part);
-    this.pieces.say(r.merged ? "They're one idea now, with the notes of both. Ctrl Z parts them" : r.first ? `On ${on}. It sets the tempo: ${home} BPM` : !bpm && p.placed.length === 1 && !p.tempo ? `On ${on}. Its beat isn't clear, so this is the metronome's tempo, ${home} BPM` : r.times !== 1 ? `On ${on}, counted ${r.times === 2 ? "twice" : "half"} as fast to fit` : bpm && Math.abs(bpm - home) > 3 ? `On ${on}. Played at ${bpm} BPM, it goes at ${home} here` : `On ${on}`, 5000);
+    this.pieces.say(r.led ? `On ${on}. The tempo follows how you played it. C on the track turns that off` : r.merged ? "They're one idea now, with the notes of both. Ctrl Z parts them" : r.first ? `On ${on}. It sets the tempo: ${home} BPM` : !bpm && p.placed.length === 1 && !p.tempo ? `On ${on}. Its beat isn't clear, so this is the metronome's tempo, ${home} BPM` : r.times !== 1 ? `On ${on}, counted ${r.times === 2 ? "twice" : "half"} as fast to fit` : bpm && Math.abs(bpm - home) > 3 ? `On ${on}. Played at ${bpm} BPM, it goes at ${home} here` : `On ${on}`, 5000);
     return r;
   }
   // Said on the idea itself, for a moment: it's heard on another instrument here.
@@ -161,16 +166,16 @@ export class Workspace {
   // From scratch: a copy, with all its tracks if it has some. o: { at, part, drop }, or null to keep it with the piece. Without o it goes where it was played, or to the playhead.
   async bring(idea, o) {
     const p = this.piece, tempo = await this.ideas.tempo(idea), list = versionsOf(idea, tempo, idea.name), own = o === undefined ? spotIn(idea, p) : null; if (this.piece !== p) return null;
-    if (o === null) { for (const v of list.reverse()) p.aside.unshift(itemOf([v])); this.did(`keeping ${idea.name} with it`); this.scratch.use(idea); this.pieces.say(`Kept with ${p.name}, at the top of Scratch`, 4000); return null; }
+    if (o === null) { for (const v of list.reverse()) p.aside.unshift(itemOf([v])); this.did(`keeping ${idea.name} with it`); this.scratch.use(idea); this.pieces.say(`Kept with ${p.name}, at the top of Ideas`, 4000); return null; }
     if (own) { const r = playedOver(idea, own, p.meter, idea.name); list[0] = { ...r.version, ...(list[0].quant ? { quant: list[0].quant } : {}) }; o = { at: own.at, part: this.track, count: false }; }
-    const r = this.put((at) => { let first = null; for (const [k, v] of list.entries()) { const i = itemOf([v]), x = place(p, i, at.at, k ? {} : at); if (!x && !k) return null; if (!x) p.aside.push(i); first ??= x; } return first; }, o, idea.name);
+    const r = this.put((at) => { let first = null; for (const [k, v] of list.entries()) { const i = itemOf([v]), x = place(p, i, at.at, k ? {} : { lead: true, ...at }); if (!x && !k) return null; if (!x) p.aside.push(i); first ??= x; } return first; }, o, idea.name);
     if (r) this.scratch.use(idea); this.panel.update(); return r;
   }
 
   // ---- playing it -----------------------------------------------------------------------
   toggle(from) {
     const P = this.pieces; if (!this.piece) return; this.ideas.stop();
-    if (!this.piece.placed.length) return P.say("Put an idea on a track first");
+    if (!this.piece.placed.length) return this.rec ? P.stop() : P.say("There's nothing on the tracks yet", 3000);
     if ((P.playing || P.waiting) && from === undefined) { this.at = P.beat; P.stop(); this.follow(); return; }
     if (from !== undefined) this.at = from;
     P.play(this.at);
@@ -179,12 +184,67 @@ export class Workspace {
   go(q) { q = Math.max(Math.min(0, this.pieces.plan?.from ?? 0), q); this.at = q; if (this.pieces.playing || this.pieces.waiting) this.pieces.play(q); this.follow(); this.panel.places(); }
   skip(d) { const m = this.piece.meter, now = this.pieces.playing ? this.pieces.beat : this.at; this.go((d > 0 ? Math.floor(now / m + 1.001) : Math.ceil(now / m - 1.15)) * m); }
   follow() { this.roll.setHead(this.at); this.roll.follow(this.at); }
-  steady(on) { const P = this.pieces, p = this.piece; if (!p.conductor || !!p.steady === on) return; const was = P.playing && P.beat; p.steady = on; if (on) p.tempo ??= Math.round(p.conductor.bpm); P.store(p); P.renew(); if (was) this.at = was; this.refresh(); }
+  // One steady tempo, or the timing of the track that's chosen, or of the first that has any.
+  steady(on) { const p = this.piece; if (on) return this.conductor(null); const l = [this.track, this.chosen?.part, this.last, ...p.parts.map((x) => x.id)].filter((id) => id && onTrack(p, id).some((i) => heard(i).beats)); return this.conductor(l[0]); }
+  // This track sets the tempo now, whichever did before; or none does.
+  conductor(id) {
+    const p = this.piece, part = p.parts.find((x) => x.id === id), name = part && nameOf(p, part); if (id === null && p.steady) return;
+    if (id === undefined || !lead(p, id)) return this.pieces.say(part && onTrack(p, id).length ? `${name} has no clear beat to follow` : "There's no timing to follow yet", 4000);
+    if (id) this.last = id; this.did(id ? `following ${name}` : "one steady tempo");
+    this.pieces.say(!id ? `One steady tempo: ${Math.round(bpmOf(p))} BPM` : onTrack(p, id).some((i) => bends(heard(i))) ? `${name} conducts. The other tracks follow it` : `${name} conducts. It was played to an even beat, so nothing bends yet`, 4000);
+  }
+
+  // ---- recording ------------------------------------------------------------------------
+  // One track at a time: there's one player.
+  arm(id) { if (this.rec) this.pieces.stop(); this.armed = id; if (this.piece) { this.sides(); this.update(); } }
+  // With a track armed, what's played is heard on its instrument.
+  voice() { const p = this.piece, part = p?.parts.find((x) => x.id === this.armed); this.sounding?.(part ? soundOf(p, part) : null); }
+  record() {
+    const p = this.piece, P = this.pieces, part = p.parts.find((x) => x.id === this.armed); if (this.rec) return P.stop();
+    if (!part) return P.say("Arm a track first, with the red dot beside its name", 4000);
+    this.ideas.stop(); this.voice(); this.rec = { part: part.id, on: false };
+    if (P.playing) { P.playing.record = true; return this.begun(P.playing, P.beat); }
+    // On an empty piece with the metronome off there's nothing to come in on: it begins at once, in the player's own time.
+    if (P.waiting) P.stop();
+    const free = !p.placed.length && !p.tempo && !this.ideas.clicking; if (!P.play(this.at, { count: free || !store.get("countIn", true) ? 0 : p.meter })) { this.rec = null; P.say("The piano isn't ready yet"); } this.shown();
+  }
+  begun(play, at = play.started) { const r = this.rec; if (!r) return; Object.assign(r, { play, at, t: at === play.started ? this.pieces.timeOf(at) : performance.now() / 1000 }); this.taking?.(true); r.on = true; this.shown(); this.update(); }
+  // Stopped, however that came about. What was played is on the track, and the playhead's back where it began.
+  ended(play) {
+    const r = this.rec; if (!r) return; this.ending = r; this.rec = null; this.roll.live = null; if (play && r.on) this.taking?.(false); this.ending = null; if (play && !r.any) this.pieces.say("Nothing was played", 3000);
+    if (r.at !== undefined) this.at = r.at; if (this.piece) { this.follow(); this.refresh(); } this.shown();
+  }
+  shown() { const r = this.rec, n = r ? this.pieces.counting : 0, text = n ? String(n) : ""; if (!this.red) return; this.red.classList.toggle("on", !!r); this.red.classList.toggle("counting", !!n); if (this.red.dataset.n !== text) this.red.dataset.n = text; this.red.setAttribute("aria-label", r ? "Stop recording" : "Record"); this.red.title = r ? "Stop (Enter or Space)" : "Record on the track that's armed (Enter)"; }
+  // What was played from Record to Stop, or once round a loop: one idea, on the track, where it was heard.
+  async take(phrase) {
+    const r = this.rec || this.ending, p = this.piece, P = this.pieces, isOn = ([, b]) => (b[0] & 0xf0) === 0x90 && b[2] > 0, early = Math.min(0.3, 20 / bpmOf(p)), first = phrase.events.find((e) => isOn(e) && e[0] >= r.t - early); if (!first) return; r.any = true;
+    const idea = ideaFrom([phrase], phrase), zero = phrase.start, ends = idea.events.filter(([, b]) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && !b[2])).map((e) => e[0]), part = p.parts.find((x) => x.id === r.part);
+    delete idea.given; delete idea.onBar; idea.meter = p.meter; idea.from = Math.round((first[0] - zero) * 1e4) / 1e4; idea.to = Math.max(idea.from + 0.05, ...ends) + 0.001;
+    const k = Math.max(0, ...[...p.placed, ...p.aside].flatMap((i) => i.versions.map((v) => Number(v.name.match(/^Take (\d+)$/)?.[1] || 0)))), name = `Take ${k + 1}`, was = P.beatsDuring(r.play, first[0], phrase.end), over = playedOver(idea, { at: was.at, beats: was.beats.map((t) => Math.round((t - zero) * 1e4) / 1e4) }, p.meter, name);
+    // Played on the track that conducts, or before there's any tempo, with nothing to keep to: its own timing counts.
+    let { at, version } = over, own = null; const blank = !p.placed.length && !p.tempo, span = spanOf(itemOf([version], at, part.id), p), others = p.placed.some((i) => { const s = spanOf(i, p); return Math.min(s[1], span[1]) - Math.max(s[0], span[0]) > 0.25; });
+    if (!this.ideas.clicking && !others && (blank || leader(p) === part.id)) {
+      own = await this.ideas.tempo(idea).catch(() => null);
+      if (own?.beats.length > 1) { version = versionOf(idea, idea, own, name); const l = line(was.beats, bpmOf(p)); at = blank ? Math.round(r.at) : Math.round(was.at + l.index(version.beats.zero + zero)); } else own = null;
+    }
+    if (!own && !p.tempo) p.tempo = Math.round(bpmOf(p) * 10) / 10;
+    if (this.ideas.input && !own) version.quant = [{ ...this.ideas.input }];
+    const placed = place(p, itemOf([version]), at, { part: part.id, drop: true, count: !!own && !blank, lead: true }), what = `recording on ${nameOf(p, part)}`;
+    if (this.piece !== p) { P.touch(p, what); return; }
+    this.did(what); this.added?.(); if (this.rec) return; this.roll.pick(placed.item.id); this.tools();
+    P.say(placed.led ? `On ${nameOf(p, part)}. The tempo follows how you played it. C on the track turns that off` : placed.merged ? "Added to what was there. Ctrl Z takes it out" : own && leader(p) === part.id ? "Recorded, and the tempo follows it" : "Recorded. Ctrl Z takes it out", 4000);
+  }
+  // What's being recorded, as it's played.
+  live() {
+    const r = this.rec, c = this.current?.(); if (!r?.on || !this.pieces.playing) return; if (r.phrase !== c) { r.phrase = c; r.seen = 0; r.notes = []; }
+    for (const e = c?.events || []; r.seen < e.length; r.seen++) { const [t, b] = e[r.seen], q = this.pieces.beatAt(t), on = (b[0] & 0xf0) === 0x90 && b[2] > 0; if (on) r.notes.push({ q, e: null, n: b[1], v: b[2] }); else if ((b[0] & 0xe0) === 0x80) { const n = r.notes.findLast((x) => x.n === b[1] && x.e === null); if (n) n.e = q; } }
+    this.roll.live = { part: r.part, from: this.pieces.playing.passes[0].from === this.pieces.playing.started ? r.at : this.pieces.playing.passes[0].from, notes: r.notes }; this.roll.dirty = true;
+  }
   round(on = !this.piece.region?.on) { const p = this.piece, m = p.meter, plan = this.pieces.plan; if (!p.region) { if (!p.placed.length) return; p.region = { from: Math.floor(plan.from / m + 0.03) * m, to: Math.max(Math.floor(plan.from / m + 0.03) * m + m, Math.ceil(plan.to / m - 0.03) * m), on }; } else p.region = { ...p.region, on }; this.did("the loop"); return on; }
   tick() { this.ideas.setClicking(!this.ideas.clicking); this.keepTime(); this.lit(); this.pieces.say(this.timing, 4000); this.ticked?.(); }
   frame(dt) {
     if (!this.piece) return;
-    const slim = document.body.classList.contains("playing"); if (slim !== this.roll.slim) { this.roll.slim = slim; this.roll.dirty = true; }
+    if (this.rec) { this.shown(); this.live(); }
     if (this.pieces.playing) { this.at = this.pieces.beat; this.follow(); this.panel.places(); }
     this.roll.frame(dt); this.panel.frame();
   }
@@ -195,7 +255,7 @@ export class Workspace {
     this.pop = h("div", { className: "pop", role: "group", "aria-label": title }, h("div", { className: "setting" }, h("b", {}, title), btn({ className: "icon", "aria-label": "Close", onclick: () => this.float() }, "×")), ...kids);
     this.el.append(this.pop);
   }
-  metro() { if (this.floating === "metronome") return this.float(); this.float("metronome", "Metronome", ...clickControls(this.click, this.piece.meter, (m) => { const p = this.piece; p.meter = m; if (!this.pieces.has(p)) { this.click.setMeter(m); store.set("clickMeter", m); } this.did("beats in a bar"); }, () => this.keepTime()), h("p", {}, "It goes at the piece's tempo, whether or not the piece is playing. It's never recorded.")); }
+  metro() { if (this.floating === "metronome") return this.float(); this.float("metronome", "Metronome", ...clickControls(this.click, this.piece.meter, (m) => { const p = this.piece; p.meter = m; if (!this.pieces.has(p)) { this.click.setMeter(m); store.set("clickMeter", m); } this.did("beats in a bar"); }, () => this.keepTime()), h("label", { className: "setting" }, h("span", {}, "Count a bar in before recording"), h("input", { type: "checkbox", checked: store.get("countIn", true), onchange: (e) => store.set("countIn", e.target.checked) })), h("p", {}, "It goes at the piece's tempo, whether or not the piece is playing. It's never recorded.")); }
   exporting() {
     if (this.floating === "export") return this.float();
     const what = { mix: true, tracks: false, midi: false, ...store.get("export", {}) }, go = btn({ className: "small main" }, "Export"), any = () => { go.disabled = !what.mix && !what.tracks && !what.midi; };

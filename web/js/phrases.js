@@ -39,6 +39,7 @@ export class Tracker {
     this.sound = null;        // { name, patch } as the next phrase will be played
     this.nextId = 1;
     this.lastEvent = 0;
+    this.hold = false;        // recording: pauses don't end it, only finish does
     this.click = null;        // () => { bpm, at }: the beat of a metronome that's running, if one is
     this.beats = null;        // (phrase, onsets) => { beats, meter }, if a metronome found its beat by listening
     this.over = null;         // () => what's playing back, if anything: { idea, at(t) }, at giving a time in the idea
@@ -76,7 +77,7 @@ export class Tracker {
 
   // Call a few times a second. Ends the phrase once the player has paused.
   tick(t) {
-    if (!this.current) return;
+    if (!this.current || this.hold) return;
     const quiet = t - this.lastEvent;
     const wait = this.held.size ? STUCK_WAIT : this.controls.pedal ? Math.max(PEDAL_WAIT, this.pause) : this.pause;
     if (quiet >= wait) this.finish(this.lastEvent);

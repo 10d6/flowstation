@@ -1,4 +1,4 @@
-// Scratch, beside the tracks (scratch.js): a list to go through by ear. Click an
+// The ideas, beside the tracks when they're wanted (scratch.js): a list to go through by ear. Click an
 // idea to hear it; then it can be put on a track, or removed. Several can be
 // chosen with Shift or Ctrl. A row can be dragged straight onto a track.
 import { h } from "./dom.js";
@@ -6,9 +6,9 @@ import { dayName, fullDate, spotIn } from "./scratch.js";
 import { sketch } from "./roll.js";
 
 const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids);
-const long = (i) => { const s = Math.max(1, Math.round(i.to - i.from)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+export const long = (i) => { const s = Math.max(1, Math.round(i.to - i.from)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const isOn = (b) => (b[0] & 0xf0) === 0x90 && b[2] > 0, isOff = (b) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && !b[2]);
-function notes(i) {
+export function notes(i) {
   const l = [], down = new Map();
   for (const [t, b] of i.events) { if (isOn(b)) { if (t < i.from - 1e-6 || t >= i.to) continue; const n = { q: t, e: t + 0.15, n: b[1] }; l.push(n); down.set(b[1], n); } else if (isOff(b) && down.has(b[1])) { down.get(b[1]).e = t; down.delete(b[1]); } }
   return l;
@@ -19,7 +19,7 @@ export class ScratchPanel {
   constructor(o) {
     Object.assign(this, o); this.chosen = new Set(); this.last = null; this.open = new Map(); this.pictures = new WeakMap(); this.key = null;
     this.list = h("div", { className: "list" }); this.foot = h("div", { className: "many", hidden: true });
-    this.el = h("section", { className: "scratch", "aria-label": "Scratch" }, h("h2", {}, "Scratch"), this.list, this.foot);
+    this.el = h("section", { className: "scratch", "aria-label": "Ideas" }, h("h2", {}, "Ideas"), this.list, this.foot);
   }
   // Those kept in the time before scratch, or opened from a file.
   get older() { return this.ideas.list.filter((i) => !i.piece); }
@@ -47,7 +47,7 @@ export class ScratchPanel {
       const fold = btn({ className: "fold", "aria-expanded": String(g.on), title: g.title || "", onclick: () => { this.open.set(g.id, !g.on); this.update(); } }, h("i"), h("span", {}, g.name));
       const clear = btn({ className: "small quiet", "aria-label": `Clear ${g.name}`, title: "Remove everything in this session", onclick: () => { if (!clear.dataset.sure) { clear.dataset.sure = 1; clear.textContent = "Really?"; return; } this.scratch.remove(g.list, `clearing ${g.name}`); this.say(`Cleared. Ctrl Z brings it back`); } }, "Clear");
       return [h("div", { className: "session" }, fold, g.due ? h("em", { title: "Nothing in it was used, and you've played since. Nothing is cleared by itself yet; this shows what would be" }, "would clear") : g.on ? "" : h("em", {}, String(g.list.length)), g.session && g.on ? clear : ""), ...(g.on ? g.list.map((i) => this.row(i, g, playing)) : [])];
-    }), groups.some((g) => g.session) ? "" : h("p", {}, "Everything you play lands here by itself. Click an idea to hear it."));
+    }), groups.some((g) => g.session) ? "" : h("p", {}, "What you play outside a piece is kept here. Click an idea to hear it."));
     const n = this.chosen.size; this.foot.hidden = n < 2; if (n > 1) this.foot.replaceChildren(h("span", {}, `${n} chosen`), btn({ className: "small", onclick: () => this.remove() }, "Remove them"), btn({ className: "small quiet", onclick: () => this.choose(null) }, "None"));
     this.list.scrollTop = top; if (had) this.list.querySelector(`[data-id="${had}"]`)?.focus({ preventScroll: true });
   }

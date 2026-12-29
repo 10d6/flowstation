@@ -7,6 +7,9 @@ flowStation has been a place to **find** ideas. This is the design for making it
 The workspace is now four ordinary piano roll tracks and a chord track, at one steady tempo. The scratch track is the one new idea, and the one to get right.
 Gone: the combo track (several parts in one roll), the rhythm track, and bars before bar 1. [What changed](#what-changed) has all of it.
 
+**Revised again 29 December 2026: recording is asked for.** Always recording, inside a piece too, was too extreme: it kept forcing the app to assume what each recording was for. Now everything is kept only while playing outside a piece.
+Inside one it works as any DAW does: arm a track, press Record. Hearing whether an idea works needs it in its place anyway. The way through is to start a piece from an idea you like, on track 1, and develop it from there.
+
 README.md describes the app as it is today. This document says where it's going, and is meant to be enough for someone new to design and build from.
 
 How to read it:
@@ -61,7 +64,7 @@ mainly to go on *horizontally* (what else happens in time) rather than *vertical
 6. **What was played is never rewritten.** Every change is a setting kept beside the notes, as quantizing already is,
    and *As played* takes them all off.
 7. **Work horizontally.** A few parts at most, and looping is for a purpose, such as comparing, rather than for piling up layers.
-8. **Playing still comes first.** Playing puts the interface away, as it does now.
+8. **Playing still comes first.** Outside a piece, playing puts the interface away. In one, the tracks stay.
 9. **Familiar unless there's a reason.** Someone who has used any other music software should know what the tracks, the tempo and the bars do without being told.
    Anything unusual has to be worth learning. Scratch is; it's where the app is different on purpose.
 
@@ -88,24 +91,30 @@ From top to bottom: the piece's name, tempo and Play; the bar numbers; the **cho
 
 **Scratch is beside them**, down the right. It isn't on the timeline, since what's in it has no place yet, and a list by date and session needs height, which four tracks above one another don't leave.
 
-- **All four tracks are always there**, from the moment the app opens. One with nothing on it is only a line. **Done** closes a piece and opens a blank one.
-- **Putting the first idea on a track starts a piece**, and a new session with it. Until then there's no piece, only scratch.
-- **It saves itself** from then on, and names itself; renaming is easy and never asked for.
-- **While playing**, all of it goes away except thin colored lines over the scenery, as now.
-- Tracks are made taller together, by one slider. Proposed: any one can be opened out by itself, if that's missed. The chord track closes up to a line, and scratch to the edge.
+- **It opens for playing**, without tracks. The last three ideas are in the corner, small, and fade while playing, until one starts a piece. **Blank piece** starts an empty one.
+- **All four tracks are always there** in a piece. One with nothing on it is only a line. **Done** closes the piece and goes back to playing.
+- **The ideas are put away** in a piece, behind a button. They open down the right, since a list by date and session needs height.
+- **It saves itself** from the first thing on a track, and names itself; renaming is easy and never asked for.
+- Tracks are made taller together, by one slider. Proposed: any one can be opened out by itself, if that's missed. The chord track closes up to a line.
+
+## Recording
+
+- **Arm a track, press Record.** One track at a time. The armed track's instrument is what's heard while playing.
+- A bar is counted in, which can be turned off. On an empty piece with the metronome off there's none: it begins at once, in the player's own time.
+- From Record to Stop is one idea, whatever pauses are in it. The playhead goes back to where it began.
+- **On top of something it merges**, and round a loop each time adds to the last. Undo takes out the last one. How to handle notes that overlap is for later.
+- **What's played without Record isn't kept.** Proposed, if it's missed: a way to keep what was just played, asked for afterwards.
 
 ## Scratch
 
-Everything that's played lands here by itself. It's the part of the app people won't have met before, so it gets the most care: it should be obvious
+Everything that's played outside a piece lands here by itself. In the app it's called **Ideas**. It's the part of the app people won't have met before, so it gets the most care: it should be obvious
 what's in it, quick to hear and quick to tidy.
 
 **What lands**
 
-- It's always recording, whatever instrument is chosen. Pauses make the boundaries between ideas, as today. The newest is at the top.
+- It's always recording while no piece is open, whatever instrument is chosen. Pauses make the boundaries between ideas, as today. The newest is at the top.
 - **There's no Keep.** Nothing needs saving from scratch; it's there already.
-- Played while a piece is playing, an idea **remembers its spot**, and says so ("at bar 5").
-- While a stretch loops, each time round is an idea of its own, with the same spot.
-- It's there from the start, beside a blank piece. Space hears what was just played.
+- Space hears what was just played, and Enter starts a piece with it.
 
 **Names**
 
@@ -117,8 +126,7 @@ what's in it, quick to hear and quick to tidy.
 **What can be done with one**
 
 - **Hear it**: click it. While it sounds there's a pause button on it, so it's clear what's heard and how to stop it. That also shows its buttons. The arrow keys go to the next, so a session can be gone through quickly.
-- **Put it on a track**: drag it to the track and the place you want, or use the button under it. One that remembers its spot goes exactly there; another goes to the playhead. Enter, and a key or pedal of the person's choosing,
-  add what was just played.
+- **Put it on a track**: drag it to the track and the place you want, or use the button under it. It goes to the playhead.
 - **Remove it**: the × on it, or Delete. It goes at once, without a question, and Undo brings it back. Several can be chosen (Shift or Ctrl with a click) and removed together.
 - **Clear a session**: from its heading. That asks first.
 - **Save it as a piece** for later, without starting work on it.
@@ -159,9 +167,10 @@ Four, each a horizontal piano roll with its own range of notes.
 
 ## Time
 
-- **One steady tempo.** The first idea with a clear beat sets it, and a number can be typed instead. If its beat isn't clear, the metronome's tempo is used, and the app says so.
+- **One steady tempo, or a track that conducts.** The first idea with a clear beat sets it, and a number can be typed instead. If its beat isn't clear, the metronome's tempo is used, and the app says so.
 - Every idea lines up with it beat for beat, and keeps how it leans between beats. One plainly read at half or twice the speed is counted again; both are easily changed.
-- **Following an idea's own timing** is a switch, off to begin with: the tempo then bends as one chosen idea was played, and everything else goes with it. There's only ever one, and outside its own stretch the beat is even.
+- **Any track can conduct.** The tempo then bends as everything on it was played, and the other tracks go with it, beat for beat. There's only ever one: making another the conductor takes over. Between two ideas on it, and after the last, the beat is even.
+  An idea that starts a piece conducts if it was played freely. What's recorded on the conducting track goes on setting the tempo when there was nothing to keep to: the metronome off, and nothing else sounding there. Played along to other tracks, it was played to their beat.
 - **A piece begins at bar 1.** Something put before bar 1 becomes bar 1, and everything else, chords and loop included, moves along by whole bars. So there's always room to drag to the left of it.
   Proposed: taking the first thing away leaves its space, rather than pulling everything back.
 - Play goes through once. A loop is something you choose, for a stretch, along the bar numbers.
@@ -391,6 +400,7 @@ session   { id, began, piece?, ideas }               in scratch, not in a piece
 Each is a PR of its own against `main`, playable from its preview.
 
 1. **Four tracks.** *Built.* They replace the combo track, with a track's instrument, the steady tempo and a piece that begins at bar 1.
+2. **Recording, and conducting tracks.** *Built.* With playing and developing kept apart.
 2. **Scratch and sessions.** *Built, except clearing, and taking out the looped window's code.* New names, removing, sessions by date. Keep and the looped window go. At first the headings only say what *would* be cleared; clearing is turned on once that has been used a while.
 3. **Key, chord track and finding chords.**
 4. **Copies and versions.** Mock up first.
@@ -406,14 +416,15 @@ the composer copies a theme, makes one minor, one half speed, and hears the mood
 | Asked | Answer |
 |---|---|
 | Does Keep stay? | No. Ideas are organized by session, and sessions by date |
-| How does tempo work? | Steady by default. Following an idea's own timing is optional |
-| Where does playing along go? | To scratch, remembering its spot |
+| How does tempo work? | An idea that starts a piece conducts, if it was played freely. One steady tempo is a click away |
+| Where does playing along go? | On the armed track, if it's recorded. Otherwise it isn't kept |
+| Can a track set the tempo? | Yes, any of them, at any time, and it takes over from whichever did. What's recorded on it later goes on setting it |
 | Does a track have one instrument? | Yes, the first idea sets it |
 | What if something goes before bar 1? | The bars are counted again, so the piece still begins at bar 1 |
 | Where does scratch go? | Beside the tracks |
 | Which track does Add use? | A chosen one, or else the first empty one. Dragging goes wherever it's dropped |
 | Now that removing is easy, are old sessions still cleared? | Yes, for now |
-| Does playing still hide the window? | Yes |
+| Does playing still hide the window? | Outside a piece. In one, recording needs it in sight |
 | What happens when an idea is dropped on another? | They merge, keeping all the notes. Once on a track, ideas needn't stay separate or linked to scratch |
 | What if an idea was played on another instrument than the track's? | It goes by the track's, and says so |
 | Can one wrong note be fixed? | Not for now |
