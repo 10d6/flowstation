@@ -11,8 +11,10 @@
 //   tempo      BPM: from the first idea with a clear beat, or typed. null until there is one
 //   bpm        the tempo until then: the metronome's
 //   steady     true, or false to bend with the conductor instead
-//   conductor  { id, version, at, mine, even, bpm } or null: the idea whose timing can be followed. It's kept
-//              here too, so taking that idea off changes nothing until another is chosen
+//   lead       the track that conducts, when it isn't steady: everything on it sets the tempo, what's recorded there later
+//              too. The other tracks are in beats, so they go along. (Pieces from before followed one idea, and have none.)
+//   conductor  { id, version, at, mine, even, bpm, after? } or null: the timing itself. It's kept here, so taking what
+//              gave it off the track changes nothing. bpm goes for before it, after for what comes after it
 //   region     { from, to, on }: the stretch that loops, if it's on
 //   moved      by how many beats everything has moved along, for finding where something was played
 // (Pieces from before there was a tempo have none: steady, they go by the conductor's evened beats.)
@@ -36,11 +38,11 @@ export const newId = (kind) => `${kind}${Date.now().toString(36)}${(made++).toSt
 
 // ---- beats and seconds -------------------------------------------------------
 // A line of beats, and past either end at an even tempo. at(beat) → seconds, index(seconds) → beat.
-export function line(B, bpm) {
-  const n = B.length - 1, home = 60 / bpm;
+export function line(B, bpm, after = bpm) {
+  const n = B.length - 1, home = 60 / bpm, past = 60 / after;
   return {
-    at: (q) => { if (q <= 0) return B[0] + q * home; if (q >= n) return B[n] + (q - n) * home; const k = Math.floor(q); return B[k] + (q - k) * (B[k + 1] - B[k]); },
-    index: (s) => { if (s <= B[0]) return (s - B[0]) / home; if (s >= B[n]) return n + (s - B[n]) / home; let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (B[m] <= s) lo = m; else hi = m - 1; } return lo + (s - B[lo]) / (B[lo + 1] - B[lo]); },
+    at: (q) => { if (q <= 0) return B[0] + q * home; if (q >= n) return B[n] + (q - n) * past; const k = Math.floor(q); return B[k] + (q - k) * (B[k + 1] - B[k]); },
+    index: (s) => { if (s <= B[0]) return (s - B[0]) / home; if (s >= B[n]) return n + (s - B[n]) / past; let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (B[m] <= s) lo = m; else hi = m - 1; } return lo + (s - B[lo]) / (B[lo + 1] - B[lo]); },
   };
 }
 // The same beats counted twice or half as fast.
@@ -53,7 +55,7 @@ export const bpmOf = (piece) => (piece.steady && piece.tempo) || piece.conductor
 // When each beat of the piece is heard, in seconds from bar 1: at(beat), and beat(seconds).
 export function clockOf(piece) {
   if (piece.steady && piece.tempo) { const b = 60 / piece.tempo; return { at: (q) => q * b, beat: (s) => s / b }; }
-  const c = piece.conductor, l = c ? line(piece.steady ? c.even : c.mine, c.bpm) : line([0], bpmOf(piece)), by = c ? c.at : 0, zero = l.at(-by);
+  const c = piece.conductor, l = c ? line(piece.steady ? c.even : c.mine, c.bpm, c.after) : line([0], bpmOf(piece)), by = c ? c.at : 0, zero = l.at(-by);
   return { at: (q) => l.at(q - by) - zero, beat: (s) => by + l.index(s + zero) };
 }
 // An idea's own beats. One without any goes by the piece's tempo, from its first note.
@@ -130,11 +132,11 @@ export function setTempo(piece, bpm) {
   if (!(bpm > 0)) return false;
   const was = bpmOf(piece);
   for (const i of [...piece.placed, ...piece.aside]) for (const v of i.versions) if (!v.beats) v.went ??= was;
-  piece.tempo = Math.max(20, Math.min(300, Math.round(bpm * 10) / 10)); piece.steady = true; return true;
+  piece.tempo = Math.max(20, Math.min(300, Math.round(bpm * 10) / 10)); piece.steady = true; piece.lead = null; return true;
 }
 
 // ---- making one --------------------------------------------------------------
-export const newPiece = (name, bpm = 90, meter = 4) => ({ timeline: 1, id: newId("w"), name, created: Date.now(), saved: 0, steady: true, meter, bpm, tempo: null, conductor: null, parts: tracks(), placed: [], aside: [], region: null });
+export const newPiece = (name, bpm = 90, meter = 4) => ({ timeline: 1, id: newId("w"), name, created: Date.now(), saved: 0, steady: true, lead: null, meter, bpm, tempo: null, conductor: null, parts: tracks(), placed: [], aside: [], region: null });
 // An idea, or a track of one, as a version. tempo is the idea's (tempo.js), or null.
 export function versionOf(track, idea, tempo, name = idea.name) {
   return { id: newId("v"), ...(idea.id ? { source: idea.id } : {}), name, events: track.events, before: track.before || [], sound: track.sound, from: idea.from, to: idea.to, length: idea.length, meter: idea.meter || 4, times: 1, ...(track.quant?.length ? { quant: track.quant } : {}),
@@ -194,9 +196,10 @@ export function matched(v, piece) {
   return far(best) < 0.2 ? best : 1;
 }
 // Puts an item on a track. Without drop, it's the track given if there's room there, or else the first empty one, and
-// null if there's none: nothing is covered unasked. With drop it goes just there, and on top of another they become one.
-// Returns { item, merged: it's part of another now, part, first: it sets the tempo, times, sound: the track's, if it's not what it was played on }.
-export function place(piece, item, at, { part = null, drop = false, count = true } = {}) {
+// null if there's none: nothing is covered unasked. lead: if it's what sets the tempo and it bends, its track conducts.
+// With drop it goes just there, and on top of another they become one.
+// Returns { item, merged: it's part of another now, part, first: it sets the tempo, led: its track conducts now, times, sound: the track's, if it's not what it was played on }.
+export function place(piece, item, at, { part = null, drop = false, count = true, lead: leading = false } = {}) {
   const v = heard(item), first = !piece.conductor && !!v.beats, alone = !piece.placed.length;
   if (count) for (const x of item.versions) x.times = matched(x, piece);
   item.at = at;
@@ -207,11 +210,39 @@ export function place(piece, item, at, { part = null, drop = false, count = true
   if (first) { if (alone) piece.meter = v.meter || 4; conduct(piece, item.id); }
   const onto = drop ? mergeAll(piece, item) : null, now = onto || item, sound = switched(into, v);
   const sets = first && !piece.tempo; if (sets) piece.tempo = Math.round(piece.conductor.bpm);
-  return { item: now, merged: !!onto, part: into, first: sets, times: v.times || 1, sound };
+  const led = leading && first && bends(v) && lead(piece, into.id); follow(piece);
+  return { item: now, merged: !!onto, part: into, first: sets, led, times: v.times || 1, sound };
 }
 const switched = (part, v) => (part.sound && JSON.stringify(part.sound.patch) !== JSON.stringify(v.sound?.patch) ? part.sound : null);
 
-// ---- following an idea's timing ------------------------------------------------
+// ---- a track that conducts ------------------------------------------------------
+// Was it played freely? What's played to a metronome is even, and there's nothing to follow.
+export function bends(v) { const b = v.beats?.mine || [], d = b.slice(1).map((t, i) => t - b[i]); return d.length > 1 && Math.max(...d) / Math.min(...d) > 1.02; }
+// The timing of everything on a track that has beats of its own: how long each beat of the piece lasts. Between two
+// ideas it goes on evenly at the tempo of the one before. null if nothing there has a clear beat.
+function timing(piece, id) {
+  const l = onTrack(piece, id).map((i) => [placeOf(i), heard(i)]).filter(([, v]) => v.beats).sort((a, b) => a[0] - b[0]).map(([at, v]) => {
+    const l = linesOf(v, piece), times = v.times || 1, n = counted(v.beats.mine, times).length - 1, from = Math.max(0, Math.floor(l.index(v.from - l.zero) + 0.1));
+    return { at, line: l, from: at + from, to: at + Math.max(from + 1, Math.min(n, Math.ceil(l.index(v.to - l.zero) - 0.1))), bpm: v.beats.bpm * times };
+  });
+  if (!l.length) return null;
+  const start = Math.floor(l[0].from + 1e-6), end = Math.ceil(Math.max(...l.map((x) => x.to)) - 1e-6), mine = [0]; let home = 60 / l[0].bpm, last = l[0];
+  for (let q = start; q < end; q++) {
+    const x = l.findLast((x) => q + 0.5 >= x.from && q + 0.5 <= x.to); if (x) { last = x; home = 60 / x.bpm; }
+    mine.push(round(mine.at(-1) + (x ? x.line.at(q + 1 - x.at) - x.line.at(q - x.at) : home)));
+  }
+  const bpm = l[0].bpm; return { id: null, version: null, at: start, mine, even: mine.map((_, k) => round((k * 60) / bpm)), bpm, after: last.bpm };
+}
+// A track takes over the tempo, from any other that had it; null for one steady tempo. False if nothing on it has a clear beat.
+export function lead(piece, id) {
+  if (!id) { piece.tempo ??= Math.round(bpmOf(piece)); piece.steady = true; piece.lead = null; return true; }
+  const c = timing(piece, id); if (!c) return false;
+  piece.lead = id; piece.steady = false; piece.conductor = c; return true;
+}
+// The track that conducts, or null.
+export const leader = (piece) => (piece.steady ? null : piece.lead || piece.placed.find((i) => conducts(piece, i))?.part || null);
+
+// ---- following one idea's timing, in pieces from before -------------------------
 // The one that's followed, when the piece isn't steady. // False if its beat isn't clear enough to conduct.
 export function conduct(piece, id) {
   const item = piece.placed.find((i) => i.id === id), v = item && heard(item);
@@ -222,10 +253,11 @@ export function conduct(piece, id) {
 }
 // The timing goes along with the idea that gives it; if that's gone, it stays as it was.
 export function follow(piece) {
+  if (piece.lead) { if (!piece.steady) piece.conductor = timing(piece, piece.lead) || piece.conductor; return; }
   const c = piece.conductor, item = c && piece.placed.find((i) => i.id === c.id), v = item?.versions.find((x) => x.id === c.version);
   if (v?.beats) { const times = v.times || 1; Object.assign(c, { at: placeOf(item, v), mine: counted(v.beats.mine, times), even: counted(v.beats.even, times), bpm: v.beats.bpm * times }); }
 }
-export const conducts = (piece, item) => piece.conductor?.id === item.id && item.versions.some((v) => v.id === piece.conductor.version);
+export const conducts = (piece, item) => piece.lead ? item.part === piece.lead && !!heard(item).beats : piece.conductor?.id === item.id && item.versions.some((v) => v.id === piece.conductor.version);
 
 // ---- changing it ---------------------------------------------------------------
 // To another place, and track. On top of another idea they become one, unless join is false. Returns { item: the one it's in now,
@@ -315,6 +347,7 @@ export function opened(p) {
   piece.placed = piece.placed.filter(good); piece.aside = (Array.isArray(p.aside) ? p.aside : []).filter(good);
   for (const i of piece.placed) if (!piece.parts.some((x) => x.id === i.part)) piece.parts.push({ id: i.part ??= newId("t"), volume: 0.8 });
   if (!(piece.conductor?.mine?.length && piece.conductor.even?.length && piece.conductor.bpm > 0)) piece.conductor = null;
+  if (!piece.parts.some((x) => x.id === piece.lead)) piece.lead = null;
   return ready(piece);
 }
 // One from before there were four tracks, or before a piece began at bar 1. It's heard as it was.

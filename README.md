@@ -1,7 +1,7 @@
 # flowStation
 
 A place to play. You choose the weather, a painted lake opens, and what you play
-moves it. Everything is caught as you go; when you like something, you keep it,
+moves it. Everything is caught as you go; when you like something, you start a piece with it,
 and it's yours as audio, MIDI and the piano's preset.
 
 It's for the first two parts of making music: **finding ideas**, and **developing** them
@@ -17,35 +17,31 @@ is designed but not built yet:
 - **With:** a MIDI keyboard (Chrome, Edge or Firefox), the computer keyboard
   (A–K play, Z/X octave, C/V touch, B/N/M pedals).
 
-## Scratch
+## Playing
 
-**Everything you play lands in Scratch by itself**, an idea each time you pause. It's beside the four tracks, which are there from the start and fade while you play.
+It opens for playing. **Everything you play is kept by itself**, an idea each time you pause, and your last three are in the corner. They fade while you play.
 
-- **Click an idea to hear it.** A pause button on it says what's sounding, and stops it. ↑ and ↓ go through them. In a blank piece, Space plays what you just played.
-- **Remove** one with its ×, or Delete. Shift or Ctrl chooses several. **Clear** empties a session. Ctrl Z brings anything back.
-- **Drag it to a track**, or use the button under it, which says where it would go. Enter, or a key or pedal you've chosen in Setup, adds what you just played. **Keep with piece** keeps it at the top of the list for later, and **Save as piece** makes it a piece of its own.
-- Ideas are named by instrument, date and time (`Yamaha C5 12/28 3:45pm`), and grouped by session, newest first. Double-click one to rename it.
-- A session that nothing was used from says **would clear** once it's over a day old and you've played more than once since. Nothing is cleared by itself yet.
-- Ideas you kept before are at the bottom.
+- **Click one to hear it**, or press Space for the latest. × removes it, and Ctrl Z brings it back.
+- **Start a piece** puts it on track 1 of a new one. Enter, or a key or pedal you've chosen in Setup, does that with the latest.
+- **Blank piece** gives you four empty tracks, the first ready to record on with the piano you've chosen.
 
-## Tracks
+## A piece
 
-Putting the first idea on a track starts a piece. It saves itself, under **Pieces**. **Done** closes it and opens a blank one.
+Four tracks, each a piano roll with one instrument, mute, solo and volume. It saves itself, under **Pieces**. **Done** goes back to playing.
 
-- **Four tracks**, each a piano roll with one instrument, mute, solo and volume. The first idea put on a track sets its instrument, and
-  the list under its name changes it for the whole track. One with nothing on it is only a line.
-- **Put ideas on them** from Scratch. Drag one to the track and place you want, or add it: it goes at the playhead, on the
-  track you've chosen (click its name), or else on the first empty one. Adding never covers anything.
-- **One steady tempo**, from the first idea with a clear beat. Type another over it. **Follow my timing** bends the tempo as an idea was played instead.
+- **Record as in any DAW**: arm a track with its red dot, then press Record (or Enter). A bar's counted in first, unless you turn that off under **Metronome**. Stop with Record, Enter or Space, and the playhead goes back to where you began.
+  **In a piece, only what you record is kept.**
+- Recording over something on the same track adds to it. Round a loop, each time adds to the last. Ctrl Z takes the last one out.
+- With a track armed, you hear its instrument.
+- **C makes a track the conductor**: the tempo bends as that track was played, and the others go along, beat for beat. Only one conducts, so pressing it on another takes over. Press it again, or type a tempo, for one steady tempo.
+  An idea that starts a piece conducts if you played it to the metronome's **Follow me**. Any other goes at one steady tempo until you press C. What you record on that track later goes on setting the tempo, if the metronome's off and nothing else is sounding there.
+- **Ideas** opens everything you've played outside a piece, by session, newest first. Drag one to a track, or use the button under it. **Keep with piece** keeps it at the top for later. Double-click one to rename it.
+  A session nothing was used from says **would clear** once it's over a day old and you've played more than once since. Nothing is cleared by itself yet.
+- **Click an idea** to choose it. Drag it along or to another track, or use the arrow keys. Dropped on another, they **merge**. Drag its edge to trim it. What you take off a track is kept with the piece, at the top of Ideas.
 - **It begins at bar 1.** Put something before bar 1 and that becomes bar 1; everything else moves along.
-- **Play over it** and press Enter (or your key or pedal): it goes in where you heard it. Looping, each time round is an idea of its own.
-  What you take off a track is kept with the piece, at the top of Scratch.
-- **Click an idea** to choose it. Drag it along or to another track, or use the arrow keys. Dropped on top of another, they **merge** into one with all the notes. Drag its edge to trim it.
-- An idea played on another instrument goes by the track's, and says so.
-- It plays through once. Drag along the bar numbers to choose a stretch to loop.
-- It saves itself in this browser. **Save** makes a file of it in a folder you choose once (or a zip in Downloads), and **Export** makes WAV and MIDI.
-
-A looped piece (below) has a **Tracks** button, which makes a copy of it here, takes and all.
+- An idea played on another instrument goes by the track's, and says so. The list under a track's name changes its instrument.
+- Drag along the bar numbers to choose a stretch to loop.
+- **Save** makes a file of it in a folder you choose once (or a zip in Downloads), and **Export** makes WAV and MIDI.
 
 ## Looped pieces from before
 
@@ -132,8 +128,8 @@ track of it, where you heard it, with the sound you used. Tracks share one displ
 give one its own. Playback has two pianos at most (each takes 350 MB), so a third different
 sound borrows the second's while you listen; the saved audio gives every track its own.
 
-**The metronome** (`click.js`) goes by what's playing back. With nothing playing it goes by itself, at the piece's tempo: it starts with
-the first note you play, which is beat one, and rests when you do. Under **Metronome** it can start right away instead.
+**The metronome** (`click.js`) goes with the tracks in a piece, and is silent when they are. Outside one it goes by itself: it starts with
+the first note you play, which is beat one, and rests when you do. Under **Sound** it can start right away instead.
 What's played to it knows its tempo. It never goes through the piano or into a file.
 
 It can also find the tempo from the playing (`listen.js`; Sound, under Metronome). It's silent at
@@ -153,7 +149,7 @@ as it's being heard, and `piece.json`, which opens it here again just as it was.
 folder, its zip or any MIDI file on the picture, or use Open in Ideas. A MIDI file dropped
 while an idea is open is heard against it.
 
-Space plays and pauses, Shift Space plays from the start, Enter adds, Q swaps how it's
+Space plays and pauses, Shift Space plays from the start, Enter records, Q swaps how it's
 heard, R is the metronome, the arrows move by a bar and open the window out.
 
 **Sleep**: after five minutes with nobody there (Setup) the scene dims, slows and stops,

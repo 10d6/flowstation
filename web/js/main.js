@@ -7,10 +7,11 @@ import { Ideas, NOT_THERE } from "./ideas.js";
 import { Input, keepName } from "./input.js";
 import { Bar } from "./bar.js";
 import { Pieces } from "./pieces.js";
+import { Recent } from "./recent.js";
 import { Scratch } from "./scratch.js";
 import { dropScratch, loadScratch, putScratch } from "./shelf.js";
 import { Workspace, converted } from "./workspace.js";
-import { bpmOf, itemOf, place, versionsOf } from "./timeline.js";
+import { bpmOf, itemOf, place, setSound as setTrack, versionsOf } from "./timeline.js";
 import { Click, MODES } from "./click.js";
 import { clickControls } from "./click-panel.js";
 import { quantizeControls } from "./quantize-panel.js";
@@ -114,30 +115,28 @@ function play(b, { at, time: stamp } = {}) {
   ideas.caught(stamp ? stamp / 1000 : now(), b[0] === 0x91 || b[0] === 0x81 ? [b[0] - 1, b[1], b[2]] : b);
   hand = now();
   visit(b, at);
-  if ((b[0] & 0xf0) === 0x90 && b[2] > 0) { if (!ideas.playing && !bar.working) bar.hide(); relabel(); lastSeen = now(); if (!panel) body.classList.add("playing"); }
+  if ((b[0] & 0xf0) === 0x90 && b[2] > 0) { if (!ideas.playing && !bar.working) bar.hide(); relabel(); lastSeen = now(); if (!panel && !work.piece) body.classList.add("playing"); }
 }
 // What Keep does now: with a piece being worked on, the take that's chosen becomes a track.
 // Something played while it's stopped is an idea like any other, and goes on the shelf.
 const loose = () => { const p = tracker.current || tracker.phrases.at(-1); return !!p && !p.idea && !p.kept && !p.over && p.start > (bar.since ?? 0); };
 const forTrack = () => bar.whole && (!!ideas.playing || (bar.ready && !loose()));
 function relabel() { const k = $("keep"), text = k.classList.contains("waiting") ? "Keeping" : bar.ready && forTrack() ? "New track" : "Keep"; k.hidden = !bar.idea; if (k.textContent !== text) k.textContent = text; }
-// Enter, and a key or pedal of the person's choosing: adds what was just played, or the idea that's chosen in scratch.
+// Enter, and a key or pedal of the person's choosing: while playing, starts a piece with what was just played; in a piece, records.
 function press() {
   if (!open) return;
   if (bar.idea) return keep();   // the older window, for a looped piece
-  if (!work.piece) return;
+  if (work.piece) return work.wide && work.panel.only ? void work.panel.placed(work.panel.only, null) : work.record();
   const p = tracker.current;
-  if (p) { p.add = true; if (tracker.held.size || tracker.controls.pedal) return say("It's added when you let go"); return void tracker.finish(tracker.lastEvent); }
-  addIdea(work.panel.only || newest());
+  if (p) { p.begins = true; if (tracker.held.size || tracker.controls.pedal) return say("Starting a piece with it when you let go"); return void tracker.finish(tracker.lastEvent); }
+  begin(recent.next);
 }
-// The tracks are always there: with nothing open, a blank piece is.
-function home() { queueMicrotask(() => { if (!open || bar.idea || work.piece) return; work.show(pieces.fresh()); relabel(); }); }
-const newest = () => tracker.phrases.findLast((x) => x.scratch && scratch.has(x.scratch))?.scratch || null;
-async function addIdea(i) {
-  if (!i) return say("Play something first, or choose an idea in Scratch");
-  if (i !== work.panel.only && work.isOn(i)) return say("What you played last is on a track already");
-  await work.panel.placed(i, null); relabel();
-}
+// A piece from an idea: it goes on track 1.
+async function begin(i) { if (!i) return say("Play something first"); const p = pieces.fresh(); for (const x of p.parts) if (x.picked) { delete x.picked; delete x.sound; } openPiece(p); await work.bring(i, { at: 0, part: work.piece.parts[0].id }); }
+// Four empty tracks, the first ready to record on with the piano that's chosen.
+function blank() { openPiece(pieces.fresh()); work.prepare({ ...tracker.sound }); }
+// With nothing open it's for playing: everything is kept, and the last few ideas are in the corner.
+function home() { queueMicrotask(() => { recent.show(open && !bar.idea && !work.piece); work.keepTime(); relabel(); }); }
 // What Keep did, still does with the older window.
 function keep() {
   if (!open) return;
@@ -152,7 +151,7 @@ function keep() {
   if (!r.reached && asTrack(tracker.phrases.at(-1))) return;
   kept(r, bar.idea === r.idea && !r.reached);
 }
-function openPiece(piece) { show(null); body.classList.remove("playing"); bar.hide(); ideas.stop(); if (work.piece !== piece) work.show(piece); if (pieces.has(piece)) scratch.begin(piece); relabel(); }
+function openPiece(piece) { show(null); body.classList.remove("playing"); bar.hide(); ideas.stop(); if (work.piece !== piece) work.show(piece); home(); if (pieces.has(piece)) scratch.begin(piece); relabel(); }
 // Played over an idea that was playing back? Then it's a track of that idea, with
 // the rest of what was played over it that time through.
 function asTrack(p) {
@@ -182,10 +181,11 @@ tracker.onEnd = (p) => {
   $("keep").classList.remove("waiting"); click.rest();
   // Played over a piece, it's in a take already.
   if (p.over?.piece) { p.kept = p.over.idea; p.over = null; return relabel(); }
-  const o = p.over?.timeline ? p.over.play : null, zero = p.start, was = o && pieces.beatsDuring(o, p.start, p.end);
-  p.scratch = scratch.take(p, { ago: now() - p.start, quant: ideas.input, spot: was ? { piece: o.piece.id, at: was.at, moved: o.piece.moved || 0, beats: was.beats.map((t) => Math.round((t - zero) * 1e4) / 1e4) } : null });
+  // In a piece, only what's recorded is kept.
+  if (work.piece || work.ending) { if ((work.rec || work.ending)?.on) work.take(p); return relabel(); }
+  p.scratch = scratch.take(p, { ago: now() - p.start, quant: ideas.input });
   relabel();
-  if (p.add && work.piece) return void queueMicrotask(() => addIdea(p.scratch));
+  if (p.begins) return void queueMicrotask(() => begin(p.scratch));
   if (p.keep) queueMicrotask(() => { if (!p.idea && !p.kept && !asTrack(p)) { p.idea = tracker.ideaOf(p); kept({ idea: p.idea }); } });
 };
 
@@ -201,20 +201,26 @@ const ideas = new Ideas({
   player: () => ({ sound: tracker.sound, controls: tracker.controls.snapshot() }),
   // What was kept is still the idea, not the piece made from it.
   becamePiece: (piece, idea) => { for (const p of tracker.phrases) if (p.idea === piece) p.idea = idea; },
-  changed: () => { bar.update(); work.update(); relabel(); if (panel === "ideas") show("ideas"); },
+  changed: () => { bar.update(); work.update(); recent.update(); relabel(); if (panel === "ideas") show("ideas"); },
   playNote: (b) => visit(b, undefined, 1),
   stopNotes: () => { if (world) { for (const w of [world, leaving]) if (w) { for (const r of w.ripples) if (r.key >> 12 === 1) r.held = false; w.setPedal(false); } } feel.held.clear(); },
 });
 
 const bar = new Bar($("bar"), ideas, click);
 const pieces = new Pieces({ engine, click, ideas, say, playNote: (b) => visit(b, undefined, 1), stopNotes: ideas.stopNotes, changed: () => { work.update(); if (panel === "ideas") show("ideas"); } });
-const scratch = new Scratch({ history: ideas.history, put: (i) => putScratch(i).catch(unstored), drop: (id) => dropScratch(id).catch(unstored), changed: () => work.panel.update() });
+const scratch = new Scratch({ history: ideas.history, put: (i) => putScratch(i).catch(unstored), drop: (id) => dropScratch(id).catch(unstored), changed: () => { work.panel.update(); recent.update(); } });
 let warned = false;
 function unstored(err) { console.error(err); if (!warned) { warned = true; say("This browser isn't storing what you play. Save the pieces you want before you close the page.", 8000); } }
 const work = new Workspace($("work"), pieces, click, ideas, scratch);
+const recent = new Recent({ el: $("recent"), scratch, ideas, say, start: begin, blank });
+work.loose = () => open && !bar.idea; work.current = () => tracker.current;
+work.taking = (on) => { if (on) { tracker.finish(now()); tracker.hold = true; } else { tracker.finish(now()); tracker.hold = false; } };
+// The piano that's heard: an armed track's instrument, or else the one that was chosen under Sound.
+let lent = null;
+work.sounding = (s) => { const key = s && JSON.stringify(s.patch); if (key === lent || !open) return; lent = key; if (!s) { const p = engine.info.presets.find((x) => x.id === store.get("sound", "init")) || engine.info.presets[0]; s = { name: soundName(p), patch: p.patch }; } if (JSON.stringify(tracker.sound?.patch) === JSON.stringify(s.patch)) return; tracker.setSound(s, now()); engine.setPatch(s.patch); };
 loadScratch().then((l) => scratch.load(l)).catch(unstored);
 work.began = (p) => scratch.begin(p); work.added = () => world?.kept();
-work.closed = (p) => { if (pieces.has(p)) scratch.begin(); relabel(); home(); };
+work.closed = (p) => { work.sounding(null); if (pieces.has(p)) scratch.begin(); relabel(); home(); };
 work.ticked = () => { if (panel === "sound") show("sound"); };
 // A loop has come round: what's played from here is another idea. It's heard a moment after it left.
 pieces.round = (p) => setTimeout(() => { if (tracker.current?.over?.play === p) tracker.split(now()); }, pieces.late * 1000);
@@ -222,7 +228,7 @@ pieces.round = (p) => setTimeout(() => { if (tracker.current?.over?.play === p) 
 addEventListener("pagehide", () => tracker.finish(tracker.lastEvent));
 work.asPiece = async (i) => { const p = pieces.fresh(i.name); for (const v of versionsOf(i, await ideas.tempo(i), i.name)) { const x = itemOf([v]); if (!place(p, x, 0)) p.aside.push(x); } pieces.touch(p, `saving ${i.name} as a piece`); scratch.use(i); world?.kept(); say(`Saved as ${p.name}, under Pieces`, 4000); };
 work.sounds = () => (engine.info?.presets || []).map((p) => ({ name: soundName(p), patch: p.patch }));
-bar.before = () => work.hide(); bar.gone = () => { relabel(); home(); };
+bar.before = () => { work.hide(); home(); }; bar.gone = () => { relabel(); home(); };
 bar.piecesNow = () => pieces.list;
 bar.onTimeline = async (idea) => { ideas.endTake(); ideas.stop(); const p = await converted(idea, ideas); pieces.history.settle(p); pieces.add(p); pieces.store(p); openPiece(p); say("The same music on tracks. The looped one is still under Pieces", 5000); };
 // how: "start" opens it, "save" only keeps it, and "add" puts it with one that's there.
@@ -246,7 +252,7 @@ async function openAll(files) {
   if (!idea) return;
   const at = bar.strip?.at, was = ideas.playing;
   show(null); body.classList.remove("playing");
-  if (!idea.piece && idea !== beside) { if (!work.piece) openPiece(pieces.fresh()); work.panel.open.set("older", true); work.panel.choose(idea); return; }
+  if (!idea.piece && idea !== beside) { if (!work.piece) openPiece(pieces.fresh()); work.aim(true); work.panel.open.set("older", true); work.panel.choose(idea); return; }
   if (idea === beside) { if (bar.whole) bar.show(idea, { work: true, whole: false }); else { bar.count(); if (was) ideas.play(idea, at); } } else bar.show(idea, { work: true });
 }
 const bytesOf = async (f) => new Uint8Array(await f.arrayBuffer());
@@ -284,7 +290,7 @@ const link = (t, u) => h("a", { href: u, target: "_blank", rel: "noopener" }, t)
 const CREDITS = () => h("details", {}, h("summary", {}, "Where the pianos come from"),
   h("p", {}, "Modelled from recordings, changed into measurements and short strike sounds: ", link("Salamander Grand Piano V3", "https://github.com/sfzinstruments/SalamanderGrandPiano"), " by Alexander Holm (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); ", link("The bitKlavier Grand", "https://bitklavier.com/the-bitklavier-grand/"), " by Daniel Trueman, Andrés Villalta, Matthew Wang, Jeffrey Gordon, Katie Chou and Christien Ayers (", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "); prepared piano samples by Kurt James Werner (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); the University of Iowa Musical Instrument Samples; and the Versilian Community Sample Library, with the Knight upright by Simon Dalzell (CC0)."));
 
-const SHORTCUTS = [["Space", "Play or pause. In a blank piece: hear what I just played"], ["Shift Space", "Play from the start"], ["Enter", "Add what I just played, or the idea I've chosen, to a track"], ["Q", "My timing or Steady, without stopping"], ["R", "Metronome"], ["Ctrl Z", "Undo"], ["Ctrl Shift Z", "Redo (or Ctrl Y)"], ["← →", "Back or on a bar"], ["↑ ↓", "Open the window out, or close it up"], ["Esc", "Put things away"], ["In Scratch", "↑ ↓ hear the next idea, Delete removes it, Shift or Ctrl chooses several"], ["On tracks", "← → move the chosen idea a beat (Shift: a bar), ↑ ↓ to another track, Delete takes it off"]];
+const SHORTCUTS = [["Space", "In a piece: play or pause, or stop recording. Otherwise: hear what I just played"], ["Shift Space", "Play from the start"], ["Enter", "In a piece: record on the armed track, and stop. Otherwise: start a piece with what I just played"], ["Q", "A track's own timing, or one steady tempo"], ["R", "Metronome"], ["Ctrl Z", "Undo"], ["Ctrl Shift Z", "Redo (or Ctrl Y)"], ["← →", "Back or on a bar"], ["↑ ↓", "Open the window out, or close it up"], ["Esc", "Put things away"], ["In Ideas", "↑ ↓ hear the next idea, Delete removes it, Shift or Ctrl chooses several"], ["On tracks", "← → move the chosen idea a beat (Shift: a bar), ↑ ↓ to another track, Delete takes it off"]];
 const PANELS = {
   world: () => {
     const s = world?.settings || { ...MOODS[mood] };
@@ -305,15 +311,15 @@ const PANELS = {
       h("label", { className: "setting" }, h("span", {}, "The day passes as you play"), h("input", { type: "checkbox", checked: !s.hold, onchange: (e) => { s.hold = !e.target.checked; } }))];
   },
   sound: () => {
-    const own = work.piece && (work.piece.tempo || work.piece.placed.length), id = store.get("sound", "init"), all = engine.info?.presets || [], pick = (p) => h("button", { type: "button", "aria-pressed": String(p.id === id), onclick: () => { setSound(p); show("sound"); } }, soundName(p));
+    const own = !!work.piece, id = store.get("sound", "init"), all = engine.info?.presets || [], pick = (p) => h("button", { type: "button", "aria-pressed": String(p.id === id), onclick: () => { setSound(p); show("sound"); } }, soundName(p));
     const run = h("button", { type: "button", className: "small", "aria-pressed": String(ticking()), onclick: () => { metronome(); show("sound"); } }, ticking() ? "On" : "Off");
     return [h("h2", {}, "Sound"), slider("Volume", engine.volume, 0, 1, 0.01, pct, (v) => { engine.setVolume(v); store.set("volume", v); }),
       h("div", { className: "setting" }, h("h3", {}, "Metronome"), run),
-      own ? h("p", {}, `It goes at ${Math.round(bpmOf(work.piece) * 10) / 10} BPM, the piece's tempo. Change that beside the piece's name.`) : h("div", { className: "levels", role: "group", "aria-label": "Tempo" }, Object.entries(MODES).map(([k, name]) => h("button", { type: "button", "aria-pressed": String(k === click.mode), onclick: () => { if (work.piece) { click.stop(); click.mode = k; work.keepTime(); } else click.setMode(k, now()); store.set("clickMode", k); show("sound"); } }, name))),
+      own ? h("p", {}, `It goes at ${Math.round(bpmOf(work.piece) * 10) / 10} BPM, the piece's tempo, when the tracks play or you record. Change the tempo beside the piece's name.`) : h("div", { className: "levels", role: "group", "aria-label": "Tempo" }, Object.entries(MODES).map(([k, name]) => h("button", { type: "button", "aria-pressed": String(k === click.mode), onclick: () => { if (!bar.idea) { click.stop(); click.mode = k; work.keepTime(); } else click.setMode(k, now()); store.set("clickMode", k); show("sound"); } }, name))),
       own ? null : click.mode !== "set" ? h("p", { id: "hears" }, hears()) : slider("Beats a minute", click.bpm, 40, 208, 0.5, (v) => String(v), (v) => { click.setBpm(v); store.set("clickBpm", v); work.update(); }),
-      ...clickControls(click, own ? work.piece.meter : click.meter, (m) => { if (own) { work.piece.meter = m; return work.did("beats in a bar"); } click.setMeter(m); store.set("clickMeter", m); work.refresh(); }, work.piece && (own || click.mode === "set") ? () => work.keepTime() : null),
+      ...clickControls(click, own ? work.piece.meter : click.meter, (m) => { if (own) { work.piece.meter = m; if (!pieces.has(work.piece)) { click.setMeter(m); store.set("clickMeter", m); } return work.did("beats in a bar"); } click.setMeter(m); store.set("clickMeter", m); work.refresh(); }, !bar.idea && !own && click.mode === "set" ? () => work.keepTime() : null),
       h("p", {}, "To play along to. It's never recorded, and what you play to it knows its tempo."),
-      ...(click.running || bar.working ? [h("h3", {}, "Quantize what I play"), quantizeControls(ideas.input, (q) => { ideas.setInput(q); if (bar.whole) bar.round(); }), h("p", {}, "What you play to the metronome, or over a piece, is drawn to the beat as it's caught. It can be changed afterwards.")] : []),
+      ...(click.running || bar.working || own ? [h("h3", {}, "Quantize what I play"), quantizeControls(ideas.input, (q) => { ideas.setInput(q); if (bar.whole) bar.round(); }), h("p", {}, "What you play to the metronome, or over a piece, is drawn to the beat as it's caught. It can be changed afterwards.")] : []),
       h("h3", {}, "Pianos and rooms"), h("div", { className: "choices" }, FEATURED.map((f) => all.find((p) => p.id === f)).filter(Boolean).map(pick)),
       h("h3", {}, "Stranger"), h("div", { className: "choices" }, all.filter((p) => !FEATURED.includes(p.id)).map(pick))];
   },
@@ -324,13 +330,13 @@ const PANELS = {
     };
     const looped = ideas.list.filter((i) => i.piece);
     const line = (p) => { const away = h("button", { type: "button", className: "small quiet", "aria-label": `Let go of ${p.name}`, onclick: () => { if (away.dataset.sure) { if (work.piece === p) work.hide(); pieces.remove(p); } else { away.dataset.sure = 1; away.textContent = "Really?"; } } }, "Let go"), n = p.placed.length, w = p.aside.length; return h("div", { className: "shelf" }, h("button", { type: "button", className: "open", onclick: () => openPiece(p) }, h("b", {}, p.name), h("span", {}, [n && `${n} ${n === 1 ? "idea" : "ideas"} on its tracks`, w && `${w} kept with it`].filter(Boolean).join(" · "))), away); };
-    return [h("div", { className: "setting" }, h("h2", {}, "Pieces"), h("button", { type: "button", className: "small", onclick: () => openPiece(pieces.fresh()) }, "New piece"), h("button", { type: "button", className: "small", title: "A MIDI file, or a piece's zip or files. You can also drop them, or its whole folder, on the picture", onclick: () => picker.click() }, "Open…")), looped.length || pieces.list.length ? null : h("p", {}, "Put an idea on a track and that starts a piece. It waits here when you're done."), ...pieces.list.map(line), ...(looped.length ? [h("h3", {}, "Looped pieces, from before"), ...looped.map(row)] : [])];
+    return [h("div", { className: "setting" }, h("h2", {}, "Pieces"), h("button", { type: "button", className: "small", onclick: blank }, "New piece"), h("button", { type: "button", className: "small", title: "A MIDI file, or a piece's zip or files. You can also drop them, or its whole folder, on the picture", onclick: () => picker.click() }, "Open…")), looped.length || pieces.list.length ? null : h("p", {}, "Put an idea on a track and that starts a piece. It waits here when you're done."), ...pieces.list.map(line), ...(looped.length ? [h("h3", {}, "Looped pieces, from before"), ...looped.map(row)] : [])];
   },
   setup: () => {
     const m = input.midi, words = { on: `Playing: ${m.names.join(", ")}`, none: "No MIDI keyboard found. Plug one in and it will connect by itself.", blocked: "MIDI was blocked. Allow it for this page in the browser's site settings, then reload.", unsupported: "This browser has no MIDI. Chrome, Edge and Firefox do.", off: "Not connected yet." };
     const learn = h("button", { type: "button", className: "small", onclick: () => { learn.textContent = "Press it now…"; input.learning = (k) => { store.set("keepBy", k); show("setup"); say(`${keepName(k)} now does what Enter does, and doesn't sound`); }; } }, input.keepBy ? "Change" : "Choose a key or pedal");
     return [h("h2", {}, "Setup"), h("p", {}, words[m.state]),
-      h("div", { className: "setting" }, h("div", {}, h("div", {}, "Add from the keyboard"), h("span", {}, input.keepBy ? `${keepName(input.keepBy)}, or Enter` : "Enter works too")), learn),
+      h("div", { className: "setting" }, h("div", {}, h("div", {}, "Start a piece, or record"), h("span", {}, input.keepBy ? `${keepName(input.keepBy)}, or Enter` : "Enter works too")), learn),
       input.keepBy ? h("button", { type: "button", className: "small", onclick: () => { input.keepBy = null; store.set("keepBy", null); show("setup"); } }, "Use only Enter") : null,
       ...(ideas.folder.can ? [h("div", { className: "setting" }, h("div", {}, h("div", {}, "Save ideas to"), h("span", {}, ideas.folder.name || "You'll choose a folder the first time")),
         h("div", { className: "two" },
@@ -397,8 +403,8 @@ for (const b of document.querySelectorAll("[data-panel]")) b.addEventListener("c
 $("keep").addEventListener("click", (e) => { press(); if (e.detail) $("keep").blur(); });
 $("world").addEventListener("pointerdown", () => { if (panel) show(null); });
 // Turned on here it runs by itself, unless something's playing back: then it goes by that.
-const ticking = () => (work.piece ? ideas.clicking : bar.idea ? bar.clicks : click.running);
-function metronome() { if (work.piece) { work.tick(); return ideas.clicking; } const on = !ticking(); ideas.setClicking(on); if (on && !ideas.playing && !work.piece) click.start(now()); if (bar.idea) bar.lit(); work.lit(); return on; }
+const ticking = () => (bar.idea ? bar.clicks : ideas.clicking);
+function metronome() { if (!bar.idea) { work.tick(); return ideas.clicking; } const on = !ticking(); ideas.setClicking(on); if (on && !ideas.playing && !work.piece) click.start(now()); if (bar.idea) bar.lit(); work.lit(); return on; }
 // What a metronome that listens is doing, in words.
 const hears = () => {
   const how = click.mode === "follow" ? "It keeps up as you speed up or slow down, and goes quiet when you stop." : "Then it stays at that tempo until you turn it off.";
@@ -408,11 +414,11 @@ click.changed = () => { const p = $("hears"); if (p) p.textContent = hears(); };
 bar.ticked = () => { if (panel === "sound") show("sound"); };
 // The keys, with a piece open. at: nothing else wants the arrows.
 function workKey(e, k, at) {
-  const row = work.panel.only || (work.panel.chosen.size ? work.panel.last : null);
-  if (k === "Space") { e.preventDefault(); if (!e.repeat) { show(null); if (e.shiftKey) work.start(); else if (ideas.playing) ideas.stop(); else if (row && !pieces.playing) work.panel.hear(row); else if (!work.piece.placed.length) { const i = scratch.list[0]; if (!i) return say("Play something first"); work.panel.choose(i); work.panel.hear(i); } else work.toggle(); } }
+  const row = work.wide && (work.panel.only || (work.panel.chosen.size ? work.panel.last : null));
+  if (k === "Space") { e.preventDefault(); if (!e.repeat) { show(null); if (e.shiftKey) work.start(); else if (ideas.playing) ideas.stop(); else if (row && !pieces.playing) work.panel.hear(row); else work.toggle(); } }
   else if (row && at && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); work.panel.step(k === "ArrowUp" ? -1 : 1); }
   else if (row && at && (k === "Delete" || k === "Backspace")) { e.preventDefault(); work.panel.remove(); }
-  else if (k === "KeyQ" && !e.repeat) { if (!work.piece.conductor) return say("There's no timing to follow yet"); work.steady(!work.piece.steady); say(work.piece.steady ? "One steady tempo" : "Following your timing"); }
+  else if (k === "KeyQ" && !e.repeat) work.steady(!work.piece.steady);
   else if (k === "KeyR" && !e.repeat) work.tick();
   else if (at && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); const d = k === "ArrowLeft" ? -1 : 1; if (!work.nudge(d * (e.shiftKey ? work.piece.meter : 1))) work.skip(d); }
   else if (at && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); work.climb(k === "ArrowUp" ? -1 : 1); }
@@ -420,7 +426,7 @@ function workKey(e, k, at) {
 }
 const taken = (t) => t.matches?.("input:not([type=range]):not([type=checkbox]), textarea, select, summary, a, button:not([role=slider], .idea, .take)") && t.id !== "keep";
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (panel) show(null); else if (work.pop) work.float(); else if (work.panel.chosen.size) { ideas.stop(); work.panel.choose(null); } else if (work.chosen) work.roll.pick(null); else if (work.piece && work.track) work.choose(null); else if (work.piece) return; else if (bar.settings) bar.float(); else if (bar.working) say("Done puts it away"); else bar.hide(); return; }
+  if (e.key === "Escape") { if (panel) show(null); else if (work.pop) work.float(); else if (work.panel.chosen.size) { ideas.stop(); work.panel.choose(null); } else if (work.chosen) work.roll.pick(null); else if (work.piece && work.track) work.choose(null); else if (work.piece) { if (work.wide) work.aim(false); } else if (!bar.idea) ideas.stop(); else if (bar.settings) bar.float(); else if (bar.working) say("Done puts it away"); else bar.hide(); return; }
   const z = e.key.toLowerCase();
   if (open && (e.ctrlKey || e.metaKey) && !e.altKey && (z === "z" || z === "y") && !e.target.matches?.("input:not([type=range]):not([type=checkbox]), textarea")) { e.preventDefault(); return back(z === "y" || e.shiftKey ? "redo" : "undo"); }
   if (!open || e.ctrlKey || e.metaKey || e.altKey || taken(e.target)) return;
@@ -429,10 +435,10 @@ addEventListener("keydown", (e) => {
   if (k === "Space") {
     e.preventDefault(); if (e.repeat) return;
     // Nothing's open: hear what was just played.
-    if (!bar.idea) { if (ideas.playing) return ideas.stop(); const i = scratch.list[0]; if (!i) return say("Play something first"); show(null); return ideas.play(i, i.from); }
+    if (!bar.idea) { if (ideas.playing) return ideas.stop(); show(null); return recent.hear(); }
     if (e.shiftKey) bar.toggle(bar.whole ? 0 : bar.idea.from); else bar.toggle();
   } else if (k === "KeyQ" && !e.repeat) { if (bar.idea) { const n = bar.next(); say(n || "There's only one way to hear this one"); } }
-  else if (k === "KeyR" && !e.repeat) { if (bar.idea) say(!bar.tempo && !click.running ? "No clear beat here for the metronome" : bar.tick() ? "Metronome on, over playback" : "Metronome off"); else { say(metronome() ? (click.mode === "set" ? `Metronome: ${click.bpm}` : "Metronome: listening. Play, and it joins in") : "Metronome off"); if (panel === "sound") show("sound"); } }
+  else if (k === "KeyR" && !e.repeat) { if (bar.idea) say(!bar.tempo && !click.running ? "No clear beat here for the metronome" : bar.tick() ? "Metronome on, over playback" : "Metronome off"); else metronome(); }
   else if (at && bar.idea && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); bar.skip(k === "ArrowLeft" ? -1 : 1); }
   else if (at && bar.idea && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); bar.expand(k === "ArrowUp"); }
 });
@@ -440,6 +446,10 @@ for (const t of ["pointermove", "pointerdown"]) addEventListener(t, (e) => { if 
 
 function setMood(id) { mood = id; store.set("mood", id); world?.setMood(id); feel.played = 0; }
 function setSound(p) {
+  // With a track armed it's the track's: an empty one takes it, and one that has something on it keeps its own.
+  const part = work.piece?.parts.find((x) => x.id === work.armed);
+  if (part && work.piece.placed.some((i) => i.part === part.id)) return say("The armed track keeps its own instrument. Change it under the track's name", 5000);
+  if (part) { setTrack(part, { name: soundName(p), patch: p.patch }); work.refresh(); }
   store.set("sound", p.id);
   ideas.endTake();   // a take has one sound
   tracker.setSound({ name: soundName(p), patch: p.patch }, now());
@@ -478,7 +488,7 @@ async function enter(id) {
     open = true;
     $("welcome").classList.add("gone"); $("controls").hidden = false; document.activeElement?.blur();
     if (click.starts === "now") ideas.setClicking(false);   // it never begins by itself
-    home(); say("Play. Everything you play goes to Scratch", 5000);
+    home(); say("Play. What you play is kept as you go", 5000);
     input.connect();
   } catch (err) { console.error(err); entering = false; $("load").textContent = `The piano couldn't start. ${err.message}`; }
 }
@@ -516,7 +526,7 @@ function frame(t) {
   if (turn++ % (every * detail.skip)) return;
   const raw = t - last, dt = Math.min(0.1, raw / 1000 || 0.016) * sleep.speed(now());
   last = t;
-  bar.frame(); work.frame(Math.min(0.1, raw / 1000 || 0.016));
+  bar.frame(); recent.frame(); work.frame(Math.min(0.1, raw / 1000 || 0.016));
   feel.step(dt);
   if (!world) return;
   try {
@@ -529,4 +539,4 @@ requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { detail.frames = detail.late = detail.calm = 0; });
 
 // For the browser test, and for poking at from the console.
-window.flowstation = { engine, tracker, ideas, pieces, work, get world() { return world; }, setLook, feel, input, bar, click, openAll, detail, sleep, get painting() { return painting; }, play, keep, press, scratch, enter };
+window.flowstation = { engine, tracker, ideas, pieces, work, recent, begin, get world() { return world; }, setLook, feel, input, bar, click, openAll, detail, sleep, get painting() { return painting; }, play, keep, press, scratch, enter };

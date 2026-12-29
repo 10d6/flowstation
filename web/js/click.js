@@ -91,7 +91,8 @@ export class Click {
   // How fast it is, once it's known.
   get tempo() { return this.ears ? (this.ears.lock ? Math.round(120 / this.ears.lock.p) / 2 : null) : this.bpm; }
   // The beats of a phrase that it found by listening: { beats, meter }, or null.
-  beatsFor(phrase, onsets) { return this.ears?.beatsFor(phrase, onsets) || this.told?.beatsFor(phrase, onsets) || null; }
+  // follow: it was going along with the player, rather than finding one tempo to keep to.
+  beatsFor(phrase, onsets) { for (const e of [this.ears, this.told]) { const b = e?.beatsFor(phrase, onsets); if (b) return { ...b, follow: !!e.follow }; } return null; }
   // A new speed takes over from the beat that's coming, so it never stumbles.
   setBpm(bpm) { this.bpm = bpm; if (this.free) this.retime(bpm, this.free.meter); }
   retime(bpm, meter) {

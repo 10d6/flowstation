@@ -17,7 +17,7 @@ export class Roll {
   // trimmed(id, "from" or "to", beat), stretch(from, to): bars dragged over,
   // sized(heights): the tracks are this tall now
   constructor({ seek, choose, track, moved, trimmed, stretch, sized }) {
-    Object.assign(this, { seek, choose, track, moved, trimmed, stretch, sized, talls: [], piece: null, shown: new Map(), chosen: null, at: 0, dirty: true, slim: false, tall: 72 });
+    Object.assign(this, { seek, choose, track, moved, trimmed, stretch, sized, talls: [], piece: null, shown: new Map(), chosen: null, at: 0, dirty: true, live: null, tall: 72 });
     this.view = { left: -2, ppb: 28 }; this.to = { ...this.view }; this.ranges = new Map();
     this.canvas = h("canvas"); this.blocks = h("div", { className: "ideas" }); this.head = h("i", { className: "at" }); this.drop = h("i", { className: "drop", hidden: true });
     this.numbers = h("canvas"); this.mark2 = h("i", { className: "at" }); this.ruler = h("div", { className: "ruler", title: "Click to play from there, or drag across to loop a stretch" }, this.numbers, this.mark2);
@@ -39,7 +39,7 @@ export class Roll {
       const notes = notesIn(i, piece), v = heard(i), was = this.shown.get(i.id), s = was || this.block(i), lane = Math.max(0, piece.parts.findIndex((p) => p.id === i.part)), part = piece.parts[lane]; gone.delete(i.id);
       Object.assign(s, { item: i, notes, to: i.at, lane, part, color: colorOf(piece, i.part), q: notes.length ? Math.min(...notes.map((n) => n.q)) : 0, e: Math.max(0.5, ...notes.map((n) => n.e)) }); if (!was) s.y = lane;
       const lead = !piece.steady && conducts(piece, i), many = i.versions.length > 1 ? `, ${i.versions.indexOf(v) + 1} of ${i.versions.length}` : "";
-      s.label.textContent = `${labelOf(v).replace(`${v.sound?.name} `, "")}${many}${lead ? " · followed" : ""}`; s.el.setAttribute("aria-label", `${labelOf(v)}${many}, on ${nameOf(piece, part)}${lead ? ", followed" : ""}`); s.el.style.setProperty("--part", s.color);
+      s.label.textContent = `${labelOf(v).replace(`${v.sound?.name} `, "")}${many}`; s.el.setAttribute("aria-label", `${labelOf(v)}${many}, on ${nameOf(piece, part)}${lead ? ", conducting" : ""}`); s.el.style.setProperty("--part", s.color);
     }
     for (const id of gone) { this.shown.get(id).el.remove(); this.shown.delete(id); if (this.chosen === id) this.chosen = null; }
     // Each track shows the notes that are on it, and a few to spare.
@@ -65,7 +65,7 @@ export class Roll {
   tell(id, text) { this.tip?.el.remove(); const el = h("em", { className: "told", role: "status" }, text), tip = (this.tip = { id, el }); this.el.append(el); this.dirty = true; setTimeout(() => { el.remove(); if (this.tip === tip) this.tip = null; }, 5000); }
   size(tall) { this.tall = tall; if (this.piece) { this.talls = this.goals; this.lay(); } }
   // One with nothing on it is only a line, until something is.
-  get goals() { return this.piece.parts.map((p) => (onTrack(this.piece, p.id).length ? this.tall : SMALL)); }
+  get goals() { return this.piece.parts.map((p) => (onTrack(this.piece, p.id).length || p.id === this.live?.part ? this.tall : SMALL)); }
   lay() { this.el.style.height = `${this.height}px`; this.sized?.(this.talls); this.dirty = true; }
   // Everything moved along by some beats: so does what's in view, and nothing seems to move but the numbers.
   shift(by) { this.view.left += by; this.to.left += by; for (const s of this.shown.values()) { s.at += by; s.to += by; } this.dirty = true; }
@@ -153,7 +153,7 @@ export class Roll {
     const w = this.el.clientWidth, hh = this.el.clientHeight, p = this.piece; if (!w || !hh || !p) return;
     this.dirty = false;
     const g = this.paper(this.canvas, w, hh), v = this.view, m = p.meter, each = v.ppb * m, by = [1, 2, 4, 8, 16, 32, 64].find((n) => each * n >= 34) || 128, r = this.sweep ? { from: this.sweep[0], to: this.sweep[1], on: true } : p.region, font = (n) => `${n}px Palatino, Georgia, serif`;
-    if (!this.slim) {
+    {
       p.parts.forEach((part, k) => {
         const top = this.top(k), high = this.talls[k]; g.save(); g.beginPath(); g.roundRect(0, top, w, high, 7); g.clip(); g.fillStyle = "#0d1426"; g.globalAlpha = this.track2 === part.id ? 0.86 : 0.7; g.fillRect(0, top, w, high);
         if (r) { g.fillStyle = "#ffb454"; g.globalAlpha = r.on ? 0.09 : 0.03; g.fillRect(this.x(r.from), top, this.x(r.to) - this.x(r.from), high); }
@@ -167,14 +167,20 @@ export class Roll {
       n.fillStyle = INK; for (let q = Math.max(0, Math.floor(v.left / m) * m); this.x(q) < w; q += m) { if ((q / m) % by) continue; const x = Math.round(this.x(q)); n.globalAlpha = 0.35; n.fillRect(x, RULER - 6, 1, 6); n.globalAlpha = 0.8; n.fillText(barName(q / m), x + 4, 10); }
     }
     for (const s of this.shown.values()) {
-      const top = this.top(s.y), high = this.high(s.y), row = this.row(s.lo, s.hi, high), tall = this.slim ? 2 : Math.max(2.5, Math.min(11, row * 0.8)), off = !audible(p, s.part); g.fillStyle = s.color;
-      for (const n of s.notes) { const x = this.x(s.at + n.q), e = this.x(s.at + n.e); if (e < 0 || x > w) continue; const out = s.cut && (s.cut.end === "from" ? s.at + n.q < s.cut.q - 0.12 : s.at + n.q > s.cut.q); g.globalAlpha = (off || out ? 0.22 : 0.6 + n.v / 320) * (this.slim && off ? 0 : 1); g.beginPath(); g.roundRect(x, top + this.y(n.n, s.lo, s.hi, high) - tall / 2, Math.max(2.5, e - x - 0.5), tall, tall / 2); g.fill(); }
+      const top = this.top(s.y), high = this.high(s.y), row = this.row(s.lo, s.hi, high), tall = Math.max(2.5, Math.min(11, row * 0.8)), off = !audible(p, s.part); g.fillStyle = s.color;
+      for (const n of s.notes) { const x = this.x(s.at + n.q), e = this.x(s.at + n.e); if (e < 0 || x > w) continue; const out = s.cut && (s.cut.end === "from" ? s.at + n.q < s.cut.q - 0.12 : s.at + n.q > s.cut.q); g.globalAlpha = (off || out ? 0.22 : 0.6 + n.v / 320); g.beginPath(); g.roundRect(x, top + this.y(n.n, s.lo, s.hi, high) - tall / 2, Math.max(2.5, e - x - 0.5), tall, tall / 2); g.fill(); }
       let a = this.x(s.at + s.q), b = this.x(s.at + s.e); if (s.cut?.end === "from") a = Math.min(b - 12, this.x(s.cut.q)); if (s.cut?.end === "to") b = Math.max(a + 12, this.x(s.cut.q)); Object.assign(s.el.style, { transform: `translate(${a - 3}px, ${top + 2}px)`, width: `${Math.max(16, b - a + 6)}px`, height: `${high - 4}px` });
+    }
+    // What's being recorded, in red.
+    if (this.live) {
+      const k = p.parts.findIndex((x) => x.id === this.live.part), { notes, from } = this.live, top = this.top(k), high = this.talls[k], own = this.used[k]?.size ? this.ranges.get(this.live.part) : null, l = notes.map((n) => n.n), mid = l.length ? (Math.min(...l) + Math.max(...l)) / 2 : 60, lo = Math.min(own?.[0] ?? mid - LEAST / 2, ...l), hi = Math.max(own?.[1] ?? mid + LEAST / 2, ...l), tall = Math.max(2.5, Math.min(11, this.row(lo, hi, high) * 0.8)), a = this.x(from), b = this.x(Math.max(from, this.at));
+      g.fillStyle = "#ff6b5e"; g.globalAlpha = 0.13; g.fillRect(a, top, b - a, high); g.globalAlpha = 0.95;
+      for (const n of notes) { const x = this.x(n.q); g.beginPath(); g.roundRect(x, top + this.y(n.n, lo, hi, high) - tall / 2, Math.max(2.5, this.x(n.e ?? Math.max(n.q, this.at)) - x), tall, tall / 2); g.fill(); }
     }
     // It stays in sight, wherever the idea is.
     if (this.tip) { const s = this.shown.get(this.tip.id), el = this.tip.el; if (!s) el.hidden = true; else el.style.translate = `${Math.max(6, Math.min(w - el.offsetWidth - 6, this.x(s.at + s.q) + 2))}px ${this.top(s.y) + Math.max(2, this.high(s.y) - el.offsetHeight - 6)}px`; }
     // The names of the notes that are used, where the rows are tall enough.
-    if (!this.slim) p.parts.forEach((part, k) => {
+    p.parts.forEach((part, k) => {
       const l = this.ranges.get(part.id); if (!this.used[k]?.size || !l || this.row(...l, this.talls[k]) < 10) return; g.font = font(11); g.textBaseline = "middle";
       for (const n of this.used[k]) { const y = this.top(k) + this.y(n, ...l, this.talls[k]), t = noteName(n), wide = g.measureText(t).width; g.globalAlpha = 0.72; g.fillStyle = "#0d1426"; g.beginPath(); g.roundRect(2, y - 6, wide + 6, 12, 4); g.fill(); g.globalAlpha = 0.8; g.fillStyle = INK; g.fillText(t, 5, y + 0.5); }
     });
