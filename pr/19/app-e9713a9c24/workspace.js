@@ -85,18 +85,18 @@ export class Workspace {
     this.ways.hidden = p.steady || !p.conductor; this.ways.setAttribute("aria-pressed", "true"); this.ways.textContent = led ? `Following ${nameOf(p, p.parts.find((x) => x.id === led))}` : "Following your timing";
     this.loop.setAttribute("aria-pressed", String(!!p.region?.on)); this.loop.hidden = this.sight.hidden = !p.placed.length; for (const b of this.files.children) b.hidden = !P.has(p) && !b.matches(".done"); this.keepTime(); this.lit(); this.panel.update();
   }
-  // The metronome goes by what's playing back. When nothing is, it goes by itself at the piece's tempo: at once, or
-  // from the first note that's played. One that listens does so until the piece has a tempo.
+  // In a piece the metronome goes only with the tracks, played or recorded to. Outside one it goes by itself: at once,
+  // from the first note that's played, or once it has found the tempo by listening.
   keepTime() {
-    const c = this.click, p = this.piece, P = this.pieces, blank = !p || (!p.tempo && !p.placed.length); if (!p && !this.loose?.()) return;
-    if (p && blank && !P.has(p)) { p.bpm = c.bpm; p.meter = c.meter; }
-    if (!this.ideas.clicking || P.playing || P.waiting || this.ideas.playing) { if (c.running || c.armed) c.stop(); return; }
-    const listen = blank && c.mode !== "set", wait = c.starts === "play", own = p ? { bpm: bpmOf(p), meter: p.meter } : { bpm: c.bpm, meter: c.meter };
+    const c = this.click, p = this.piece; if (!p && !this.loose?.()) return;
+    if (p && !p.tempo && !p.placed.length && !this.pieces.has(p)) { p.bpm = c.bpm; p.meter = c.meter; }
+    if (p || !this.ideas.clicking || this.ideas.playing) { if (c.running || c.armed) c.stop(); return; }
+    const listen = c.mode !== "set", wait = c.starts === "play", own = { bpm: c.bpm, meter: c.meter };
     if (listen ? c.ears : !c.ears && (wait ? c.armed : c.free && !c.armed)) { if (!listen) c.retime(own.bpm, own.meter); return; }
     c.stop(); c.start(performance.now() / 1000, { ...own, listen, wait });
   }
   // What it's doing, in words. It can be on and silent, and that should never look like a fault.
-  get timing() { const c = this.click; return !this.ideas.clicking ? "Metronome off" : this.pieces.playing || this.ideas.playing ? "Metronome on" : c.ears ? "Metronome on. Play, and it joins in when it's sure of your tempo" : c.armed ? `Metronome on. It starts when you play, at ${Math.round(c.armed.bpm)} BPM` : `Metronome on, at ${Math.round(this.piece ? bpmOf(this.piece) : c.bpm)} BPM`; }
+  get timing() { const c = this.click; return !this.ideas.clicking ? "Metronome off" : this.pieces.playing || this.ideas.playing ? "Metronome on" : this.piece ? "Metronome on. It plays with the tracks" : c.ears ? "Metronome on. Play, and it joins in when it's sure of your tempo" : c.armed ? `Metronome on. It starts when you play, at ${Math.round(c.armed.bpm)} BPM` : `Metronome on, at ${Math.round(c.bpm)} BPM`; }
   lit() { if (this.piece) this.ticks.setAttribute("aria-checked", String(this.ideas.clicking)); }
 
   // ---- the tracks -----------------------------------------------------------------
@@ -125,7 +125,7 @@ export class Workspace {
   // ---- the idea that's chosen --------------------------------------------------------
   tools() {
     const p = this.piece, i = this.chosen, B = this.bench; if (!p || !B) return; if (this.about && this.about !== i?.id) this.float();
-    if (!i) { B.replaceChildren(h("p", {}, p.placed.length ? "Click an idea to choose it. Drag it to move it, or its edge to trim it." : "Arm a track with its red dot and press Record. Or open Ideas, and drag one onto a track.")); return; }
+    if (!i) { B.replaceChildren(h("p", {}, p.placed.length ? "Click an idea to choose it. Drag it to move it, or its edge to trim it." : "Press Record and play. Or open Ideas, and drag one onto a track.")); return; }
     const v = heard(i), n = i.versions.length, leads = !p.steady && conducts(p, i), own = v.beats && Math.round(v.beats.bpm * (v.times || 1));
     const times = (x, label, title) => btn({ className: "small", title, "aria-label": title, disabled: (v.times || 1) * x > 2 || (v.times || 1) * x < 0.5, onclick: () => { recount(p, i.id, x); this.did("how it's counted"); } }, label);
     B.replaceChildren(h("b", { title: v.merged ? `${v.name}, and ${v.merged.join(", ")}` : v.name }, labelOf(v)),
@@ -168,7 +168,7 @@ export class Workspace {
     const p = this.piece, tempo = await this.ideas.tempo(idea), list = versionsOf(idea, tempo, idea.name), own = o === undefined ? spotIn(idea, p) : null; if (this.piece !== p) return null;
     if (o === null) { for (const v of list.reverse()) p.aside.unshift(itemOf([v])); this.did(`keeping ${idea.name} with it`); this.scratch.use(idea); this.pieces.say(`Kept with ${p.name}, at the top of Ideas`, 4000); return null; }
     if (own) { const r = playedOver(idea, own, p.meter, idea.name); list[0] = { ...r.version, ...(list[0].quant ? { quant: list[0].quant } : {}) }; o = { at: own.at, part: this.track, count: false }; }
-    const r = this.put((at) => { let first = null; for (const [k, v] of list.entries()) { const i = itemOf([v]), x = place(p, i, at.at, k ? {} : { lead: true, ...at }); if (!x && !k) return null; if (!x) p.aside.push(i); first ??= x; } return first; }, o, idea.name);
+    const r = this.put((at) => { let first = null; for (const [k, v] of list.entries()) { const i = itemOf([v]), x = place(p, i, at.at, k ? {} : { lead: !!idea.followed, ...at }); if (!x && !k) return null; if (!x) p.aside.push(i); first ??= x; } return first; }, o, idea.name);
     if (r) this.scratch.use(idea); this.panel.update(); return r;
   }
 
@@ -197,6 +197,8 @@ export class Workspace {
   // ---- recording ------------------------------------------------------------------------
   // One track at a time: there's one player.
   arm(id) { if (this.rec) this.pieces.stop(); this.armed = id; if (this.piece) { this.sides(); this.update(); } }
+  // An empty piece is ready to record: its first track has the instrument that's being played, and is chosen and armed.
+  prepare(sound) { const p = this.piece, x = p.parts[0]; if (p.placed.length) return; setSound(x, sound); if (this.track !== x.id) this.choose(x.id); this.arm(x.id); this.refresh(); }
   // With a track armed, what's played is heard on its instrument.
   voice() { const p = this.piece, part = p?.parts.find((x) => x.id === this.armed); this.sounding?.(part ? soundOf(p, part) : null); }
   record() {
@@ -219,7 +221,7 @@ export class Workspace {
   async take(phrase) {
     const r = this.rec || this.ending, p = this.piece, P = this.pieces, isOn = ([, b]) => (b[0] & 0xf0) === 0x90 && b[2] > 0, early = Math.min(0.3, 20 / bpmOf(p)), first = phrase.events.find((e) => isOn(e) && e[0] >= r.t - early); if (!first) return; r.any = true;
     const idea = ideaFrom([phrase], phrase), zero = phrase.start, ends = idea.events.filter(([, b]) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && !b[2])).map((e) => e[0]), part = p.parts.find((x) => x.id === r.part);
-    delete idea.given; delete idea.onBar; idea.meter = p.meter; idea.from = Math.round((first[0] - zero) * 1e4) / 1e4; idea.to = Math.max(idea.from + 0.05, ...ends) + 0.001;
+    delete idea.given; delete idea.onBar; delete idea.followed; idea.meter = p.meter; idea.from = Math.round((first[0] - zero) * 1e4) / 1e4; idea.to = Math.max(idea.from + 0.05, ...ends) + 0.001;
     const k = Math.max(0, ...[...p.placed, ...p.aside].flatMap((i) => i.versions.map((v) => Number(v.name.match(/^Take (\d+)$/)?.[1] || 0)))), name = `Take ${k + 1}`, was = P.beatsDuring(r.play, first[0], phrase.end), over = playedOver(idea, { at: was.at, beats: was.beats.map((t) => Math.round((t - zero) * 1e4) / 1e4) }, p.meter, name);
     // Played on the track that conducts, or before there's any tempo, with nothing to keep to: its own timing counts.
     let { at, version } = over, own = null; const blank = !p.placed.length && !p.tempo, span = spanOf(itemOf([version], at, part.id), p), others = p.placed.some((i) => { const s = spanOf(i, p); return Math.min(s[1], span[1]) - Math.max(s[0], span[0]) > 0.25; });
@@ -229,10 +231,10 @@ export class Workspace {
     }
     if (!own && !p.tempo) p.tempo = Math.round(bpmOf(p) * 10) / 10;
     if (this.ideas.input && !own) version.quant = [{ ...this.ideas.input }];
-    const placed = place(p, itemOf([version]), at, { part: part.id, drop: true, count: !!own && !blank, lead: true }), what = `recording on ${nameOf(p, part)}`;
+    const placed = place(p, itemOf([version]), at, { part: part.id, drop: true, count: !!own && !blank }), what = `recording on ${nameOf(p, part)}`;
     if (this.piece !== p) { P.touch(p, what); return; }
     this.did(what); this.added?.(); if (this.rec) return; this.roll.pick(placed.item.id); this.tools();
-    P.say(placed.led ? `On ${nameOf(p, part)}. The tempo follows how you played it. C on the track turns that off` : placed.merged ? "Added to what was there. Ctrl Z takes it out" : own && leader(p) === part.id ? "Recorded, and the tempo follows it" : "Recorded. Ctrl Z takes it out", 4000);
+    P.say(placed.merged ? "Added to what was there. Ctrl Z takes it out" : own && leader(p) === part.id ? "Recorded, and the tempo follows it" : own && blank ? `Recorded. It sets the tempo: ${p.tempo} BPM. C on the track bends the tempo as you played it` : "Recorded. Ctrl Z takes it out", own && blank ? 6000 : 4000);
   }
   // What's being recorded, as it's played.
   live() {
@@ -255,7 +257,7 @@ export class Workspace {
     this.pop = h("div", { className: "pop", role: "group", "aria-label": title }, h("div", { className: "setting" }, h("b", {}, title), btn({ className: "icon", "aria-label": "Close", onclick: () => this.float() }, "×")), ...kids);
     this.el.append(this.pop);
   }
-  metro() { if (this.floating === "metronome") return this.float(); this.float("metronome", "Metronome", ...clickControls(this.click, this.piece.meter, (m) => { const p = this.piece; p.meter = m; if (!this.pieces.has(p)) { this.click.setMeter(m); store.set("clickMeter", m); } this.did("beats in a bar"); }, () => this.keepTime()), h("label", { className: "setting" }, h("span", {}, "Count a bar in before recording"), h("input", { type: "checkbox", checked: store.get("countIn", true), onchange: (e) => store.set("countIn", e.target.checked) })), h("p", {}, "It goes at the piece's tempo, whether or not the piece is playing. It's never recorded.")); }
+  metro() { if (this.floating === "metronome") return this.float(); this.float("metronome", "Metronome", ...clickControls(this.click, this.piece.meter, (m) => { const p = this.piece; p.meter = m; if (!this.pieces.has(p)) { this.click.setMeter(m); store.set("clickMeter", m); } this.did("beats in a bar"); }), h("label", { className: "setting" }, h("span", {}, "Count a bar in before recording"), h("input", { type: "checkbox", checked: store.get("countIn", true), onchange: (e) => store.set("countIn", e.target.checked) })), h("p", {}, "It goes with the tracks, at their tempo, when you play or record. It's never recorded itself.")); }
   exporting() {
     if (this.floating === "export") return this.float();
     const what = { mix: true, tracks: false, midi: false, ...store.get("export", {}) }, go = btn({ className: "small main" }, "Export"), any = () => { go.disabled = !what.mix && !what.tracks && !what.midi; };
