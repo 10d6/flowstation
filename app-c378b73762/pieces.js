@@ -29,10 +29,11 @@ export class Pieces {
 
   // ---- keeping them ----------------------------------------------------------
   // An empty one that nothing was put in is used again.
-  fresh(name) { if (!name && this.blank && !this.has(this.blank) && !this.blank.placed.length && !this.blank.aside.length) return this.blank; if (!name) { const n = store.get("pieceCount", 0) + 1; store.set("pieceCount", n); name = `Piece ${n}`; } const p = newPiece(name, this.click.bpm, this.click.meter); this.history.settle(p); if (!name || name.startsWith("Piece ")) this.blank = p; return p; }
+  fresh(name) { if (!name && this.blank && !this.has(this.blank) && !this.blank.placed.length && !this.blank.aside.length) return this.blank; if (!name) { const p = this.blank = newPiece(`Piece ${store.get("pieceCount", 0) + 1}`, this.click.bpm, this.click.meter); this.history.settle(p); return p; } const p = newPiece(name, this.click.bpm, this.click.meter); this.history.settle(p); return p; }
   // It's kept from the first thing that's in it.
   add(piece) {
     if (this.has(piece)) return;
+    if (piece === this.blank) store.set("pieceCount", store.get("pieceCount", 0) + 1);   // its number is used now
     let name = piece.name; for (let k = 2; this.list.some((p) => p.name === name); k++) name = `${piece.name} ${k}`;
     piece.name = name; if (this.list.some((p) => p.id === piece.id)) piece.id += Math.random().toString(36).slice(2, 5);
     this.list.unshift(piece);
