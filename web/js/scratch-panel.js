@@ -42,7 +42,7 @@ export class ScratchPanel {
   // Where Add would put it: only words change while a piece plays, so nothing's rebuilt under the mouse.
   places() { if (!this.add) return; const { idea, el } = this.add, w = this.where(idea); if (el.textContent !== w.text) el.textContent = w.text; el.title = w.title; }
   draw(groups, playing) {
-    const top = this.list.scrollTop, f = document.activeElement, had = this.list.contains(f) ? f.dataset.id : null; this.add = null;
+    const top = this.list.scrollTop, f = document.activeElement, had = this.list.contains(f) ? f.dataset.id : null; this.add = this.heardEl = null;
     this.list.replaceChildren(...groups.flatMap((g) => {
       const fold = btn({ className: "fold", "aria-expanded": String(g.on), title: g.title || "", onclick: () => { this.open.set(g.id, !g.on); this.update(); } }, h("i"), h("span", {}, g.name));
       const clear = btn({ className: "small quiet", "aria-label": `Clear ${g.name}`, title: "Remove everything in this session", onclick: () => { if (!clear.dataset.sure) { clear.dataset.sure = 1; clear.textContent = "Really?"; return; } this.scratch.remove(g.list, `clearing ${g.name}`); this.say(`Cleared. Ctrl Z brings it back`); } }, "Clear");
@@ -56,7 +56,8 @@ export class ScratchPanel {
     const on = this.chosen.has(i), one = on && this.chosen.size === 1, spot = spotIn(i, this.piece()), track = this.onTrack(i), m = this.piece().meter;
     const about = [long(i), track ? (track === "another piece" ? "in another piece" : `on ${track}`) : spot && `played at bar ${Math.floor(spot.at / m) + 1}`].filter(Boolean).join(" · ");
     const main = btn({ className: "take", "aria-pressed": String(on), title: `${i.name}. Click to hear it, double-click to rename it`, ondblclick: () => this.rename(i, g) }, this.picture(i), h("span", {}, h("b", {}, i.name), h("small", {}, about))); main.dataset.id = i.id;
-    const el = h("div", { className: `clip${on ? " on" : ""}${i === playing ? " heard" : ""}` }, main, btn({ className: "small quiet away", "aria-label": `Remove ${i.name}`, title: "Remove it (Delete)", onclick: () => this.remove([i]) }, "×"));
+    const el = h("div", { className: `clip${on ? " on" : ""}${i === playing ? " heard" : ""}` }, main, btn({ className: "small quiet away", "aria-label": `Remove ${i.name}`, title: "Remove it (Delete)", onclick: () => this.remove([i]) }, "×"), i === playing ? btn({ className: "stop", "aria-label": `Pause ${i.name}`, title: "Pause (Space)", onclick: () => this.ideas.stop() }, h("i")) : "");
+    if (i === playing) this.heardEl = el;
     if (one) {
       const add = btn({ className: "small main", onclick: () => this.placed(i, null) }); this.add = { idea: i, el: add };
       el.append(h("div", { className: "does" }, add, g.kept ? "" : btn({ className: "small quiet", title: "Keep it with this piece, without putting it on a track", onclick: () => this.keep(i) }, "Keep with piece"), g.kept ? "" : btn({ className: "small quiet", title: "Save it as a piece of its own, for later", onclick: () => this.asPiece(i) }, "Save as piece"), g.kept ? "" : btn({ className: "small quiet", onclick: () => this.rename(i, g) }, "Rename")));
@@ -72,8 +73,11 @@ export class ScratchPanel {
     const same = this.chosen.size === 1 && this.chosen.has(i) && this.ideas.playing?.idea === i; this.choose(i); if (same) this.ideas.stop(); else this.hear(i);
   }
   choose(i) { this.chosen = new Set(i ? [i] : []); this.last = i; if (i) this.picked?.(); this.update(); }
-  hear(i) { this.stopPiece(); this.ideas.play(i, i.from); this.update(); }
+  // Its row is always there while it sounds, to say what's heard and to stop it.
+  hear(i) { const g = this.groups().find((x) => x.list.includes(i)); if (g && !g.on) this.open.set(g.id, true); this.stopPiece(); this.ideas.play(i, i.from); this.update(); }
   get only() { return this.chosen.size === 1 ? [...this.chosen][0] : null; }
+  // How far along it is.
+  frame() { const p = this.ideas.playing; if (p && this.heardEl) this.heardEl.style.setProperty("--at", Math.max(0, Math.min(1, (performance.now() / 1000 - p.t0) / p.seconds)).toFixed(4)); }
   // To the next one down, or up, and hear it.
   step(d) { const l = this.rows, at = l.indexOf(this.last), n = l[Math.max(0, Math.min(l.length - 1, at + d))]; if (!n || n === this.last) return; this.choose(n); this.hear(n); const el = this.list.querySelector(`[data-id="${n.id}"]`); el?.focus({ preventScroll: true, focusVisible: false }); el?.scrollIntoView({ block: "nearest" }); }
   // At once; undoing brings it back. The one below is chosen, so a run of them can be gone through.

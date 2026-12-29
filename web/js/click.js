@@ -8,12 +8,13 @@ export const SOUNDS = { wood: "Woodblock", tick: "Click", rim: "Rim", shaker: "S
 const AHEAD = 0.08;
 
 export class Click {
-  constructor(engine, { sound = "wood", volume = 0.6, bpm = 90, meter = 4, mode = "set" } = {}) {
-    Object.assign(this, { engine, sound, volume, bpm, meter, mode });
+  constructor(engine, { sound = "wood", volume = 0.6, bpm = 90, meter = 4, mode = "set", starts = "play" } = {}) {
+    Object.assign(this, { engine, sound, volume, bpm, meter, mode, starts });
+    this.armed = null;    // { bpm, meter }: it begins with the next note played, and rests when the playing does
     this.ears = null;     // a Listener, if it goes by the playing. It's silent until that's sure of the beat
     this.told = null;     // the one before: a phrase it heard may not be over yet
     this.changed = null;  // () => it began to listen, or joined in, or went quiet
-    this.free = null;     // { t0, n, bpm }: running by itself, since when, and the next beat
+    this.free = null;     // { t0, n, bpm, meter }: running by itself, since when, and the next beat
   }
   get out() {
     const c = this.engine.ctx;
@@ -41,13 +42,19 @@ export class Click {
   // On, whether or not it's to be heard yet.
   get running() { return !!(this.free || this.ears); }
   get late() { return this.engine.ctx?.outputLatency || 0; }
-  start(now) {
-    if (this.mode !== "set") { this.listen(); return; }
-    this.free = { t0: now + 0.1, n: 0, bpm: this.bpm }; this.engine.ticking("click", () => this.tick(performance.now() / 1000)); this.changed?.();
+  // wait: not until something's played.
+  start(now, { bpm = this.bpm, meter = this.meter, listen = this.mode !== "set", wait = false } = {}) {
+    this.armed = null;
+    if (listen) return this.listen();
+    if (wait) { this.armed = { bpm, meter }; this.engine.ticking("click", () => {}); this.engine.ticking("click", null); /* the clock is loaded before it's needed */ } else this.run(now + 0.1, 0, bpm, meter);
+    this.changed?.();
   }
-  stop() { this.deafen(); this.free = null; this.engine.ticking("click", null); this.changed?.(); }
+  run(t0, n, bpm, meter) { this.free = { t0, n, bpm, meter }; this.engine.ticking("click", () => this.tick(performance.now() / 1000)); }
+  // The playing has stopped. If it began with that, it waits for the next.
+  rest() { if (!this.armed || !this.free) return; this.free = null; this.engine.ticking("click", null); this.changed?.(); }
+  stop() { this.armed = null; this.deafen(); this.free = null; this.engine.ticking("click", null); this.changed?.(); }
   setMode(mode, now) { const on = this.running; if (on) this.stop(); this.mode = mode; if (on) this.start(now); }
-  setMeter(m) { this.meter = m; this.ears?.setMeter(m); }
+  setMeter(m) { this.meter = m; this.ears?.setMeter(m); if (this.free && !this.ears) this.free.meter = m; }
 
   // ---- by listening --------------------------------------------------------
   // Silent, until it's sure of the beat of what's played.
@@ -57,7 +64,10 @@ export class Click {
   // A key was struck, at a time on the page's clock.
   heard(t, b) {
     const e = this.ears;
-    if (!e || (b[0] & 0xf0) !== 0x90 || !b[2]) return;
+    if ((b[0] & 0xf0) !== 0x90 || !b[2]) return;
+    // That note is beat one, as it's heard, so the first to sound is the second.
+    if (this.armed && !this.free) { this.run(t - this.late, 1, this.armed.bpm, this.armed.meter); return void this.changed?.(); }
+    if (!e) return;
     if (e.note(t, b[1], b[2])) {
       const now = performance.now() / 1000; let n = 1; while (e.at(n) - this.late < now + 0.03) n++;
       this.free = { n, from: n }; this.engine.ticking("click", () => this.follow(performance.now() / 1000)); this.changed?.();
@@ -83,21 +93,27 @@ export class Click {
   // The beats of a phrase that it found by listening: { beats, meter }, or null.
   beatsFor(phrase, onsets) { return this.ears?.beatsFor(phrase, onsets) || this.told?.beatsFor(phrase, onsets) || null; }
   // A new speed takes over from the beat that's coming, so it never stumbles.
-  setBpm(bpm) { this.bpm = bpm; const f = this.free; if (f && !this.ears) { f.t0 += f.n * (60 / f.bpm); f.first = ((f.first || 0) + f.n) % this.meter; f.n = 0; f.bpm = bpm; } }
+  setBpm(bpm) { this.bpm = bpm; if (this.free) this.retime(bpm, this.free.meter); }
+  retime(bpm, meter) {
+    if (this.armed) this.armed = { bpm, meter };
+    const f = this.free; if (!f || this.ears) return;
+    if (f.bpm !== bpm) { f.t0 += f.n * (60 / f.bpm); f.first = ((f.first || 0) + f.n) % f.meter; f.n = 0; f.bpm = bpm; }
+    f.meter = meter;
+  }
   tick(now) {
     const f = this.free;
     if (!f) return;
     for (;;) {
       const at = f.t0 + f.n * (60 / f.bpm);
       if (at > now + AHEAD) return;
-      if (at > now - 0.05) this.hit(at - now, ((f.first || 0) + f.n) % this.meter === 0);
+      if (at > now - 0.05) this.hit(at - now, ((f.first || 0) + f.n) % f.meter === 0);
       f.n++;
     }
   }
   // The beat as a player hears it, for what's played along to it: { bpm, at, meter }, at being
   // when an accented one fell: the first of a bar.
   get beat() {
-    const f = this.free, c = this.engine.ctx, m = this.meter, e = this.ears;
+    const f = this.free, c = this.engine.ctx, e = this.ears, m = (!e && f?.meter) || this.meter;
     // Found, settled, and kept to: that's as good as one that was set. While it follows there's no one tempo to tell.
     if (e) return f && e.settled ? { bpm: 60 / e.lock.p, meter: m, at: e.at(e.first) } : null;
     return f && { bpm: f.bpm, meter: m, at: f.t0 + ((m - ((f.first || 0) % m)) % m) * (60 / f.bpm) + (c?.outputLatency || 0) };

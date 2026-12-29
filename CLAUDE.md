@@ -34,6 +34,9 @@ them.
 
 ## Boundaries
 
+- The tracks and scratch are always there: with nothing open, a blank piece is (`home` in main.js). There's no Keep or Add button; Keep shows only over the older looped window.
+- Clicking the scenery plays nothing for now (`input.water` isn't connected). The owner may want it back.
+- With nothing playing back, the metronome goes by itself (`keepTime` in workspace.js): from the first note, which is beat one, or right away. On and silent has to say why (`timing`).
 - Controls are the same in every world. Scenery is never something to click; it
   may react (`kept`). No counts or badges on the menu, and playing always puts
   the interface away.
@@ -78,7 +81,7 @@ them.
 - New scenery goes in at every level of detail (`LEVELS` in lake.js
   and photo.js), and should
   answer the playing somehow: weather, wind, the turning sky. Notes don't touch the
-  water unless it's raining or it was clicked (the owner's choice).
+  water unless it's raining (the owner's choice).
 - The night sky's stars and how they turn are shared (`night.js`). `reach` is how far up a world's view a click plays.
 - A world is also `step`, `draw`, `setDetail`, `takeGpu`, `ready` and `end`. `main.js` fades from one
   to the next once it's `ready`, playing to both. Slow setting-up goes in `jobs`, a piece a frame.

@@ -325,6 +325,6 @@ export class Bar {
     this.ideas.stop();
     this.idea.hearing = null;
     this.idea = null; this.ideas.piece = null; this.working = this.whole = false; this.loop = null; this.seen = this.wanted = undefined; this.wasOn = false; this.view = null; this.settings = null;
-    this.el.hidden = true;
+    this.el.hidden = true; this.gone?.();
   }
 }

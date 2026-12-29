@@ -258,7 +258,7 @@ const step = (s) => console.log("·", s);
   // Played to the metronome: its accent is beat one of what's kept, and the window's switch turns that same metronome off.
   const met = await page.evaluate(async () => {
     const f = window.flowstation, C = f.click, wait = (t) => new Promise((r) => setTimeout(r, t)), until = async (t) => { while (performance.now() / 1000 < t) await wait(4); };
-    f.bar.hide(); document.querySelector('[data-panel="sound"]').click(); C.setBpm(100); [...document.querySelectorAll("#panel button")].find((b) => b.getAttribute("aria-pressed") === "false" && b.textContent === "Off").click(); document.querySelector('[data-panel="sound"]').click();
+    f.bar.hide(); C.starts = "now"; document.querySelector('[data-panel="sound"]').click(); C.setBpm(100); [...document.querySelectorAll("#panel button")].find((b) => b.getAttribute("aria-pressed") === "false" && b.textContent === "Off").click(); document.querySelector('[data-panel="sound"]').click();
     const b = C.beat, one = b.at + 4 * 0.6;
     // On beat one, a hair early, and in time after that.
     for (let k = 0; k < 8; k++) { const at = one + k * 0.6 - (k ? 0 : 0.05); await until(at); f.input.message([0x90, 60 + k, 80], at * 1000); await wait(100); f.input.message([0x80, 60 + k, 0], at * 1000 + 100); }
