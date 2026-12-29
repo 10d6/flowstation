@@ -91,7 +91,7 @@ From top to bottom: the piece's name, tempo and Play; the bar numbers; the **cho
 
 **Scratch is beside them**, down the right. It isn't on the timeline, since what's in it has no place yet, and a list by date and session needs height, which four tracks above one another don't leave.
 
-- **It opens for playing**, without tracks. The last three ideas are in the corner, small, and fade while playing, until one starts a piece. **Blank piece** starts an empty one.
+- **It opens for playing**, without tracks. The last three ideas are in the corner, small, and fade while playing, until one starts a piece. **Blank piece** starts an empty one, its first track chosen, armed, and with the piano that was being played.
 - **All four tracks are always there** in a piece. One with nothing on it is only a line. **Done** closes the piece and goes back to playing.
 - **The ideas are put away** in a piece, behind a button. They open down the right, since a list by date and session needs height.
 - **It saves itself** from the first thing on a track, and names itself; renaming is easy and never asked for.
@@ -101,6 +101,7 @@ From top to bottom: the piece's name, tempo and Play; the bar numbers; the **cho
 
 - **Arm a track, press Record.** One track at a time. The armed track's instrument is what's heard while playing.
 - A bar is counted in, which can be turned off. On an empty piece with the metronome off there's none: it begins at once, in the player's own time.
+- The metronome goes only with the tracks, when they play or are recorded to.
 - From Record to Stop is one idea, whatever pauses are in it. The playhead goes back to where it began.
 - **On top of something it merges**, and round a loop each time adds to the last. Undo takes out the last one. How to handle notes that overlap is for later.
 - **What's played without Record isn't kept.** Proposed, if it's missed: a way to keep what was just played, asked for afterwards.
@@ -170,7 +171,7 @@ Four, each a horizontal piano roll with its own range of notes.
 - **One steady tempo, or a track that conducts.** The first idea with a clear beat sets it, and a number can be typed instead. If its beat isn't clear, the metronome's tempo is used, and the app says so.
 - Every idea lines up with it beat for beat, and keeps how it leans between beats. One plainly read at half or twice the speed is counted again; both are easily changed.
 - **Any track can conduct.** The tempo then bends as everything on it was played, and the other tracks go with it, beat for beat. There's only ever one: making another the conductor takes over. Between two ideas on it, and after the last, the beat is even.
-  An idea that starts a piece conducts if it was played freely. What's recorded on the conducting track goes on setting the tempo when there was nothing to keep to: the metronome off, and nothing else sounding there. Played along to other tracks, it was played to their beat.
+  An idea that starts a piece conducts only if it was played to a metronome that followed (*Follow me*). Any other is steady until it's asked to conduct. What's recorded on the conducting track goes on setting the tempo when there was nothing to keep to: the metronome off, and nothing else sounding there. Played along to other tracks, it was played to their beat.
 - **A piece begins at bar 1.** Something put before bar 1 becomes bar 1, and everything else, chords and loop included, moves along by whole bars. So there's always room to drag to the left of it.
   Proposed: taking the first thing away leaves its space, rather than pulling everything back.
 - Play goes through once. A loop is something you choose, for a stretch, along the bar numbers.
@@ -416,7 +417,7 @@ the composer copies a theme, makes one minor, one half speed, and hears the mood
 | Asked | Answer |
 |---|---|
 | Does Keep stay? | No. Ideas are organized by session, and sessions by date |
-| How does tempo work? | An idea that starts a piece conducts, if it was played freely. One steady tempo is a click away |
+| How does tempo work? | Steady, unless the idea that starts the piece was played to *Follow me*. Any track can be made the conductor |
 | Where does playing along go? | On the armed track, if it's recorded. Otherwise it isn't kept |
 | Can a track set the tempo? | Yes, any of them, at any time, and it takes over from whichever did. What's recorded on it later goes on setting it |
 | Does a track have one instrument? | Yes, the first idea sets it |

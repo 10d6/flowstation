@@ -132,7 +132,9 @@ function press() {
   begin(recent.next);
 }
 // A piece from an idea: it goes on track 1.
-async function begin(i) { if (!i) return say("Play something first"); openPiece(pieces.fresh()); await work.bring(i, { at: 0, part: work.piece.parts[0].id }); }
+async function begin(i) { if (!i) return say("Play something first"); const p = pieces.fresh(); for (const x of p.parts) if (x.picked) { delete x.picked; delete x.sound; } openPiece(p); await work.bring(i, { at: 0, part: work.piece.parts[0].id }); }
+// Four empty tracks, the first ready to record on with the piano that's chosen.
+function blank() { openPiece(pieces.fresh()); work.prepare({ ...tracker.sound }); }
 // With nothing open it's for playing: everything is kept, and the last few ideas are in the corner.
 function home() { queueMicrotask(() => { recent.show(open && !bar.idea && !work.piece); work.keepTime(); relabel(); }); }
 // What Keep did, still does with the older window.
@@ -210,7 +212,7 @@ const scratch = new Scratch({ history: ideas.history, put: (i) => putScratch(i).
 let warned = false;
 function unstored(err) { console.error(err); if (!warned) { warned = true; say("This browser isn't storing what you play. Save the pieces you want before you close the page.", 8000); } }
 const work = new Workspace($("work"), pieces, click, ideas, scratch);
-const recent = new Recent({ el: $("recent"), scratch, ideas, say, start: begin, blank: () => openPiece(pieces.fresh()) });
+const recent = new Recent({ el: $("recent"), scratch, ideas, say, start: begin, blank });
 work.loose = () => open && !bar.idea; work.current = () => tracker.current;
 work.taking = (on) => { if (on) { tracker.finish(now()); tracker.hold = true; } else { tracker.finish(now()); tracker.hold = false; } };
 // The piano that's heard: an armed track's instrument, or else the one that was chosen under Sound.
@@ -309,15 +311,15 @@ const PANELS = {
       h("label", { className: "setting" }, h("span", {}, "The day passes as you play"), h("input", { type: "checkbox", checked: !s.hold, onchange: (e) => { s.hold = !e.target.checked; } }))];
   },
   sound: () => {
-    const own = work.piece && (work.piece.tempo || work.piece.placed.length), id = store.get("sound", "init"), all = engine.info?.presets || [], pick = (p) => h("button", { type: "button", "aria-pressed": String(p.id === id), onclick: () => { setSound(p); show("sound"); } }, soundName(p));
+    const own = !!work.piece, id = store.get("sound", "init"), all = engine.info?.presets || [], pick = (p) => h("button", { type: "button", "aria-pressed": String(p.id === id), onclick: () => { setSound(p); show("sound"); } }, soundName(p));
     const run = h("button", { type: "button", className: "small", "aria-pressed": String(ticking()), onclick: () => { metronome(); show("sound"); } }, ticking() ? "On" : "Off");
     return [h("h2", {}, "Sound"), slider("Volume", engine.volume, 0, 1, 0.01, pct, (v) => { engine.setVolume(v); store.set("volume", v); }),
       h("div", { className: "setting" }, h("h3", {}, "Metronome"), run),
-      own ? h("p", {}, `It goes at ${Math.round(bpmOf(work.piece) * 10) / 10} BPM, the piece's tempo. Change that beside the piece's name.`) : h("div", { className: "levels", role: "group", "aria-label": "Tempo" }, Object.entries(MODES).map(([k, name]) => h("button", { type: "button", "aria-pressed": String(k === click.mode), onclick: () => { if (!bar.idea) { click.stop(); click.mode = k; work.keepTime(); } else click.setMode(k, now()); store.set("clickMode", k); show("sound"); } }, name))),
+      own ? h("p", {}, `It goes at ${Math.round(bpmOf(work.piece) * 10) / 10} BPM, the piece's tempo, when the tracks play or you record. Change the tempo beside the piece's name.`) : h("div", { className: "levels", role: "group", "aria-label": "Tempo" }, Object.entries(MODES).map(([k, name]) => h("button", { type: "button", "aria-pressed": String(k === click.mode), onclick: () => { if (!bar.idea) { click.stop(); click.mode = k; work.keepTime(); } else click.setMode(k, now()); store.set("clickMode", k); show("sound"); } }, name))),
       own ? null : click.mode !== "set" ? h("p", { id: "hears" }, hears()) : slider("Beats a minute", click.bpm, 40, 208, 0.5, (v) => String(v), (v) => { click.setBpm(v); store.set("clickBpm", v); work.update(); }),
-      ...clickControls(click, own ? work.piece.meter : click.meter, (m) => { if (own) { work.piece.meter = m; return work.did("beats in a bar"); } click.setMeter(m); store.set("clickMeter", m); work.refresh(); }, !bar.idea && (own || click.mode === "set") ? () => work.keepTime() : null),
+      ...clickControls(click, own ? work.piece.meter : click.meter, (m) => { if (own) { work.piece.meter = m; if (!pieces.has(work.piece)) { click.setMeter(m); store.set("clickMeter", m); } return work.did("beats in a bar"); } click.setMeter(m); store.set("clickMeter", m); work.refresh(); }, !bar.idea && !own && click.mode === "set" ? () => work.keepTime() : null),
       h("p", {}, "To play along to. It's never recorded, and what you play to it knows its tempo."),
-      ...(click.running || bar.working ? [h("h3", {}, "Quantize what I play"), quantizeControls(ideas.input, (q) => { ideas.setInput(q); if (bar.whole) bar.round(); }), h("p", {}, "What you play to the metronome, or over a piece, is drawn to the beat as it's caught. It can be changed afterwards.")] : []),
+      ...(click.running || bar.working || own ? [h("h3", {}, "Quantize what I play"), quantizeControls(ideas.input, (q) => { ideas.setInput(q); if (bar.whole) bar.round(); }), h("p", {}, "What you play to the metronome, or over a piece, is drawn to the beat as it's caught. It can be changed afterwards.")] : []),
       h("h3", {}, "Pianos and rooms"), h("div", { className: "choices" }, FEATURED.map((f) => all.find((p) => p.id === f)).filter(Boolean).map(pick)),
       h("h3", {}, "Stranger"), h("div", { className: "choices" }, all.filter((p) => !FEATURED.includes(p.id)).map(pick))];
   },
@@ -328,7 +330,7 @@ const PANELS = {
     };
     const looped = ideas.list.filter((i) => i.piece);
     const line = (p) => { const away = h("button", { type: "button", className: "small quiet", "aria-label": `Let go of ${p.name}`, onclick: () => { if (away.dataset.sure) { if (work.piece === p) work.hide(); pieces.remove(p); } else { away.dataset.sure = 1; away.textContent = "Really?"; } } }, "Let go"), n = p.placed.length, w = p.aside.length; return h("div", { className: "shelf" }, h("button", { type: "button", className: "open", onclick: () => openPiece(p) }, h("b", {}, p.name), h("span", {}, [n && `${n} ${n === 1 ? "idea" : "ideas"} on its tracks`, w && `${w} kept with it`].filter(Boolean).join(" · "))), away); };
-    return [h("div", { className: "setting" }, h("h2", {}, "Pieces"), h("button", { type: "button", className: "small", onclick: () => openPiece(pieces.fresh()) }, "New piece"), h("button", { type: "button", className: "small", title: "A MIDI file, or a piece's zip or files. You can also drop them, or its whole folder, on the picture", onclick: () => picker.click() }, "Open…")), looped.length || pieces.list.length ? null : h("p", {}, "Put an idea on a track and that starts a piece. It waits here when you're done."), ...pieces.list.map(line), ...(looped.length ? [h("h3", {}, "Looped pieces, from before"), ...looped.map(row)] : [])];
+    return [h("div", { className: "setting" }, h("h2", {}, "Pieces"), h("button", { type: "button", className: "small", onclick: blank }, "New piece"), h("button", { type: "button", className: "small", title: "A MIDI file, or a piece's zip or files. You can also drop them, or its whole folder, on the picture", onclick: () => picker.click() }, "Open…")), looped.length || pieces.list.length ? null : h("p", {}, "Put an idea on a track and that starts a piece. It waits here when you're done."), ...pieces.list.map(line), ...(looped.length ? [h("h3", {}, "Looped pieces, from before"), ...looped.map(row)] : [])];
   },
   setup: () => {
     const m = input.midi, words = { on: `Playing: ${m.names.join(", ")}`, none: "No MIDI keyboard found. Plug one in and it will connect by itself.", blocked: "MIDI was blocked. Allow it for this page in the browser's site settings, then reload.", unsupported: "This browser has no MIDI. Chrome, Edge and Firefox do.", off: "Not connected yet." };

@@ -134,3 +134,8 @@ test("the metronome's bar goes with a phrase, even if it's turned off before the
   const i = go(null); assert.equal(i.meter, 3); assert.equal(i.onBar, true); assert.deepEqual(i.given.slice(0, 2), [0, 0.5]);
   assert.ok(go({ bpm: 120, at: 13.01, meter: 3 }).given); assert.equal(go({ bpm: 120, at: 10.5, meter: 3 }).given, undefined, "started again somewhere else"); assert.equal(go({ bpm: 121, at: 10, meter: 3 }).given, undefined);
 });
+
+test("only a metronome that followed the player says an idea's own timing counts", () => {
+  const phrase = (beats, click = null) => ({ start: 10, end: 13, before: [], sound: { name: "C5" }, click, beats, events: [[10, [0x90, 60, 80]], [10.5, [0x80, 60, 0]], [13, [0x90, 62, 80]]] }), of = (p) => ideaFrom([p], p).followed;
+  assert.equal(of(phrase({ beats: [10, 10.6, 11.3, 12, 12.6], meter: 4, follow: true })), true); assert.equal(of(phrase({ beats: [10, 10.6, 11.3, 12, 12.6], meter: 4, follow: false })), undefined); assert.equal(of(phrase(null, { bpm: 90, at: 10, meter: 4 })), undefined); assert.equal(of(phrase(null)), undefined);
+});

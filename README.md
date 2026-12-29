@@ -23,7 +23,7 @@ It opens for playing. **Everything you play is kept by itself**, an idea each ti
 
 - **Click one to hear it**, or press Space for the latest. × removes it, and Ctrl Z brings it back.
 - **Start a piece** puts it on track 1 of a new one. Enter, or a key or pedal you've chosen in Setup, does that with the latest.
-- **Blank piece** gives you four empty tracks.
+- **Blank piece** gives you four empty tracks, the first ready to record on with the piano you've chosen.
 
 ## A piece
 
@@ -34,7 +34,7 @@ Four tracks, each a piano roll with one instrument, mute, solo and volume. It sa
 - Recording over something on the same track adds to it. Round a loop, each time adds to the last. Ctrl Z takes the last one out.
 - With a track armed, you hear its instrument.
 - **C makes a track the conductor**: the tempo bends as that track was played, and the others go along, beat for beat. Only one conducts, so pressing it on another takes over. Press it again, or type a tempo, for one steady tempo.
-  An idea that starts a piece conducts if you played it freely. What you record on that track later goes on setting the tempo, if the metronome's off and nothing else is sounding there.
+  An idea that starts a piece conducts if you played it to the metronome's **Follow me**. Any other goes at one steady tempo until you press C. What you record on that track later goes on setting the tempo, if the metronome's off and nothing else is sounding there.
 - **Ideas** opens everything you've played outside a piece, by session, newest first. Drag one to a track, or use the button under it. **Keep with piece** keeps it at the top for later. Double-click one to rename it.
   A session nothing was used from says **would clear** once it's over a day old and you've played more than once since. Nothing is cleared by itself yet.
 - **Click an idea** to choose it. Drag it along or to another track, or use the arrow keys. Dropped on another, they **merge**. Drag its edge to trim it. What you take off a track is kept with the piece, at the top of Ideas.
@@ -128,8 +128,8 @@ track of it, where you heard it, with the sound you used. Tracks share one displ
 give one its own. Playback has two pianos at most (each takes 350 MB), so a third different
 sound borrows the second's while you listen; the saved audio gives every track its own.
 
-**The metronome** (`click.js`) goes by what's playing back. With nothing playing it goes by itself, at the piece's tempo: it starts with
-the first note you play, which is beat one, and rests when you do. Under **Metronome** it can start right away instead.
+**The metronome** (`click.js`) goes with the tracks in a piece, and is silent when they are. Outside one it goes by itself: it starts with
+the first note you play, which is beat one, and rests when you do. Under **Sound** it can start right away instead.
 What's played to it knows its tempo. It never goes through the piano or into a file.
 
 It can also find the tempo from the playing (`listen.js`; Sound, under Metronome). It's silent at
