@@ -88,7 +88,7 @@ From top to bottom: the piece's name, tempo and Play; the bar numbers; the **cho
 
 **Scratch is beside them**, down the right. It isn't on the timeline, since what's in it has no place yet, and a list by date and session needs height, which four tracks above one another don't leave.
 
-- **All four tracks are always there**, empty or not. Nothing has to be added or set up.
+- **All four tracks are always there**, from the moment the app opens. One with nothing on it is only a line. **Done** closes a piece and opens a blank one.
 - **Putting the first idea on a track starts a piece**, and a new session with it. Until then there's no piece, only scratch.
 - **It saves itself** from then on, and names itself; renaming is easy and never asked for.
 - **While playing**, all of it goes away except thin colored lines over the scenery, as now.
@@ -105,7 +105,7 @@ what's in it, quick to hear and quick to tidy.
 - **There's no Keep.** Nothing needs saving from scratch; it's there already.
 - Played while a piece is playing, an idea **remembers its spot**, and says so ("at bar 5").
 - While a stretch loops, each time round is an idea of its own, with the same spot.
-- With the window closed, the round button, Enter and the key or pedal open it. Space hears what was just played.
+- It's there from the start, beside a blank piece. Space hears what was just played.
 
 **Names**
 
@@ -116,8 +116,8 @@ what's in it, quick to hear and quick to tidy.
 
 **What can be done with one**
 
-- **Hear it**: click it. That also shows its buttons. The arrow keys go to the next, so a session can be gone through quickly.
-- **Put it on a track**: drag it to the track and the place you want, or press **Add**. One that remembers its spot goes exactly there; another goes to the playhead. Enter, and a key or pedal of the person's choosing,
+- **Hear it**: click it. While it sounds there's a pause button on it, so it's clear what's heard and how to stop it. That also shows its buttons. The arrow keys go to the next, so a session can be gone through quickly.
+- **Put it on a track**: drag it to the track and the place you want, or use the button under it. One that remembers its spot goes exactly there; another goes to the playhead. Enter, and a key or pedal of the person's choosing,
   add what was just played.
 - **Remove it**: the × on it, or Delete. It goes at once, without a question, and Undo brings it back. Several can be chosen (Shift or Ctrl with a click) and removed together.
 - **Clear a session**: from its heading. That asks first.
