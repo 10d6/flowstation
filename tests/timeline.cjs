@@ -17,7 +17,7 @@ let browser, got0;
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, acceptDownloads: true }), errors = [];
   page.on("pageerror", (e) => { errors.push(e.message); console.error(e.stack); }); page.on("console", (m) => { if (m.type() === "error" && !/favicon/.test(m.text())) errors.push(m.text()); });
   await page.addInitScript(() => {
-    for (const [k, v] of [["detail", '"light"'], ["look", '"painted"'], ["windowOpen", "true"]]) if (!localStorage.getItem(`flowstation:${k}`)) localStorage.setItem(`flowstation:${k}`, v);
+    for (const [k, v] of [["detail", '"light"'], ["look", '"painted"']]) if (!localStorage.getItem(`flowstation:${k}`)) localStorage.setItem(`flowstation:${k}`, v);
     const port = { id: "test", name: "Test keyboard", state: "connected", onmidimessage: null };
     window.sendMidi = (...d) => port.onmidimessage({ data: new Uint8Array(d), timeStamp: performance.now() }); window.midiReady = () => !!port.onmidimessage;
     navigator.requestMIDIAccess = async () => ({ inputs: new Map([["test", port]]), onstatechange: null }); delete window.showDirectoryPicker;
@@ -183,10 +183,7 @@ let browser, got0;
   // The live page's own database is as it was: same version, same stores.
   assert.deepEqual(await W(() => new Promise((y) => { const r = indexedDB.open("flowstation"); r.onsuccess = () => y([r.result.version, [...r.result.objectStoreNames]]); })), [1, ["ideas", "kv"]]); step("the live page's storage is untouched");
 
-  // A looped piece, onto a timeline.
-  await W(() => { const f = window.flowstation; f.work.hide(); shelve("Riff", 120, [0, 1, 2, 3], 64); const { id, session, name, ...i } = f.scratch.list[0]; f.ideas.add(i, { name }); f.bar.show(i, { work: true }); }); await page.waitForFunction(() => window.flowstation.bar.loop); await page.getByRole("button", { name: "Tracks", exact: true }).click();
-  await page.waitForFunction(() => window.flowstation.work.piece?.name === "Riff"); assert.deepEqual(await W(() => window.flowstation.work.piece.region), { from: 0, to: 4, on: true }); await settled(); await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, "t9-looped.png") });
-  step("a looped piece opens on the tracks");
+  // In a short window. (Nothing's in the way of the tracks.)
   await page.setViewportSize({ width: 960, height: 320 }); await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, "t10-small.png") });
   got = await W(() => { const w = document.getElementById("work").getBoundingClientRect(), d = document.querySelector("#work .desk"), f = document.querySelector("#work .foot").getBoundingClientRect(); return [w.bottom <= innerHeight, f.bottom <= w.bottom + 1, d.scrollHeight > d.clientHeight]; }); assert.deepEqual(got, [true, true, true], "in a short window, the tracks scroll");
   assert.deepEqual(errors, []); step("no errors on the page");

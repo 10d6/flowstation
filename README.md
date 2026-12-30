@@ -42,30 +42,10 @@ Four tracks, each a piano roll with one instrument, mute, solo and volume. It sa
 - Drag along the bar numbers to choose a stretch to loop.
 - **Save** makes a file of it in a folder you choose once (or a zip in Downloads), and **Export** makes WAV and MIDI.
 
-## Looped pieces from before
+**Looped pieces from before there were tracks** are at the bottom of **Pieces**. One opens on four tracks as a piece of its own, going round as it did, with its takes as versions.
+The looped one stays stored as it was.
 
-Pieces made before there were tracks open in their own window, under **Pieces**, and go round until **Done**. New ones aren't made this way.
-Loop length, times round and how long each take lasts can all be changed.
-
-Play over it as often as you like: a new take begins each time, and the last real one is chosen.
-**Merge takes** makes one more from all of them. Notes that don't collide all go in; where two
-takes struck the same or a neighbouring key at nearly the same moment, the one closer to the beat
-stays. **New track** (the Keep button, key or pedal) makes the chosen take a track, and what you
-play next is another. A track keeps its other takes.
-
-Each track has a row: rename it, quantize it, silence it, choose another of its takes, or delete
-it. **+ New track** under them, or the Keep button, starts the next. **Save** keeps the piece to open
-here again, and **Export** makes WAV or MIDI from it.
-
-**My timing** follows the first track, the conductor: the others, the metronome and quantizing all
-go by the beat as it was played there. **Steady** has no conductor, only an even beat.
-
-**Quantize** a track from its row, or drag across its notes to choose an area. Grid, amount, swing,
-how close is close enough, and note ends can all be set, and changed later: the notes you played
-are kept. **Input quantize** does the same to each take as it's caught. Ctrl+Z undoes, Ctrl+Shift+Z
-redoes.
-
-If a pedal was already down when a take or an idea began, its MIDI starts with the pedal down.
+If a pedal was already down when an idea or a recording began, its MIDI starts with the pedal down.
 Setup can also make the pedals stay down until they're pressed again.
 
 ## How it works
@@ -77,12 +57,12 @@ Setup can also make the pedals stay down until they're pressed again.
 | `web/js/world/` | the lake, drawn two ways: painted (`lake.js`, `shaders.js`) and as a photograph (`photo.js`, `photo-shaders.js`). They share the weather (`moods.js`) and the willow and reeds (`plants.js`) |
 | `web/js/engine.js` | the instrument: live, and playing ideas back, in synthkit's AudioWorklet; rendered to audio in a worker (`web/engine/render.js`) only while saving |
 | `web/js/detail.js` | how richly to paint: four levels, or Auto |
-| `web/js/bar.js`, `strip.js` | the window for looped pieces from before |
 | `web/js/tempo.js` | the beat in free playing, and holding it steady (runs in `tempo-worker.js`) |
 | `web/js/timeline.js`, `pieces.js` | pieces: what they are, and playing, storing and exporting them |
 | `web/js/scratch.js`, `scratch-panel.js` | everything that's played, by session, and its list |
 | `web/js/workspace.js`, `roll.js` | the window for one, and its tracks |
-| `web/js/ideas.js`, `shelf.js`, `folder.js` | playing back, storing and saving ideas |
+| `web/js/ideas.js`, `shelf.js`, `folder.js` | hearing an idea, its tempo, opening files, and where things are stored |
+| `web/js/loop.js` | reading looped pieces from before |
 | `web/js/input.js`, `main.js` | the ways to play, the page |
 | `instruments/piano` | [10d6/piano](https://github.com/10d6/piano), pinned; its own synthkit supplies the build and the worklet |
 
@@ -109,23 +89,11 @@ The sun and moon can be to the side, behind you, behind cloud or ahead (Weather)
 Notes a second set the pace of the weather: play fast and the wind gets up and the
 clouds race.
 
-**Tempo** is worked out when an idea is kept: where each beat fell, which changes of
-tempo were meant (far enough, one way, and fast enough) and which were drift. An idea is
-saved as played, or Steady: drift taken out, meant changes and the feel between beats
-kept. The recording itself is never changed. The MIDI file carries the tempo either way,
-so notes land on the bar lines, and the file's name says the BPM.
-
-**The playback window** (`bar.js`, `strip.js`) is one line by default: the notes as light,
-brighter where more is sounding, clear where it's silent. Opened out it has the notes, the
-ends to trim, and how to hear it: My timing (the tempo bends to follow you), Steady (the
-notes move to fit it) or a file brought in to compare. Compare draws what was taken for
-drift and what for meant (`compare.js`). Played over, only the line stays. Playback has a
-second piano of its own, so playing over it can't cut its notes off.
-
-**Tracks in the older looped window**: play over an idea while it plays back, press Keep, and what you played is a
-track of it, where you heard it, with the sound you used. Tracks share one display until you
-give one its own. Playback has two pianos at most (each takes 350 MB), so a third different
-sound borrows the second's while you listen; the saved audio gives every track its own.
+**Tempo** is worked out when an idea goes in a piece: where each beat fell, which changes of
+tempo were meant (far enough, one way, and fast enough) and which were drift. On a track
+it's held to the piece's tempo, or conducts it. The feel between beats is
+kept either way, and the notes themselves are never changed. An exported MIDI file carries the tempo,
+so notes land on the bar lines.
 
 **The metronome** (`click.js`) goes with the tracks in a piece, and is silent when they are. With nothing on them, Play still goes along with the metronome. Outside a piece it goes by itself: it starts with
 the first note you play, which is beat one, and rests when you do. Under **Sound** it can start right away instead.
@@ -143,13 +111,11 @@ the player is slowing down; it was half-way and they aren't; a beat went by in s
 makes some likelier and others less so, and the best so far places the next click. It can only
 expect the next beat, never hear it, so in a sudden ritard its first clicks still come early.
 
-**A saved piece is a folder** (`piece.js`): the MIDI as played, the MIDI held steady, the WAV
-as it's being heard, and `piece.json`, which opens it here again just as it was. Drop the
-folder, its zip or any MIDI file on the picture, or use Open in Ideas. A MIDI file dropped
-while an idea is open is heard against it.
+**A saved piece is a folder**: `piece.json`, which opens it here again just as it was, and the WAV and MIDI
+if they were exported. Drop the folder, its zip or any MIDI file on the picture, or use Open under Pieces (`piece.js`).
 
-Space plays and pauses, Shift Space plays from the start, Enter records, Q swaps how it's
-heard, R is the metronome, the arrows move by a bar and open the window out.
+Space plays and pauses, Shift Space plays from the start, Enter records, Q is a track's own timing or a
+steady tempo, R is the metronome, and the arrows move by a bar.
 
 **Sleep**: after five minutes with nobody there (Setup) the scene dims, slows and stops,
 and nothing is painted until a note, a key or the mouse. The piano stays ready.

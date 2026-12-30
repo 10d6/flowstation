@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "../web/js/timeline.js";
-import { loopOf, piecesOf, wholePart, addTake, settle, Catcher } from "../web/js/loop.js";
+import { loopOf, piecesOf } from "../web/js/loop.js";
+import { wholePart, addTake, settle, Catcher } from "./looped.mjs";
 import { givenTempo } from "../web/js/tempo.js";
 import { History } from "../web/js/history.js";
 
