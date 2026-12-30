@@ -31,7 +31,7 @@ import { landing, played } from "./quantize.js";
 import { slice, snapEnd, snapStart, tracksOf } from "./phrases.js";
 import { givenTempo, steadyBeats } from "./tempo.js";
 import { loopOf, piecesOf } from "./loop.js";
-import { chordsEnd, goodChord, strikesOf } from "./chords.js";
+import { chordsEnd, goodChord, strikesOf, struckTogether } from "./chords.js";
 
 const isOn = (b) => (b[0] & 0xf0) === 0x90 && b[2] > 0, isOff = (b) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && !b[2]);
 const round = (t) => Math.round(t * 1e4) / 1e4;
@@ -88,7 +88,7 @@ function keyFor(events, sound) {
   return `${events.length} ${a} ${z} ${JSON.stringify(sound.patch)}`;
 }
 // The chord track's, one for each chord.
-export const chordClips = (piece, clock = clockOf(piece)) => (piece.chordTrack?.sound ? piece.chords || [] : []).map((c) => { const start = clock.at(c.at), events = strikesOf(c).map(([q, b]) => [round(clock.at(q) - start), b]), sound = piece.chordTrack.sound; return { id: c.id, part: "chords", start, seconds: events.at(-1)[0], events, sound, key: keyFor(events, sound) }; });
+export const chordClips = (piece, clock = clockOf(piece)) => (piece.chordTrack?.sound ? piece.chords || [] : []).map((c) => { const start = clock.at(c.at), events = strikesOf(c).map(([q, b]) => [round(clock.at(q) - start), b]), sound = struckTogether(piece.chordTrack.sound); return { id: c.id, part: "chords", start, seconds: events.at(-1)[0], events, sound, key: keyFor(events, sound) }; });
 // Everything that can be heard on its own volume.
 export const voicesOf = (piece) => [...piece.parts, ...(piece.chordTrack ? [piece.chordTrack] : [])];
 // Its notes, to be drawn: { q, e, n, v }, in beats from where it's placed.

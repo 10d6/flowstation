@@ -37,6 +37,10 @@ test("only one sounds at once: what's put over another trims it, or covers it", 
   const g = p.chords[1]; C.moveChord(p, g.id, 5.1); assert.deepEqual(where(p), [[0, 0, 3], [7, 5, 2], [5, 7, 1]]); C.sizeChord(p, g.id, "to", 9); assert.deepEqual(where(p), [[0, 0, 3], [7, 5, 4]]); C.sizeChord(p, g.id, "from", 8.9); assert.deepEqual(where(p)[1], [7, 8.5, 0.5], "never shorter than half a beat");
   C.moveChord(p, g.id, -3); assert.equal(p.chords[0].at, 0); C.swapChord(p, g.id, maj(2)); assert.equal(p.chords.find((c) => c.id === g.id).root, 2); C.dropChord(p, g.id); assert.ok(!p.chords.some((c) => c.id === g.id));
 });
+test("a chord's notes start together and hold, even on a sound that arpeggiates", () => {
+  const p = P(), sound = { name: "Arp", patch: { params: { "arp.on": 1, "space.room": 25 } } }; p.tempo = 120; p.chordTrack.sound = sound; C.putChord(p, { root: 0, notes: [0, 4, 7, 11, 14] }, 0, 4); const [c] = T.chordClips(p), at = (s) => new Set(c.events.filter(([, b]) => b[0] === s).map(([t]) => t));
+  assert.deepEqual([...at(0x90)], [0]); assert.equal(at(0x80).size, 1); assert.ok([...at(0x80)][0] > 1.95); assert.deepEqual(c.sound.patch.params, { "arp.on": 0, "space.room": 25 }); assert.equal(sound.patch.params["arp.on"], 1, "the sound itself isn't changed");
+});
 test("chords are heard on their own track, move along with bar 1, are undone, and are in the file", () => {
   const p = P(), h = new History(); p.tempo = 120; h.settle(p); p.chordTrack.sound = { name: "C5", patch: { a: 1 } }; C.putChord(p, maj(0), 0, 4); C.putChord(p, maj(5), 4, 4); h.note(p, "chords");
   const l = T.chordClips(p); assert.deepEqual(l.map((c) => [c.start, c.part]), [[0, "chords"], [2, "chords"]]); assert.equal(l[0].events.filter(([, b]) => b[0] === 0x90).length, 4); assert.ok(l[0].seconds < 2 && l[0].seconds > 1.9);

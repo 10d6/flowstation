@@ -181,6 +181,8 @@ work.ticked = () => { if (panel === "sound") show("sound"); };
 pieces.round = (p) => setTimeout(() => { if (tracker.current?.over?.play === p) tracker.split(now()); }, pieces.late * 1000);
 // Closed in the middle of something: that's stored too.
 addEventListener("pagehide", () => tracker.finish(tracker.lastEvent));
+// The piano as it is, for chords until another's chosen. (The list is by name, so it isn't the first.)
+work.plain = () => { const p = engine.info?.presets.find((x) => x.id === "init"); return p && { name: soundName(p), patch: p.patch }; };
 work.sounds = () => (engine.info?.presets || []).map((p) => ({ name: soundName(p), patch: p.patch }));
 tracker.over = () => (pieces.playing ? { play: pieces.playing } : null);
 
