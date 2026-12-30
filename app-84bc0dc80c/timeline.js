@@ -16,7 +16,6 @@
 //   conductor  { id, version, at, mine, even, bpm, after? } or null: the timing itself. It's kept here, so taking what
 //              gave it off the track changes nothing. bpm goes for before it, after for what comes after it
 //   region     { from, to, on }: the stretch that loops, if it's on
-//   looped     the id of the looped piece it was made from, if it was one from before
 //   moved      by how many beats everything has moved along, for finding where something was played
 // (Pieces from before there was a tempo have none: steady, they go by the conductor's evened beats.)
 // A version is what was played and how its own beats fell. It's never changed:

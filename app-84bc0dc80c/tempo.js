@@ -180,6 +180,17 @@ export function givenTempo(beats, from, to, times = 1, bar = 0) {
   return whole(all, { sure: true });
 }
 
+// In words, for the window. at(beat) gives the time to show.
+export function changes(tempo, at) {
+  const last = tempo.beats.length - 1, out = [];
+  for (const p of tempo.parts) {
+    const by = p.kind === "slower" ? "slows" : p.kind === "faster" ? "speeds up" : p.kind === "hold" ? "holds" : null;
+    if (!by) continue;
+    const ends = p.to >= last - 1;
+    out.push(ends ? `${by} at the end` : `${by}${p.kind === "hold" ? "" : ` to ${Math.round(p.bpm[1])}`} at ${at(tempo.beats[p.from])}`);
+  }
+  return out.length > 2 ? [out[0], `${out.length - 1} more changes`] : out;
+}
 
 // The beats as they'd fall with the drift taken out: steady stretches at one
 // tempo, meant changes smooth from one to the next, holds as long as they were.
@@ -200,4 +211,10 @@ export function between(from, to) {
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (from[m] <= t) lo = m; else hi = m - 1; }
     return to[lo] + ((t - from[lo]) / (from[lo + 1] - from[lo])) * (to[lo + 1] - to[lo]);
   };
+}
+// A slice (from phrases.js) made ready to save: moved to begin on a beat, held
+// steady or as it was played. beats are its own, for the MIDI file's tempo.
+export function onBeats(part, tempo, steady) {
+  const to = steady ? steadyBeats(tempo) : tempo.beats, move = steady ? between(tempo.beats, to) : (t) => t, zero = to[0];
+  return { ...part, events: part.events.map(([t, b]) => [Math.max(0, move(t) - zero), b]), seconds: move(part.seconds) - zero, beats: to.map((t) => t - to[0]) };
 }
