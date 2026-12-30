@@ -25,7 +25,7 @@ export class Chords {
   }
   get piece() { return this.work.piece; }
   // Another piece.
-  fresh() { this.shown.forEach((s) => s.el.remove()); this.shown.clear(); this.chosen = this.spot = this.long = this.tried = this.run = null; this.before = undefined; this.open = false; this.finder.hidden = true; }
+  fresh() { this.shown.forEach((s) => s.el.remove()); this.shown.clear(); this.chosen = this.spot = this.long = this.tried = this.run = null; this.open = false; this.finder.hidden = true; }
   show(on) {
     this.open = on; this.finder.hidden = !on; if (on) { if (!this.spot || this.work.chosen) this.spot = this.start(); this.work.desk.scrollTop = 0; } else { this.tried = null; if (this.trying) this.work.pieces.stop(); }
     this.refresh(); this.work.tools();
@@ -75,12 +75,12 @@ export class Chords {
   hear(chord) {
     const w = this.work, P = w.pieces, on = same(this.trying, chord); if (w.rec) return P.say("Stop recording first", 3000);
     if (on) return P.stop();
-    const t = this.target; this.tried = chord; this.ready(); this.before ??= w.at;
+    const t = this.target; this.tried = chord; this.ready();
     if (!P.play(Math.max(Math.min(0, P.plan.from), t.at - 2), { until: t.at + t.length, chord: { ...chord, at: t.at, length: t.length } })) P.say("The piano isn't ready yet");
     this.refresh();
   }
-  // Playing changed. After one was tried, the playhead goes back to where it was.
-  update() { const w = this.work, P = w.pieces; if (this.before !== undefined && !this.trying) { const at = this.before; this.before = undefined; if (!P.playing && !P.waiting) { w.at = at; w.follow(); } } this.lights(); this.marks(); }
+  // Playing changed.
+  update() { const w = this.work, P = w.pieces; this.lights(); this.marks(); }
   place(chord = this.tried, o = null) {
     const p = this.piece, w = this.work, t = o || this.target; if (!chord) return; if (this.trying) w.pieces.stop();
     // Chords go at a steady tempo, so from here on there is one.

@@ -92,6 +92,11 @@ export class Roll {
     const m = this.piece?.meter || 4, b = Math.max(m * 6, ...(this.piece?.chords || []).map((c) => c.at + c.length), ...[...this.shown.values()].map((s) => s.to + s.e)), from = -m / 2, to = Math.ceil(b / m + 0.6) * m;
     this.to.ppb = Math.max(1.5, Math.min(60, this.wide / (to - from))); this.to.left = from; if (now) Object.assign(this.view, this.to); this.dirty = true;
   }
+  // Zooms out, if it takes that for a stretch to be in sight to its end. What's at the left stays there, unless it begins before that.
+  reach(from, to) {
+    const m = this.piece.meter / 2, left = from < this.to.left ? from - m : this.to.left, need = to + m - left; if (left === this.to.left && to <= left + this.wide / this.to.ppb) return;
+    this.to.ppb = Math.max(1.5, Math.min(this.to.ppb, this.wide / need)); this.to.left = Math.max(left, Math.min(from - m, to + m - this.wide / this.to.ppb)); this.dirty = true;
+  }
   // Keeps the playhead in sight while it moves.
   follow(q) { const l = this.to.left, w = this.wide / this.to.ppb; if (!this.busy && (q > l + w * 0.92 || q < l)) { this.to.left = q - w * 0.12; this.dirty = true; } }
   setHead(q) { this.at = q; const t = `translateX(${this.x(q)}px)`; for (const el of [this.head, this.mark2, this.also]) if (el) el.style.transform = t; }

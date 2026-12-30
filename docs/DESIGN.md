@@ -101,6 +101,7 @@ From top to bottom: the piece's name, tempo and Play; the bar numbers; the **cho
 
 - **Arm a track, press Record.** One track at a time. The armed track's instrument is what's heard while playing.
 - A bar is counted in, which can be turned off. On an empty piece with the metronome off there's none: it begins at once, in the player's own time.
+- **Playing and recording begin at bar 1, or at the start of the loop**, unless the playhead's been put somewhere by clicking the bar numbers. The playhead goes back there when it stops, so it always shows where the next will begin. Home, the loop and pasting put it back to the beginning. *(Asked for by the owner.)*
 - The metronome goes only with the tracks, when they play or are recorded to.
 - From Record to Stop is one idea, whatever pauses are in it. The playhead goes back to where it began.
 - **On top of something it merges**, and round a loop each time adds to the last. Undo takes out the last one. How to handle notes that overlap is for later.
@@ -282,7 +283,7 @@ Versions aren't in the mockup yet: mock them up first. Copying is familiar enoug
 
 - **An idea or a chord** that's chosen, or else **the bars that loop**: every track, and the chords. A copied melody goes alone: the chords under it stay where they are.
 - **The usual keys.** Ctrl C, X and V, and Ctrl D for another right after it, which can be pressed again. Or drag it with Alt held. There are buttons for Duplicate, and for Copy and Paste where a mouse or a finger needs them.
-- **Paste goes to the playhead**, which then moves on, so pasting again follows. An idea goes on the track it's from, or one that's been chosen since.
+- **Paste goes where the playhead's been put by hand**, or else right after what was copied, and pasting again follows on. If that's out of sight, the view zooms out until it isn't. An idea goes on the track it's from, or one that's been chosen since.
 - **It keeps its place in the bar.** Something longer than half a bar follows by whole bars. An idea that's partly in the bars is copied as far as it is, and what's past its ends is still there.
 - **On top of something, ideas merge and chords replace**, as when they're dropped. A last note that only rings on isn't on top of what follows it.
 - **Copies never change when the original does**, nor the other way round. A copy keeps its transformations, which can then be changed on their own.
