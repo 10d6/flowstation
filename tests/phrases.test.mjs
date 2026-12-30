@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Tracker, slice, snapStart, snapEnd, keyOf, guessKey, ideaFrom } from "../web/js/phrases.js";
+import { Tracker, slice, snapStart, snapEnd, guessKey, ideaFrom } from "../web/js/phrases.js";
 import { midiFile, wavFile } from "../web/js/files.js";
 
 const play = (tr, t, notes, len = 0.4, gap = 0.5) => { for (const n of notes) { tr.midi(t, [0x90, n, 80]); tr.midi(t + len, [0x80, n, 64]); t += gap; } return t; };

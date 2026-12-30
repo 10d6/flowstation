@@ -181,6 +181,8 @@ work.ticked = () => { if (panel === "sound") show("sound"); };
 pieces.round = (p) => setTimeout(() => { if (tracker.current?.over?.play === p) tracker.split(now()); }, pieces.late * 1000);
 // Closed in the middle of something: that's stored too.
 addEventListener("pagehide", () => tracker.finish(tracker.lastEvent));
+// The piano as it is, for chords until another's chosen. (The list is by name, so it isn't the first.)
+work.plain = () => { const p = engine.info?.presets.find((x) => x.id === "init"); return p && { name: soundName(p), patch: p.patch }; };
 work.sounds = () => (engine.info?.presets || []).map((p) => ({ name: soundName(p), patch: p.patch }));
 tracker.over = () => (pieces.playing ? { play: pieces.playing } : null);
 
@@ -351,18 +353,19 @@ function workKey(e, k, at) {
   else if (row && at && (k === "Delete" || k === "Backspace")) { e.preventDefault(); work.panel.remove(); }
   else if (k === "KeyQ" && !e.repeat) work.steady(!work.piece.steady);
   else if (k === "KeyR" && !e.repeat) work.tick();
+  else if (k === "KeyH" && !e.repeat) work.chords.show(!work.chords.open);
   else if (at && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); const d = k === "ArrowLeft" ? -1 : 1; if (!work.nudge(d * (e.shiftKey ? work.piece.meter : 1))) work.skip(d); }
   else if (at && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); work.climb(k === "ArrowUp" ? -1 : 1); }
   else if (at && (k === "Delete" || k === "Backspace")) { e.preventDefault(); work.remove(); }
 }
-const taken = (t) => t.matches?.("input:not([type=range]):not([type=checkbox]), textarea, select, summary, a, button:not([role=slider], .idea, .take)");
+const taken = (t) => t.matches?.("input:not([type=range]):not([type=checkbox]), textarea, select, summary, a, button:not([role=slider], .idea, .take, .chord, .sel)");
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (panel) show(null); else if (work.pop) work.float(); else if (work.panel.chosen.size) { ideas.stop(); work.panel.choose(null); } else if (work.chosen) work.roll.pick(null); else if (work.piece && work.track) work.choose(null); else if (work.piece) { if (work.wide) work.aim(false); } else ideas.stop(); return; }
+  if (e.key === "Escape") { if (panel) show(null); else if (work.pop) work.float(); else if (work.panel.chosen.size) { ideas.stop(); work.panel.choose(null); } else if (work.piece && work.chords.clear()) { /* let go of a chord */ } else if (work.chosen) work.roll.pick(null); else if (work.piece && work.track) work.choose(null); else if (work.piece) { if (work.wide) work.aim(false); } else ideas.stop(); return; }
   const z = e.key.toLowerCase();
   if (open && (e.ctrlKey || e.metaKey) && !e.altKey && (z === "z" || z === "y") && !e.target.matches?.("input:not([type=range]):not([type=checkbox]), textarea")) { e.preventDefault(); return back(z === "y" || e.shiftKey ? "redo" : "undo"); }
   if (!open || e.ctrlKey || e.metaKey || e.altKey || taken(e.target)) return;
   const at = e.target === body, k = e.code;
-  if (work.piece) return workKey(e, k, at || e.target.matches?.(".idea, .take"));
+  if (work.piece) return workKey(e, k, at || e.target.matches?.(".idea, .take, .chord, .sel"));
   // Nothing's open: hear what was just played.
   if (k === "Space") { e.preventDefault(); if (e.repeat) return; if (ideas.playing) return ideas.stop(); show(null); recent.hear(); }
   else if (k === "KeyR" && !e.repeat) work.tick();

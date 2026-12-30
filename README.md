@@ -6,7 +6,7 @@ and it's yours as audio, MIDI and the piano's preset.
 
 It's for the first two parts of making music: **finding ideas**, and **developing** them
 into something longer and fuller. Polishing is for another DAW, from what you export.
-Pieces can be put together on four tracks. What comes next (a chord track, copies, transformations and sections)
+Pieces can be put together on four tracks. What comes next (copies, transformations and sections)
 is designed but not built yet:
 **[docs/DESIGN.md](docs/DESIGN.md)**.
 
@@ -33,6 +33,9 @@ Four tracks, each a piano roll with one instrument, mute, solo and volume. It sa
   **In a piece, only what you record is kept.**
 - Recording over something on the same track adds to it. Round a loop, each time adds to the last. Ctrl Z takes the last one out.
 - With a track armed, you hear its instrument.
+- **Chords** go in a lane above the tracks. Click **Chords** (or press H) for the map: across are the chords of the key, and up is how full they are. The line under each is how much of what's in that bar it holds, and the ones
+  that fit best are listed with the reason. Tap one to hear it with the bar, then **Place** it, double-click it, or drag it to the lane. The dashed outline is where the next one goes. It and the chords are dragged to move them, or by their edges to change how long they are; click the lane to send it to another bar. Chords are held, or sound every bar, half bar or quarter note.
+- **The key** is guessed from the notes, with a question mark until you set it. It never changes a note.
 - **C makes a track the conductor**: the tempo bends as that track was played, and the others go along, beat for beat. Only one conducts, so pressing it on another takes over. Press it again, or type a tempo, for one steady tempo.
   An idea that starts a piece conducts if you played it to the metronome's **Follow me**. Any other goes at one steady tempo until you press C. What you record on that track later goes on setting the tempo, if the metronome's off and nothing else is sounding there.
 - **Ideas** opens everything you've played outside a piece, by session, newest first. Drag one to a track, or use the button under it. Double-click one to rename it. Nothing is cleared unless you clear it.
@@ -58,6 +61,7 @@ Setup can also make the pedals stay down until they're pressed again.
 | `web/js/engine.js` | the instrument: live, and playing ideas back, in synthkit's AudioWorklet; rendered to audio in a worker (`web/engine/render.js`) only while saving |
 | `web/js/detail.js` | how richly to paint: four levels, or Auto |
 | `web/js/tempo.js` | the beat in free playing, and holding it steady (runs in `tempo-worker.js`) |
+| `web/js/chords.js`, `chord-panel.js` | keys and chords: naming them and how well they fit, and their lane and map |
 | `web/js/timeline.js`, `pieces.js` | pieces: what they are, and playing, storing and exporting them |
 | `web/js/scratch.js`, `scratch-panel.js` | everything that's played, by session, and its list |
 | `web/js/workspace.js`, `roll.js` | the window for one, and its tracks |
