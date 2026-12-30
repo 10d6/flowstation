@@ -29,7 +29,7 @@ export class Workspace {
     this.roll.tall = store.get("trackHeight", 72);
     this.panel = new ScratchPanel({
       scratch, ideas, say: (t) => pieces.say(t, 4000), piece: () => this.piece, pieceName: (p) => pieces.list.find((x) => x.id === p.id)?.name, stopPiece: () => { if (pieces.playing || pieces.waiting) this.toggle(); },
-      where: (i) => this.where(i), put: (i, o) => this.bring(i, o || undefined), asPiece: (i) => this.asPiece(i), onTrack: (i) => this.isOn(i), aim: (e) => this.roll.aim(e), picked: () => { this.roll.pick(null); },
+      where: (i) => this.where(i), put: (i, o) => this.bring(i, o || undefined), onTrack: (i) => this.isOn(i), aim: (e) => this.roll.aim(e), picked: () => { this.roll.pick(null); },
       kept: () => this.kept(), putKept: (i, o) => this.put((at) => bringBack(this.piece, i.item, at.at, at), o || this.spot(), i.name), dropKept: (i) => { letGo(this.piece, i.item); this.did(`letting go of ${i.name}`); },
     });
   }
@@ -147,7 +147,7 @@ export class Workspace {
   // or takes that had no track to go on.
   kept() { return this.piece.aside.map((x) => { const v = heard(x); let i = this.kepts.get(v); if (!i) this.kepts.set(v, (i = { ...v, id: x.id, item: x.id, layers: undefined, starts: [v.from], given: undefined })); i.from = v.from; i.to = v.to; return i; }); }
   // The track an idea in scratch is on, or another piece's sign that it was used.
-  isOn(i) { const p = this.piece, on = p.placed.find((x) => x.versions.some((v) => v.source && v.source === i.id)); return on ? nameOf(p, p.parts.find((x) => x.id === on.part)) : i.used && !p.aside.some((x) => x.versions.some((v) => v.source === i.id)) && this.pieces.list.some((q) => q !== p && [...q.placed, ...q.aside].some((x) => x.versions.some((v) => v.source === i.id))) ? "another piece" : null; }
+  isOn(i) { const p = this.piece, on = p.placed.find((x) => x.versions.some((v) => v.source && v.source === i.id)); return on ? nameOf(p, p.parts.find((x) => x.id === on.part)) : !p.aside.some((x) => x.versions.some((v) => v.source === i.id)) && this.pieces.list.some((q) => q !== p && [...q.placed, ...q.aside].some((x) => x.versions.some((v) => v.source === i.id))) ? "another piece" : null; }
   spot() { return { at: Math.max(0, Math.round(this.at)), part: this.track }; }
   where(i) {
     const p = this.piece, { at } = this.spot(), m = p.meter, to = p.parts.find((x) => x.id === this.track) || emptyTrack(p), beat = ((at % m) + m) % m;
@@ -167,7 +167,7 @@ export class Workspace {
   async bring(idea, o) {
     const p = this.piece, tempo = await this.ideas.tempo(idea), list = versionsOf(idea, tempo, idea.name); if (this.piece !== p) return null;
     const r = this.put((at) => { let first = null; for (const [k, v] of list.entries()) { const i = itemOf([v]), x = place(p, i, at.at, k ? {} : { lead: !!idea.followed, ...at }); if (!x && !k) return null; if (!x) p.aside.push(i); first ??= x; } return first; }, o, idea.name);
-    if (r) this.scratch.use(idea); this.panel.update(); return r;
+    this.panel.update(); return r;
   }
 
   // ---- playing it -----------------------------------------------------------------------
