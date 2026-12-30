@@ -65,7 +65,7 @@ export class Pieces {
     const want = new Set(clips.map((c) => c.key)); for (const k of this.clips.keys()) if (!want.has(k)) this.clips.delete(k);
     this.levels(); this.render();
     if (!p) return;
-    if (!clips.length && !p.record) return this.stop();
+    if (!clips.length && !p.record && !p.open) return this.stop();
     const r = piece.region?.on ? piece.region : null, q = r && was >= r.to ? r.from : was, now = this.engine.ctx.currentTime;
     // Everything before the change is a stretch of its own, for placing what was played over it.
     p.base = now - clock.at(q); p.region = r; for (const x of p.passes.splice(1)) for (const s of x.on.values()) this.fade(s, now); p.passes[0].base = p.base; if (counting) { p.passes[0].from += by; p.click += by; p.clickBase = p.base; this.mark(p, p.base, p.passes[0].from); } else { p.passes[0].from = q; this.mark(p, p.base, q); this.pointers(p, q); } this.sound();
@@ -96,20 +96,20 @@ export class Pieces {
 
   // ---- playing ------------------------------------------------------------------
   // from: a beat. It starts as soon as what's there is ready. count: to record, with that many beats counted in first;
-  // then it goes on past the end, until it's stopped.
+  // then it goes on past the end, until it's stopped. With nothing on the tracks it does that too, to hear the metronome.
   play(from, { count = null } = {}) {
-    const piece = this.work, plan = this.plan, e = this.engine; const record = count !== null; if (!piece || !plan || (!plan.clips.length && !record) || !e.running) return false;
+    const piece = this.work, plan = this.plan, e = this.engine; const record = count !== null; if (!piece || !plan || !e.running) return false;
     this.stop(true); this.ideas.stop(); this.quiet();
     if (this.click.running) this.click.stop();
     const r = piece.region?.on ? piece.region : null;
-    if (r && (from < r.from || from >= r.to - 0.01)) from = r.from; else if (!record && from >= plan.to - 0.01) from = Math.min(0, plan.from);
+    if (r && (from < r.from || from >= r.to - 0.01)) from = r.from; else if (!record && plan.clips.length && from >= plan.to - 0.01) from = Math.min(0, plan.from);
     this.failed = false; this.waiting = { from, count, record }; this.render(); this.begin(); this.changed(); return true;
   }
   begin() {
     const w = this.waiting; if (!w || this.playing) return;
     if (!this.ready(w.from) && !this.failed) return;
     this.waiting = null;
-    const c = this.engine.ctx, piece = this.work, clock = this.plan.clock, base = c.currentTime + 0.06 - clock.at(w.from - (w.count || 0)), p = (this.playing = { piece, record: w.record, count: w.count || 0, started: w.from, base, region: piece.region?.on ? piece.region : null, passes: [{ base, from: w.from, on: new Map() }], trail: [], off: page() - c.currentTime });
+    const c = this.engine.ctx, piece = this.work, clock = this.plan.clock, base = c.currentTime + 0.06 - clock.at(w.from - (w.count || 0)), p = (this.playing = { piece, record: w.record, open: !this.plan.clips.length, count: w.count || 0, started: w.from, base, region: piece.region?.on ? piece.region : null, passes: [{ base, from: w.from, on: new Map() }], trail: [], off: page() - c.currentTime });
     this.mark(p, base, w.from); this.pointers(p, w.from); if (w.count) p.click = Math.ceil(w.from - w.count - 0.02); this.sound(); if (w.record) this.begun?.(p);
     this.engine.ticking("pieces", () => this.tick()); this.changed();
   }
@@ -175,7 +175,7 @@ export class Pieces {
       if ((this.ideas.clicking || (p.record && p.click < p.started - 0.01 && at < p.base + clock.at(p.started) - 0.01)) && at > now - 0.05) this.click.hit(at - now, ((p.click % p.piece.meter) + p.piece.meter) % p.piece.meter === 0);
       p.click++;
     }
-    if (!p.region && !p.record && now - p.base >= clock.at(this.plan.to) + 0.05) this.stop(false, true);
+    if (!p.region && !p.record && !p.open && now - p.base >= clock.at(this.plan.to) + 0.05) this.stop(false, true);
   }
   // ended: it ran out, and its last notes ring.
   stop(quiet = false, ended = false) {

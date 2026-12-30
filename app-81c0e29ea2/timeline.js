@@ -16,6 +16,7 @@
 //   conductor  { id, version, at, mine, even, bpm, after? } or null: the timing itself. It's kept here, so taking what
 //              gave it off the track changes nothing. bpm goes for before it, after for what comes after it
 //   region     { from, to, on }: the stretch that loops, if it's on
+//   looped     the id of the looped piece it was made from, if it was one from before
 //   moved      by how many beats everything has moved along, for finding where something was played
 // (Pieces from before there was a tempo have none: steady, they go by the conductor's evened beats.)
 // A version is what was played and how its own beats fell. It's never changed:
@@ -277,8 +278,8 @@ export function trim(piece, id, end, q) {
   v[end] = to; follow(piece); return true;
 }
 export function recount(piece, id, by) { const v = heard(piece.placed.find((x) => x.id === id)), t = (v.times || 1) * by; if (t > 2 || t < 0.5) return false; v.times = t; follow(piece); return true; }
-// Off its track, but still the piece's.
-export function setAside(piece, id) { const k = piece.placed.findIndex((x) => x.id === id); if (k < 0) return null; const [i] = piece.placed.splice(k, 1); piece.aside.unshift(i); follow(piece); return i; }
+// Off its track, and gone but for undoing. (One brought in from scratch is still there.)
+export function takeAway(piece, id) { const k = piece.placed.findIndex((x) => x.id === id); if (k < 0) return null; const [i] = piece.placed.splice(k, 1); follow(piece); return i; }
 export function bringBack(piece, id, at, how) { const k = piece.aside.findIndex((x) => x.id === id); if (k < 0) return null; const r = place(piece, piece.aside[k], at, how); if (r) piece.aside.splice(k, 1); return r; }
 export function letGo(piece, id) { const n = piece.aside.length; piece.aside = piece.aside.filter((x) => x.id !== id); return piece.aside.length < n; }
 export function pick(piece, id, by) { const i = piece.placed.find((x) => x.id === id), n = i.versions.length, k = i.versions.indexOf(heard(i)); i.pick = i.versions[(k + by + n) % n].id; follow(piece); return heard(i); }
