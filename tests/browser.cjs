@@ -227,7 +227,7 @@ const step = (s) => console.log("·", s);
   await page.getByLabel("Name of Yamaha C5 2").fill("Melody"); await page.keyboard.press("Enter");
   assert.equal(await page.evaluate(() => window.flowstation.bar.idea.layers[0].name), "Melody");
   await page.evaluate(() => { const b = window.flowstation.bar; b.idea.loop.times = 4; delete b.idea.loop.auto; b.ideas.touch(b.idea, "x"); b.tracks(); b.round(); });
-  const lane = await page.locator("#bar .line .lane").first().boundingBox(), px = (t) => lane.x + 14 + ((lane.width - 28) * t) / 16;
+  /* in one go: it's drawn again when the sound is ready */ const lane = await page.evaluate(() => { const { x, y, width, height } = document.querySelector("#bar .line .lane").getBoundingClientRect(); return { x, y, width, height }; }), px = (t) => lane.x + 14 + ((lane.width - 28) * t) / 16;
   await page.mouse.move(px(0.3), lane.y + 20); await page.mouse.down(); await page.mouse.move(px(1.2), lane.y + 20, { steps: 4 }); await page.mouse.up();
   assert.ok(await page.locator(".pop").getByText(/Quantize Melody, part of bar 1/).isVisible()); await page.locator(".pop").getByRole("button", { name: "1/4", exact: true }).click();
   const drawn = await page.evaluate(() => { const b = window.flowstation.bar, l = b.idea.layers[0], z = b.loop.zero, [r] = l.quant; const at = b.notes(b.all[1]).map((n) => n.t).filter((t) => t < 2); return { quant: [r.grid, r.from - z, r.to - z], at, raw: l.events.filter(([, x]) => x[0] === 0x90).map(([t]) => t - z), take: l.takes.find((x) => x.id === l.pick).quant?.length }; });

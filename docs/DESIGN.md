@@ -130,8 +130,6 @@ what's in it, quick to hear and quick to tidy.
 - **Put it on a track**: drag it to the track and the place you want, or use the button under it. It goes to the playhead.
 - **Remove it**: the × on it, or Delete. It goes at once, without a question, and Undo brings it back. Several can be chosen (Shift or Ctrl with a click) and removed together.
 - **Clear a session**: from its heading. That asks first.
-- **Save it as a piece** for later, without starting work on it.
-- **Keep it with the piece**: for alternates, and things whose use isn't known yet. They're in a group of their own at the top of scratch while that piece is open.
 
 Putting an idea on a track makes a copy, which has no more to do with the one in scratch. Removing it from scratch never touches what's on a track, nor the other way round. An idea that's on a track says so, so it's clear what's been used.
 
@@ -142,13 +140,10 @@ the app asks for a track to be chosen. Add never covers something; only dropping
 
 Scratch is a list of sessions by date, newest first, each with its ideas by date, newest first.
 
-- A session begins when the app is opened, when a piece is started, and when a piece is opened or closed. One with nothing played in it isn't listed.
-- Its heading is its date and time, and the piece that was open if there was one: **Dec 28, 3:41pm · Piece 2**. Hovering shows the whole date, with the year.
+- A session begins when the app is opened, and when a piece is closed. One with nothing played in it isn't listed.
+- Its heading is its date and time: **Dec 28, 3:41pm**. Hovering shows the whole date, with the year.
 - The sessions since the app was opened are open; earlier ones are closed up to their headings, and open with a click. All of them can be reached whatever piece is open.
-- **Unused sessions are cleared in time.** One goes when nothing in it was used, more than a day has passed since it was recorded, *and* the app has been used
-  more than once since. Opening the page without playing doesn't count as using it.
-- Adding an idea to a piece, keeping it with one, saving it as one, renaming it and exporting it all count as using it, and keep its whole session.
-- Never silently: a session's heading says when it will be cleared. Ideas kept before sessions existed are never cleared by the app.
+- **Nothing is cleared by the app.** A session is cleared from its heading, and undone. (Clearing unused ones by itself was planned, for when everything was recorded. Now much less is recorded by accident.)
 
 ## Tracks
 
@@ -157,7 +152,7 @@ Four, each a horizontal piano roll with its own range of notes.
 - **One instrument each.** The first idea put on a track sets it, and later ones are heard with the track's. It can be changed at any time, for the whole track. The idea in scratch stays as it was played.
 - A track is called after its instrument, or *Track 3* while it's empty, and can be renamed.
 - **Mute, solo and volume.** There's no other mixing.
-- **Clicking a note chooses its whole idea**, to move, copy, transform or take off. An idea moves along its track and to another one, by dragging. It lands on a beat.
+- **Clicking a note chooses its whole idea**, to move, copy, transform or delete (Delete or Backspace, and undo). Deleting is just that: a take isn't kept anywhere else. An idea moves along its track and to another one, by dragging. It lands on a beat.
 - **Dropping one on top of another merges them** into one idea with every note of both, going by the beats of the one that was there. Where both play the same key it's struck again, and a pedal is down while either has it down.
   How to handle notes that overlap is for later.
 - **Dragging an idea's edge** trims it, to the nearest note. What's trimmed is still there.
@@ -386,7 +381,7 @@ A shape for the data, proposed. Places are in beats from bar 1, and never before
 ```
 key       { home, scale, chosen }                    chosen: false while it's still a guess
 conductor { id, version, at, mine, even, bpm }       built, as are parts, placed and aside: see timeline.js
-aside     [ like placed ]                            kept with the piece, not on a track
+aside     [ like placed ]                            in the piece but on no track: from before, or with no track to go on
 parts     [{ id, name, sound, volume, muted, solo, color }]      the four tracks
 placed    [{ id, part, at, pick, from?,              from: the id it was copied from
              versions: [{ id, name, events, before, sound, from, to, beats, times, quant?, change? }] }]
@@ -402,7 +397,7 @@ Each is a PR of its own against `main`, playable from its preview.
 
 1. **Four tracks.** *Built.* They replace the combo track, with a track's instrument, the steady tempo and a piece that begins at bar 1.
 2. **Recording, and conducting tracks.** *Built.* With playing and developing kept apart.
-2. **Scratch and sessions.** *Built, except clearing, and taking out the looped window's code.* New names, removing, sessions by date. Keep and the looped window go. At first the headings only say what *would* be cleared; clearing is turned on once that has been used a while.
+2. **Scratch and sessions.** *Built, except taking out the looped window's code.* New names, removing, sessions by date. Keep and the looped window go.
 3. **Key, chord track and finding chords.**
 4. **Copies and versions.** Mock up first.
 5. **Transformations.** Transpose, octave, flip, reverse and snap to chords, then change mode and stretch.
@@ -424,7 +419,7 @@ the composer copies a theme, makes one minor, one half speed, and hears the mood
 | What if something goes before bar 1? | The bars are counted again, so the piece still begins at bar 1 |
 | Where does scratch go? | Beside the tracks |
 | Which track does Add use? | A chosen one, or else the first empty one. Dragging goes wherever it's dropped |
-| Now that removing is easy, are old sessions still cleared? | Yes, for now |
+| Now that removing is easy, are old sessions still cleared? | No, only by hand |
 | Does playing still hide the window? | Outside a piece. In one, recording needs it in sight |
 | What happens when an idea is dropped on another? | They merge, keeping all the notes. Once on a track, ideas needn't stay separate or linked to scratch |
 | What if an idea was played on another instrument than the track's? | It goes by the track's, and says so |
@@ -432,7 +427,5 @@ the composer copies a theme, makes one minor, one half speed, and hears the mood
 | Do unheard versions show? | No |
 | Do chords come along when a melody is copied? | No, it copies alone |
 | Drag or button? | Both. Neither is easier for everyone |
-| When is an unused session cleared? | More than a day after it was recorded, and once the app has been used more than once since |
 | Genre? | It isn't set |
 | A "maybe" chord? | Not needed now |
-| What protects an idea that isn't in a piece? | Saving it as a piece for later, or keeping it with one that's open |

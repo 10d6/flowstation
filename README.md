@@ -29,15 +29,14 @@ It opens for playing. **Everything you play is kept by itself**, an idea each ti
 
 Four tracks, each a piano roll with one instrument, mute, solo and volume. It saves itself, under **Pieces**. **Done** goes back to playing.
 
-- **Record as in any DAW**: arm a track with its red dot, then press Record (or Enter). A bar's counted in first, unless you turn that off under **Metronome**. Stop with Record, Enter or Space, and the playhead goes back to where you began.
+- **Record as in any DAW**: arm a track with its red dot, which chooses it too, then press Record (or Enter). A bar's counted in first, unless you turn that off under **Metronome**. Stop with Record, Enter or Space, and the playhead goes back to where you began.
   **In a piece, only what you record is kept.**
 - Recording over something on the same track adds to it. Round a loop, each time adds to the last. Ctrl Z takes the last one out.
 - With a track armed, you hear its instrument.
 - **C makes a track the conductor**: the tempo bends as that track was played, and the others go along, beat for beat. Only one conducts, so pressing it on another takes over. Press it again, or type a tempo, for one steady tempo.
   An idea that starts a piece conducts if you played it to the metronome's **Follow me**. Any other goes at one steady tempo until you press C. What you record on that track later goes on setting the tempo, if the metronome's off and nothing else is sounding there.
-- **Ideas** opens everything you've played outside a piece, by session, newest first. Drag one to a track, or use the button under it. **Keep with piece** keeps it at the top for later. Double-click one to rename it.
-  A session nothing was used from says **would clear** once it's over a day old and you've played more than once since. Nothing is cleared by itself yet.
-- **Click an idea** to choose it. Drag it along or to another track, or use the arrow keys. Dropped on another, they **merge**. Drag its edge to trim it. What you take off a track is kept with the piece, at the top of Ideas.
+- **Ideas** opens everything you've played outside a piece, by session, newest first. Drag one to a track, or use the button under it. Double-click one to rename it. Nothing is cleared unless you clear it.
+- **Click an idea** to choose it. Drag it along or to another track, or use the arrow keys. Dropped on another, they **merge**. Drag its edge to trim it. Delete or Backspace removes it, and Ctrl Z brings it back. An idea you brought in is still in Ideas; a take is gone.
 - **It begins at bar 1.** Put something before bar 1 and that becomes bar 1; everything else moves along.
 - An idea played on another instrument goes by the track's, and says so. The list under a track's name changes its instrument.
 - Drag along the bar numbers to choose a stretch to loop.
@@ -128,7 +127,7 @@ track of it, where you heard it, with the sound you used. Tracks share one displ
 give one its own. Playback has two pianos at most (each takes 350 MB), so a third different
 sound borrows the second's while you listen; the saved audio gives every track its own.
 
-**The metronome** (`click.js`) goes with the tracks in a piece, and is silent when they are. Outside one it goes by itself: it starts with
+**The metronome** (`click.js`) goes with the tracks in a piece, and is silent when they are. With nothing on them, Play still goes along with the metronome. Outside a piece it goes by itself: it starts with
 the first note you play, which is beat one, and rests when you do. Under **Sound** it can start right away instead.
 What's played to it knows its tempo. It never goes through the piano or into a file.
 

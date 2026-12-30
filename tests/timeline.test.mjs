@@ -28,7 +28,7 @@ test("the first idea sets one steady tempo, and its instrument is the track's", 
 test("following its timing instead, it's heard just as it was played", () => {
   const p = free(), a = idea(bent, all), b = idea(even(100), [0, 1, 1.6, 2, 3], { note: 40 }), A = T.place(p, item(a), 0).item, B = T.place(p, item(b), 0).item; strikes(p, A).forEach((t, k) => near(t, bent[k] - 1));
   const s = strikes(p, B); near(s[1], bent[1] - 1); near(s[2], bent[1] + 0.6 * (bent[2] - bent[1]) - 1, 0.002, "leaning between beats as it did:");
-  const was = strikes(p, B); T.setAside(p, A.id); assert.deepEqual(strikes(p, B), was, "taking off the one that's followed changes nothing"); assert.ok(T.conduct(p, B.id)); near(strikes(p, B)[1], 0.6); T.bringBack(p, A.id, 0); assert.ok(T.conducts(p, B) && !T.conducts(p, A));
+  const was = strikes(p, B); T.takeAway(p, A.id); assert.deepEqual(strikes(p, B), was, "taking off the one that's followed changes nothing"); assert.ok(T.conduct(p, B.id)); near(strikes(p, B)[1], 0.6); p.aside.push(A); T.bringBack(p, A.id, 0); assert.ok(T.conducts(p, B) && !T.conducts(p, A));
 });
 test("a tempo can be typed, and everything goes with it", () => {
   const p = P(60), loose = idea(even(120), [0, 2, 4]), i = T.itemOf([T.versionOf(loose.i, loose.i, null)]); assert.equal(T.place(p, i, 4).first, false); assert.deepEqual(strikes(p, i).map((t) => Math.round(t * 100) / 100), [4, 5, 6], "no clear beat: the metronome's tempo, sounding as it was played"); assert.equal(T.conduct(p, i.id), false);
@@ -39,7 +39,7 @@ test("a tempo can be typed, and everything goes with it", () => {
 test("something before bar 1 becomes bar 1", () => {
   const p = P(), a = T.place(p, item(idea(even(90), all)), 0).item; p.region = { from: 0, to: 8, on: true }; assert.equal(T.begin(p), 0);
   const b = T.place(p, item(idea(even(90), [0, 1, 2])), -5).item; assert.equal(T.begin(p), 8); assert.equal(p.moved, 8); assert.deepEqual([a.at, b.at, p.region.from, p.region.to, p.conductor.at], [8, 3, 8, 16, 8]); assert.equal(T.begin(p), 0);
-  T.setAside(p, b.id); assert.equal(T.begin(p), 0); assert.equal(a.at, 8, "its space stays when it's taken off");
+  T.takeAway(p, b.id); assert.equal(T.begin(p), 0); assert.equal(a.at, 8, "its space stays when it's taken off");
   const q = P(), early = item(idea(even(90), all)), v = early.versions[0]; v.from -= 0.1; v.events = v.events.map(([t, b], k) => [k ? t : t - 0.1, b]); T.place(q, early, 0); assert.ok(T.extent(q)[0] < 0); assert.equal(T.begin(q), 0, "a first note that's a little early is still bar 1's"); assert.deepEqual([0, 1].map(T.barName), ["1", "2"]);
 });
 test("read at half the speed, it's counted again; at another tempo it isn't", () => {
@@ -76,8 +76,8 @@ test("takes from a looped piece can still be gone through, and put on a track of
 test("a track has one instrument, whatever its ideas were played on", () => {
   const p = P(), x = plays(idea(even(90), all), "Felt"), y = plays(idea(even(90), [0, 1]), "Grand"), a = T.place(p, item(x), 0), b = T.place(p, item(y), 20, { part: a.part.id }).item; assert.equal(T.clipOf(b, p).sound.name, "Felt"); assert.equal(b.versions[0].sound.name, "Grand", "the idea is as it was");
   const was = T.clipOf(b, p).key; T.setSound(a.part, { name: "Upright", patch: { u: 1 } }); assert.equal(T.clipOf(b, p).sound.name, "Upright"); assert.notEqual(T.clipOf(b, p).key, was); assert.equal(T.nameOf(p, a.part), "Upright");
-  T.setAside(p, b.id); T.setAside(p, a.item.id); assert.equal(T.nameOf(p, a.part), "Upright", "picked by hand, it stays"); const c = T.place(p, item(y), 0); assert.equal(c.part, a.part); assert.equal(T.clipOf(c.item, p).sound.name, "Upright");
-  assert.equal(T.place(p, item(x), 30, { part: a.part.id }).sound.name, "Upright", "and it says so"); const d = T.place(p, item(y), 0), e = T.place(p, item(y), 0); assert.deepEqual([d, e].map((r) => T.nameOf(p, r.part)), ["Grand", "Grand 2"]); T.setAside(p, d.item.id); assert.equal(T.nameOf(p, d.part), "Track 2"); assert.equal(T.nameOf(p, e.part), "Grand"); assert.equal(new Set(p.parts.map((q) => T.colorNumber(p, q.id))).size, 4);
+  T.takeAway(p, b.id); T.takeAway(p, a.item.id); assert.equal(T.nameOf(p, a.part), "Upright", "picked by hand, it stays"); const c = T.place(p, item(y), 0); assert.equal(c.part, a.part); assert.equal(T.clipOf(c.item, p).sound.name, "Upright");
+  assert.equal(T.place(p, item(x), 30, { part: a.part.id }).sound.name, "Upright", "and it says so"); const d = T.place(p, item(y), 0), e = T.place(p, item(y), 0); assert.deepEqual([d, e].map((r) => T.nameOf(p, r.part)), ["Grand", "Grand 2"]); T.takeAway(p, d.item.id); assert.equal(T.nameOf(p, d.part), "Track 2"); assert.equal(T.nameOf(p, e.part), "Grand"); assert.equal(new Set(p.parts.map((q) => T.colorNumber(p, q.id))).size, 4);
 });
 test("a piece from before there were four tracks sounds as it did", () => {
   const p = free(), a = T.place(p, item(plays(idea(bent, all), "Felt")), 0).item, b = T.place(p, item(plays(idea(even(90), [0, 1]), "Grand")), 0).item; b.at = -8; p.parts = [{ id: a.part, name: "Melody", volume: 0.5 }]; b.part = a.part; delete p.tempo; const gap = (q) => strikes(q, q.placed[0])[3] - strikes(q, q.placed[1])[0], was = gap(p);
@@ -119,7 +119,7 @@ test("a track conducts: everything on it sets the tempo, and another can take ov
   // Another takes over, and what's on the first keeps its beats.
   const other = item(idea(even(60), [0, 1, 2, 3])); T.place(p, other, 0, { part: p.parts[1].id }); const was = T.beatsOf(one, p).map((x) => x[0]); assert.ok(T.lead(p, p.parts[1].id)); assert.ok(Math.abs(d(1) - 1) < 0.01); assert.deepEqual(T.beatsOf(one, p).map((x) => x[0]), was);
   assert.equal(T.lead(p, p.parts[3].id), false, "nothing's on that one"); assert.equal(p.lead, p.parts[1].id);
-  T.setAside(p, other.id); assert.ok(Math.abs(d(1) - 1) < 0.01, "its timing stays when it's taken off");
+  T.takeAway(p, other.id); assert.ok(Math.abs(d(1) - 1) < 0.01, "its timing stays when it's taken off");
   T.lead(p, null); assert.equal(p.steady, true); assert.ok(Math.abs(d(0) - 60 / p.tempo) < 1e-6);
   const again = T.opened(JSON.parse(JSON.stringify(T.fileOf(p)))); assert.equal(again.steady, true); assert.equal(again.lead, null);
 });

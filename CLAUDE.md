@@ -21,8 +21,8 @@ them.
 2. **The person names the change; the app carries it out.** Guess, say why, and be
    easy to overrule. Don't write music for them unasked, or suggest what comes next.
 3. **Nothing good gets lost.** Outside a piece, capture is always on; in one, Record decides. Cuts only move an idea's
-   ends; the notes around it stay. Changes are settings beside the notes. (Scratch
-   sessions nobody used will be cleared in time, never without warning.)
+   ends; the notes around it stay. Changes are settings beside the notes. Scratch is only
+   cleared by hand.
 4. **Motion is the quality bar**, more than detail. Nothing jumps: values ease
    (feel.js), things have weight (springs in lake.js), strokes are fixed to what
    they paint. A note shows on the next frame.
@@ -37,11 +37,12 @@ them.
 - Two ways of being there. **Playing** (no piece open, how it starts): everything's kept in scratch, and `recent.js` shows the last three. **A piece**: arm a track and record; what's played without Record is not kept, on purpose
   (the owner found always recording too extreme: it meant guessing what each recording was for). The window stays put in a piece; playing fades the interface only outside one.
 - A recording is one phrase from Record to Stop (`tracker.hold`), or one for each time round a loop, and goes on the armed track (`take` in workspace.js). On top of something it merges. Ideas are put away in a piece until they're asked for.
+  Nothing is put `aside` by hand any more; the list is still read, shown in Ideas and saved, since older pieces have things in it.
 - One track can conduct (`lead` in timeline.js): the tempo map is made from everything on it (`timing`), and made again when that changes (`follow`). Places are in beats, so nothing else has to change.
   Pieces from before followed one idea (`conductor.id`, no `lead`) and still do. A take uses its own timing only on that track, with the metronome off and nothing else sounding; otherwise it was played to the piece's beats, and those are what count.
 - Keep shows only over the older looped window.
 - Clicking the scenery plays nothing for now (`input.water` isn't connected). The owner may want it back.
-- In a piece the metronome goes only with the tracks (and the count-in). Outside one it goes by itself (`keepTime` in workspace.js): from the first note, which is beat one, or right away. On and silent has to say why (`timing`).
+- In a piece the metronome goes only with the tracks (and the count-in). Play works with nothing on them (`open` in pieces.js), until it's stopped. Outside one it goes by itself (`keepTime` in workspace.js): from the first note, which is beat one, or right away. On and silent has to say why (`timing`).
 - Only an idea played to "Follow me" (`followed`) makes its track conduct when it starts a piece. Anything else is steady until C is pressed: not "Find mine and keep it", though its beats bend while it settles, nor free playing.
 - Controls are the same in every world. Scenery is never something to click; it
   may react (`kept`). No counts or badges on the menu.
@@ -53,7 +54,7 @@ them.
   It has one steady tempo (`tempo`), or it follows a track's timing (`steady: false`, `lead`, `conductor`). Pieces from before there was a `tempo` go on sounding as they did.
   Its timing is kept in the piece, so taking that idea off changes nothing. Add never covers anything; dropping an idea on another merges them. Changes go through `pieces.touch`. It's played from audio rendered in the background, never
   from another live piano.
-- Everything played outside a piece goes to scratch (`scratch.js`) as each phrase ends, stored once, in a database of its own. On a track it's a copy. Names are `nameFor`'s. Nothing is cleared by itself yet: `due` only says what would be.
+- Everything played outside a piece goes to scratch (`scratch.js`) as each phrase ends, stored once, in a database of its own. On a track it's a copy. Names are `nameFor`'s. Nothing is cleared by itself.
 - **Previews share the browser's storage with the live page.** Never raise the version of the `flowstation` database, change what's in it, or clear anything of someone's from a preview.
 - *Today*, for looped pieces: with My timing the first track is the conductor: the grid, the metronome and the other tracks follow its beats
   as it was played. Steady has no conductor. Deleting the first track only hides it; its beats still count.
