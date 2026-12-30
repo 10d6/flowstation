@@ -113,6 +113,9 @@ let browser, got0;
   await add("Low line"); await placed(4); assert.equal((await P()).placed.at(-1)[1], 2);
   step("moved by keys, undone, deleted by either key and brought back");
 
+  // One from when ideas remembered the bar they were played at goes to the playhead like any other; and there's no keeping one with the piece.
+  await W(() => { const f = window.flowstation, w = f.work; shelve("Old spot", 100, [0, 1], 60); f.scratch.list[0].spot = { piece: w.piece.id, at: 0, moved: 0, beats: [0, 0.6] }; w.go(20); }); await pick("Old spot"); assert.match(await page.locator(".does .main").textContent(), /at bar 6$/); assert.deepEqual(await page.locator(".does button").allTextContents().then((l) => l.slice(1)), ["Save as piece", "Rename"]); await page.keyboard.press("Delete"); await page.keyboard.press("Escape");
+
   // A chosen track; one with something there; and on top of another.
   await W(() => window.flowstation.work.go(24)); await page.getByRole("button", { name: `Choose ${C5} 3` }).click(); await pick("Theme"); assert.equal(await page.locator(".does .main").textContent(), `Add to ${C5} 3 at bar 7`); await page.locator(".does .main").click(); await placed(5); assert.deepEqual((await P()).placed.at(-1), ["Theme", 3, 24, 1], "Add uses the chosen track");
   await add("Answer"); await page.waitForTimeout(300); assert.equal((await P()).placed.length, 5, "there's something there and no empty track, so it asks"); assert.match(await page.locator("#toast").textContent(), /something there already/);

@@ -35,7 +35,7 @@ Four tracks, each a piano roll with one instrument, mute, solo and volume. It sa
 - With a track armed, you hear its instrument.
 - **C makes a track the conductor**: the tempo bends as that track was played, and the others go along, beat for beat. Only one conducts, so pressing it on another takes over. Press it again, or type a tempo, for one steady tempo.
   An idea that starts a piece conducts if you played it to the metronome's **Follow me**. Any other goes at one steady tempo until you press C. What you record on that track later goes on setting the tempo, if the metronome's off and nothing else is sounding there.
-- **Ideas** opens everything you've played outside a piece, by session, newest first. Drag one to a track, or use the button under it. **Keep with piece** keeps it at the top for later. Double-click one to rename it.
+- **Ideas** opens everything you've played outside a piece, by session, newest first. Drag one to a track, or use the button under it. Double-click one to rename it.
   A session nothing was used from says **would clear** once it's over a day old and you've played more than once since. Nothing is cleared by itself yet.
 - **Click an idea** to choose it. Drag it along or to another track, or use the arrow keys. Dropped on another, they **merge**. Drag its edge to trim it. Delete or Backspace removes it, and Ctrl Z brings it back. An idea you brought in is still in Ideas; a take is gone.
 - **It begins at bar 1.** Put something before bar 1 and that becomes bar 1; everything else moves along.

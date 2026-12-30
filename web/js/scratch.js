@@ -5,9 +5,8 @@
 //   id, name, created (when it began, by the calendar)
 //   session   { id, began, visit, piece?: { id, name } }. A session is just the ideas that share one, so an
 //             empty one is never there. visit: which opening of the app it was in
-//   spot      { piece, at, moved, beats }: where in a piece it was played, if one was playing. beats are when
-//             the piece's were heard, on the idea's clock, the first of them at `at`; see spotIn
-//   used      it's been added to a piece, kept with one, saved, renamed or exported
+//   (Ideas from when what's played in a piece was kept too may have a spot, which isn't used, and their session a piece, which names it.)
+//   used      it's been added to a piece, saved, renamed or exported
 import { ideaFrom } from "./phrases.js";
 
 const DAY = 86400000;
@@ -27,20 +26,19 @@ const newId = (kind) => `${kind}${Date.now().toString(36)}${(made++).toString(36
 export class Scratch {
   // put(idea), drop(id): storing one. history: see history.js. now: the time by the calendar
   constructor({ put, drop, history, changed = () => {}, now = () => Date.now() }) {
-    Object.assign(this, { put, drop, history, changed, now, list: [], visit: newId("o"), session: null, piece: null });   // list: newest first
+    Object.assign(this, { put, drop, history, changed, now, list: [], visit: newId("o"), session: null });   // list: newest first
   }
   // What was stored before. Something may have been played already.
   load(ideas) { this.list = [...this.list, ...ideas].sort((a, b) => b.created - a.created); this.changed(); }
   has(idea) { return this.list.includes(idea); }
-  // A new session, from what's played next. piece: { id, name } if one's open.
-  begin(piece = null) { this.session = null; this.piece = piece && { id: piece.id, name: piece.name }; }
+  // A new session, from what's played next.
+  begin() { this.session = null; }
 
   // A phrase that has just ended. ago: seconds since it began. Returns the idea.
-  take(phrase, { ago = 0, spot = null, quant = null } = {}) {
+  take(phrase, { ago = 0, quant = null } = {}) {
     const { starts, ...idea } = ideaFrom([phrase], phrase), created = this.now() - ago * 1000;
-    this.session ??= { id: newId("s"), began: created, visit: this.visit, ...(this.piece ? { piece: this.piece } : {}) };
+    this.session ??= { id: newId("s"), began: created, visit: this.visit };
     Object.assign(idea, { starts, id: newId("r"), created, session: this.session, name: nameFor(idea.sound?.name || "Piano", new Date(created), new Set(this.list.map((i) => i.name))) });
-    if (spot) idea.spot = spot;
     if (quant && idea.given) idea.quant = [{ ...quant }];
     this.list.unshift(idea); this.put(idea); this.changed();
     return idea;
@@ -69,5 +67,3 @@ export class Scratch {
     return !session.used && session.id !== this.session?.id && this.now() - session.last > DAY && new Set(all.filter((s) => s.began > session.last && s.visit !== session.visit).map((s) => s.visit)).size > 1;
   }
 }
-// Where it was played, in the piece as it is now; null if it was another piece or none.
-export const spotIn = (idea, piece) => (idea.spot && idea.spot.piece === piece?.id ? { at: idea.spot.at + (piece.moved || 0) - (idea.spot.moved || 0), beats: idea.spot.beats } : null);

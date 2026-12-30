@@ -131,7 +131,6 @@ what's in it, quick to hear and quick to tidy.
 - **Remove it**: the × on it, or Delete. It goes at once, without a question, and Undo brings it back. Several can be chosen (Shift or Ctrl with a click) and removed together.
 - **Clear a session**: from its heading. That asks first.
 - **Save it as a piece** for later, without starting work on it.
-- **Keep it with the piece**: for alternates, and things whose use isn't known yet. They're in a group of their own at the top of scratch while that piece is open.
 
 Putting an idea on a track makes a copy, which has no more to do with the one in scratch. Removing it from scratch never touches what's on a track, nor the other way round. An idea that's on a track says so, so it's clear what's been used.
 
@@ -142,12 +141,12 @@ the app asks for a track to be chosen. Add never covers something; only dropping
 
 Scratch is a list of sessions by date, newest first, each with its ideas by date, newest first.
 
-- A session begins when the app is opened, when a piece is started, and when a piece is opened or closed. One with nothing played in it isn't listed.
-- Its heading is its date and time, and the piece that was open if there was one: **Dec 28, 3:41pm · Piece 2**. Hovering shows the whole date, with the year.
+- A session begins when the app is opened, and when a piece is closed. One with nothing played in it isn't listed.
+- Its heading is its date and time: **Dec 28, 3:41pm**. Hovering shows the whole date, with the year.
 - The sessions since the app was opened are open; earlier ones are closed up to their headings, and open with a click. All of them can be reached whatever piece is open.
 - **Unused sessions are cleared in time.** One goes when nothing in it was used, more than a day has passed since it was recorded, *and* the app has been used
   more than once since. Opening the page without playing doesn't count as using it.
-- Adding an idea to a piece, keeping it with one, saving it as one, renaming it and exporting it all count as using it, and keep its whole session.
+- Adding an idea to a piece, saving it as one, renaming it and exporting it all count as using it, and keep its whole session.
 - Never silently: a session's heading says when it will be cleared. Ideas kept before sessions existed are never cleared by the app.
 
 ## Tracks
@@ -386,7 +385,7 @@ A shape for the data, proposed. Places are in beats from bar 1, and never before
 ```
 key       { home, scale, chosen }                    chosen: false while it's still a guess
 conductor { id, version, at, mine, even, bpm }       built, as are parts, placed and aside: see timeline.js
-aside     [ like placed ]                            kept with the piece, not on a track
+aside     [ like placed ]                            in the piece but on no track: from before, or with no track to go on
 parts     [{ id, name, sound, volume, muted, solo, color }]      the four tracks
 placed    [{ id, part, at, pick, from?,              from: the id it was copied from
              versions: [{ id, name, events, before, sound, from, to, beats, times, quant?, change? }] }]

@@ -37,6 +37,7 @@ them.
 - Two ways of being there. **Playing** (no piece open, how it starts): everything's kept in scratch, and `recent.js` shows the last three. **A piece**: arm a track and record; what's played without Record is not kept, on purpose
   (the owner found always recording too extreme: it meant guessing what each recording was for). The window stays put in a piece; playing fades the interface only outside one.
 - A recording is one phrase from Record to Stop (`tracker.hold`), or one for each time round a loop, and goes on the armed track (`take` in workspace.js). On top of something it merges. Ideas are put away in a piece until they're asked for.
+  Nothing is put `aside` by hand any more; the list is still read, shown in Ideas and saved, since older pieces have things in it.
 - One track can conduct (`lead` in timeline.js): the tempo map is made from everything on it (`timing`), and made again when that changes (`follow`). Places are in beats, so nothing else has to change.
   Pieces from before followed one idea (`conductor.id`, no `lead`) and still do. A take uses its own timing only on that track, with the metronome off and nothing else sounding; otherwise it was played to the piece's beats, and those are what count.
 - Keep shows only over the older looped window.
