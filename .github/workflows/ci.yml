@@ -52,6 +52,8 @@ jobs:
         run: node tests/timeline.cjs dist test-out
       - name: Copy things about in Chromium
         run: node tests/copying.cjs dist test-out
+      - name: Change an idea's notes in Chromium
+        run: node tests/change.cjs dist test-out
       - name: Upload the page
         if: always()
         uses: actions/upload-artifact@v6

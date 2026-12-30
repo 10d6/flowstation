@@ -266,7 +266,10 @@ Done to a chosen idea. Each does one thing people can predict, can be combined, 
 | **Stretch** | Half speed (every length and gap doubled) or double speed (halved). The tempo stays as it is |
 | **Snap to chords** | Notes that aren't in the chord above them move to the nearest that is |
 
+- **Transpose, octave and snap to chords are built** (`change.js`), under **Change** for the idea that's chosen. Shift with ↑ or ↓ is one step. Dropping an idea on another writes both as they're heard.
 - With no key, *In scale* moves by semitones.
+- **A change remembers the key it was made in**, so setting the piece's key later changes no note. While the key is only a guess, an idea goes on in the one it was first moved in, since moving it can change the guess.
+- **Chords are found for the notes as they'd be without snap**, or the chord that's there would always seem to suit them best.
 - **Change mode**: a note outside the old scale keeps its distance from the degree below it. Proposed: it acts on the idea alone; then offer to change the
   piece's key to match. Start with the seven-note scales, which line up degree for degree.
 - **Stretch** can make an idea run into what follows it. Proposed: let it overlap and show it, rather than moving other things.
@@ -394,7 +397,7 @@ aside     [ like placed ]                            in the piece but on no trac
 parts     [{ id, name, sound, volume, muted, solo, color }]      the four tracks
 placed    [{ id, part, at, pick, from?,              from: the id it was copied from
              versions: [{ id, name, events, before, sound, from, to, beats, times, quant?, change? }] }]
-change    { reverse, stretch, mode, flip, steps, exact, octave, snap }
+change    { reverse, stretch, mode, flip, steps, exact, key, octave, snap }      the last five are built
 chords    [{ id, at, length, root, notes }]          in order, never overlapping
 chordTrack { sound, volume, muted, solo, every }
 sections  [{ at, length, name }]
@@ -410,7 +413,7 @@ Each is a PR of its own against `main`, playable from its preview.
 2. **Scratch and sessions.** *Built.* New names, removing, sessions by date. Keep and the looped window are gone.
 3. **Key, chord track and finding chords.** *Built.* Still to come: weighing the chords either side, and pedaled lengths.
 4. **Copying.** *Built.*
-5. **Transpose, octave and snap to chords.**
+5. **Transpose, octave and snap to chords.** *Built.*
 6. **Playing a chord to choose it** on the map. Reading the chords in an idea is harder, and later.
 7. **Change mode, half and double speed, flip and reverse.**
 8. **Versions.** Mock up first. They're worth most once there are changes to compare.
