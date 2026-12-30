@@ -14,11 +14,11 @@ const LEFT = 10, HEAD = 15, LEAST = 14, INK = "#f8f1e4", LIT = "#a99af0";   // H
 export const GAP = 4, RULER = 22, SMALL = 26;   // SMALL: how tall a track with nothing on it is
 
 export class Roll {
-  // seek(beat), choose(id or null), track(id): an empty bit of one was clicked, moved(id, beat, track),
+  // seek(beat), choose(id or null), track(id): an empty bit of one was clicked, moved(id, beat, track), copied(the same): with Alt,
   // trimmed(id, "from" or "to", beat), stretch(from, to): bars dragged over,
   // sized(heights): the tracks are this tall now
-  constructor({ seek, choose, track, moved, trimmed, stretch, sized }) {
-    Object.assign(this, { seek, choose, track, moved, trimmed, stretch, sized, talls: [], piece: null, shown: new Map(), chosen: null, at: 0, dirty: true, live: null, tall: 72 });
+  constructor({ seek, choose, track, moved, copied, trimmed, stretch, sized }) {
+    Object.assign(this, { seek, choose, track, moved, copied, trimmed, stretch, sized, talls: [], piece: null, shown: new Map(), chosen: null, at: 0, dirty: true, live: null, tall: 72 });
     this.view = { left: -2, ppb: 28 }; this.to = { ...this.view }; this.ranges = new Map();
     this.canvas = h("canvas"); this.blocks = h("div", { className: "ideas" }); this.head = h("i", { className: "at" }); this.drop = h("i", { className: "drop", hidden: true });
     this.numbers = h("canvas"); this.mark2 = h("i", { className: "at" }); this.ruler = h("div", { className: "ruler", title: "Click to play from there, or drag across to loop a stretch" }, this.numbers, this.mark2);
@@ -92,6 +92,11 @@ export class Roll {
     const m = this.piece?.meter || 4, b = Math.max(m * 6, ...(this.piece?.chords || []).map((c) => c.at + c.length), ...[...this.shown.values()].map((s) => s.to + s.e)), from = -m / 2, to = Math.ceil(b / m + 0.6) * m;
     this.to.ppb = Math.max(1.5, Math.min(60, this.wide / (to - from))); this.to.left = from; if (now) Object.assign(this.view, this.to); this.dirty = true;
   }
+  // Zooms out, if it takes that for a stretch to be in sight to its end. What's at the left stays there, unless it begins before that.
+  reach(from, to) {
+    const m = this.piece.meter / 2, left = from < this.to.left ? from - m : this.to.left, need = to + m - left; if (left === this.to.left && to <= left + this.wide / this.to.ppb) return;
+    this.to.ppb = Math.max(1.5, Math.min(this.to.ppb, this.wide / need)); this.to.left = Math.max(left, Math.min(from - m, to + m - this.wide / this.to.ppb)); this.dirty = true;
+  }
   // Keeps the playhead in sight while it moves.
   follow(q) { const l = this.to.left, w = this.wide / this.to.ppb; if (!this.busy && (q > l + w * 0.92 || q < l)) { this.to.left = q - w * 0.12; this.dirty = true; } }
   setHead(q) { this.at = q; const t = `translateX(${this.x(q)}px)`; for (const el of [this.head, this.mark2, this.also]) if (el) el.style.transform = t; }
@@ -115,16 +120,17 @@ export class Roll {
     const go = (e) => {
       if (!what || (!this.busy && Math.hypot(e.clientX - x, what === "idea" ? e.clientY - y : 0) < 5)) return;
       this.busy = true; this.dirty = true;
-      if (what === "idea") { const to = () => { if (s) { s.to = s.item.at + Math.round(this.beat(e) - from); s.lane = this.lane(e); s.el.classList.add("held"); } this.dirty = true; }; to(); this.hold = { e, fn: to }; }
+      if (what === "idea") { const to = () => { if (s) { const at = s.item.at + Math.round(this.beat(e) - from), lane = this.lane(e), own = this.piece.parts.indexOf(s.part); this.twin = e.altKey ? { s, at, lane } : null; s.to = e.altKey ? s.item.at : at; s.lane = e.altKey ? own : lane; s.el.classList.toggle("held", !e.altKey); this.el.classList.toggle("copying", !!e.altKey); } this.dirty = true; }; to(); this.hold = { e, fn: to }; }
       if (what === "end") s.cut = { end, q: this.beat(e) };
       if (what === "back") this.view.left = this.to.left = was - (e.clientX - x) / this.view.ppb;
       if (what === "ruler") this.sweep = this.bars(from, this.beat(e));
     };
     const up = (ok) => (e) => {
       if (!what) return;
-      const w = what, o = s, busy = this.busy, swept = this.sweep, cut = o?.cut; if (o) o.cut = null; what = null; s = null; this.sweep = this.hold = null; this.busy = false; this.dirty = true; o?.el.classList.remove("held");
+      const w = what, o = s, busy = this.busy, swept = this.sweep, cut = o?.cut, twin = this.twin; this.twin = null; this.el.classList.remove("copying"); if (o) o.cut = null; what = null; s = null; this.sweep = this.hold = null; this.busy = false; this.dirty = true; o?.el.classList.remove("held");
       if (!busy) { if (ok && w === "ruler") this.seek(Math.max(0, Math.round(this.beat(e)))); if (ok && w === "back") { this.pick(null); this.track(this.piece.parts[this.lane(e)].id); } return; }
       if (w === "end") { if (ok && cut) this.trimmed(o.item.id, cut.end, cut.q); return; }
+      if (twin) { if (ok && (twin.at !== o.item.at || twin.lane !== o.lane)) this.copied(o.item.id, twin.at, this.piece.parts[twin.lane].id); return; }
       const part = o && this.piece.parts[o.lane]?.id;
       if (ok && o && (o.to !== o.item.at || part !== o.item.part)) this.moved(o.item.id, o.to, part); else if (o) { o.to = o.item.at; o.lane = this.piece.parts.indexOf(o.part); }
       if (ok && w === "ruler") this.stretch(...swept);
@@ -177,6 +183,11 @@ export class Roll {
       const top = this.top(s.y), high = this.high(s.y), row = this.row(s.lo, s.hi, high), tall = Math.max(2.5, Math.min(11, row * 0.8)), off = !audible(p, s.part); g.fillStyle = s.color;
       for (const n of s.notes) { const x = this.x(s.at + n.q), e = this.x(s.at + n.e); if (e < 0 || x > w) continue; const out = s.cut && (s.cut.end === "from" ? s.at + n.q < s.cut.q - 0.12 : s.at + n.q > s.cut.q); g.globalAlpha = (off || out ? 0.22 : 0.6 + n.v / 320); g.beginPath(); g.roundRect(x, top + this.y(n.n, s.lo, s.hi, high) - tall / 2, Math.max(2.5, e - x - 0.5), tall, tall / 2); g.fill(); }
       let a = this.x(s.at + s.q), b = this.x(s.at + s.e); if (s.cut?.end === "from") a = Math.min(b - 12, this.x(s.cut.q)); if (s.cut?.end === "to") b = Math.max(a + 12, this.x(s.cut.q)); Object.assign(s.el.style, { transform: `translate(${a - 3}px, ${top + 2}px)`, width: `${Math.max(16, b - a + 6)}px`, height: `${high - 4}px` });
+    }
+    // A copy that's being dragged out of one.
+    if (this.twin) {
+      const { s, at, lane } = this.twin, top = this.top(lane), high = this.talls[lane], row = this.row(s.lo, s.hi, high), tall = Math.max(2, Math.min(11, row * 0.8)); g.fillStyle = colorOf(p, p.parts[lane].id); g.strokeStyle = INK; g.globalAlpha = 0.16; g.beginPath(); g.roundRect(this.x(at + s.q) - 3, top + 2, (s.e - s.q) * v.ppb + 6, high - 4, 8); g.fill(); g.globalAlpha = 0.9; g.stroke();
+      for (const n of s.notes) { g.beginPath(); g.roundRect(this.x(at + n.q), top + this.y(n.n, s.lo, s.hi, high) - tall / 2, Math.max(2.5, (n.e - n.q) * v.ppb - 0.5), tall, tall / 2); g.fill(); }
     }
     // What's being recorded, in red.
     if (this.live) {

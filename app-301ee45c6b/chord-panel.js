@@ -1,6 +1,7 @@
 // Chords in a piece's window: their lane above the tracks, and the map for finding them. What a chord is, and how
 // well one fits, is in chords.js; this shows it, and does what's asked. work: the window it's in (workspace.js).
 import { h, store } from "./dom.js";
+import { copyChord, twice } from "./copying.js";
 import { EVERY, SCALES, RANGES, ROWS, SHORT, arps, chordAt, chordMap, chordName, chordsEnd, dropChord, fit, guesses, half, holds, homeName, inScale, keyName, moveChord, numeral, putChord, shortlist, sizeChord, swapChord } from "./chords.js";
 import { audible, barName, bpmOf, notesIn, spanOf } from "./timeline.js";
 
@@ -24,7 +25,7 @@ export class Chords {
   }
   get piece() { return this.work.piece; }
   // Another piece.
-  fresh() { this.shown.forEach((s) => s.el.remove()); this.shown.clear(); this.chosen = this.spot = this.long = this.tried = this.run = null; this.before = undefined; this.open = false; this.finder.hidden = true; }
+  fresh() { this.shown.forEach((s) => s.el.remove()); this.shown.clear(); this.chosen = this.spot = this.long = this.tried = this.run = null; this.open = false; this.finder.hidden = true; }
   show(on) {
     this.open = on; this.finder.hidden = !on; if (on) { if (!this.spot || this.work.chosen) this.spot = this.start(); this.work.desk.scrollTop = 0; } else { this.tried = null; if (this.trying) this.work.pieces.stop(); }
     this.refresh(); this.work.tools();
@@ -74,12 +75,12 @@ export class Chords {
   hear(chord) {
     const w = this.work, P = w.pieces, on = same(this.trying, chord); if (w.rec) return P.say("Stop recording first", 3000);
     if (on) return P.stop();
-    const t = this.target; this.tried = chord; this.ready(); this.before ??= w.at;
+    const t = this.target; this.tried = chord; this.ready();
     if (!P.play(Math.max(Math.min(0, P.plan.from), t.at - 2), { until: t.at + t.length, chord: { ...chord, at: t.at, length: t.length } })) P.say("The piano isn't ready yet");
     this.refresh();
   }
-  // Playing changed. After one was tried, the playhead goes back to where it was.
-  update() { const w = this.work, P = w.pieces; if (this.before !== undefined && !this.trying) { const at = this.before; this.before = undefined; if (!P.playing && !P.waiting) { w.at = at; w.follow(); } } this.lights(); this.marks(); }
+  // Playing changed.
+  update() { const w = this.work, P = w.pieces; this.lights(); this.marks(); }
   place(chord = this.tried, o = null) {
     const p = this.piece, w = this.work, t = o || this.target; if (!chord) return; if (this.trying) w.pieces.stop();
     // Chords go at a steady tempo, so from here on there is one.
@@ -175,7 +176,7 @@ export class Chords {
   }
   // Chords, and the spot for the next one, are moved and stretched alike.
   pointing() {
-    const L = this.lane, o = this.sel; let s = null, sweep = false, x = 0, from = 0, end = null, busy = false; const at = (e) => this.work.roll.beat(e), was = () => (s === o ? this.spot : s.c);
+    const L = this.lane, o = this.sel; let s = null, sweep = false, x = 0, from = 0, end = null, busy = false, twin = null; const at = (e) => this.work.roll.beat(e), was = () => (s === o ? this.spot : s.c);
     L.addEventListener("pointerdown", (e) => {
       if (e.button) return; const el = e.target.closest?.(".chord, .sel"), k = e.target.classList; s = el === o.el ? o : [...this.shown.values()].find((c) => c.el === el) || null; end = s && k.contains("end") ? (k.contains("to") ? "to" : "from") : null;
       sweep = !s; if (sweep) s = o; x = e.clientX; from = at(e); busy = false; if (!sweep) { if (s !== o && this.chosen !== s.id) this.choose(s.id); s.el.focus({ preventScroll: true, focusVisible: false }); } e.preventDefault(); L.setPointerCapture(e.pointerId);
@@ -184,15 +185,17 @@ export class Chords {
     L.addEventListener("pointermove", (e) => {
       if (!s || (!busy && Math.abs(e.clientX - x) < 5)) return; const q = at(e);
       if (sweep) { const a = Math.max(0, Math.floor(Math.min(from, q) * 2) / 2), b = Math.ceil(Math.max(from, q) * 2) / 2; if (b <= a) return; if (!busy) { o.at = a; o.long = b - a; } busy = true; o.held = [a, b - a]; return this.layout(); }
-      const c = was(), to = c.at + c.length; busy = true; s.el.classList.add("held"); s.held = !end ? [Math.max(0, half(c.at + q - from)), c.length] : end === "to" ? [c.at, Math.max(SHORT, half(q) - c.at)] : ((a) => [a, to - a])(Math.max(0, Math.min(to - SHORT, half(q))));
+      const c = was(), to = c.at + c.length; busy = true; twin = s !== o && !end && e.altKey ? Math.max(0, half(c.at + q - from)) : null; this.drop.hidden = twin === null; if (twin !== null) { s.held = null; s.el.classList.remove("held"); this.drop.style.transform = `translateX(${this.work.roll.x(twin)}px)`; this.drop.style.width = `${c.length * this.work.roll.view.ppb - 2}px`; return this.layout(); }
+      s.el.classList.add("held"); s.held = !end ? [Math.max(0, half(c.at + q - from)), c.length] : end === "to" ? [c.at, Math.max(SHORT, half(q) - c.at)] : ((a) => [a, to - a])(Math.max(0, Math.min(to - SHORT, half(q))));
     });
     const up = (ok) => (e) => {
-      if (!s) return; const i = s, h1 = i.held, c = was(); s = null; i.held = null; i.el.classList.remove("held"); if (!ok) return this.layout();
+      if (!s) return; const i = s, h1 = i.held, c = was(), to = twin; s = null; twin = null; this.drop.hidden = true; i.held = null; i.el.classList.remove("held"); if (!ok) return this.layout();
       if (i === o) {
         if (h1) { if (sweep || end) this.long = h1[1]; return this.aimAt({ at: h1[0], length: h1[1] }); }
         // A click: on what's open it goes there, and on a chord it's lying over, that's chosen.
         const q = at(e), under = q >= 0 && chordAt(this.piece, q), g = q >= 0 && !under && this.gap(q); if (sweep && g) this.aimAt(g); else if (under) this.choose(under.id); return;
       }
+      if (to !== null) { if (to !== c.at) this.work.landed(twice(this.piece, { ...copyChord(this.piece, i.id), from: to - c.length }), `copying ${chordName(c, this.key)}`); return; }
       if (!h1 || (h1[0] === c.at && h1[1] === c.length)) return; const p = this.piece, name = chordName(c, this.key); if (end) sizeChord(p, i.id, end, end === "to" ? h1[0] + h1[1] : h1[0]); else moveChord(p, i.id, h1[0]); this.work.did(end ? `how long ${name} is` : `moving ${name}`);
     };
     L.addEventListener("pointerup", up(true)); L.addEventListener("pointercancel", up(false));

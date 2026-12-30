@@ -353,6 +353,7 @@ function workKey(e, k, at) {
   else if (row && at && (k === "Delete" || k === "Backspace")) { e.preventDefault(); work.panel.remove(); }
   else if (k === "KeyQ" && !e.repeat) work.steady(!work.piece.steady);
   else if (k === "KeyR" && !e.repeat) work.tick();
+  else if (at && k === "Home") { e.preventDefault(); work.back(); }
   else if (k === "KeyH" && !e.repeat) work.chords.show(!work.chords.open);
   else if (at && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); const d = k === "ArrowLeft" ? -1 : 1; if (!work.nudge(d * (e.shiftKey ? work.piece.meter : 1))) work.skip(d); }
   else if (at && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); work.climb(k === "ArrowUp" ? -1 : 1); }
@@ -363,6 +364,10 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape") { if (panel) show(null); else if (work.pop) work.float(); else if (work.panel.chosen.size) { ideas.stop(); work.panel.choose(null); } else if (work.piece && work.chords.clear()) { /* let go of a chord */ } else if (work.chosen) work.roll.pick(null); else if (work.piece && work.track) work.choose(null); else if (work.piece) { if (work.wide) work.aim(false); } else ideas.stop(); return; }
   const z = e.key.toLowerCase();
   if (open && (e.ctrlKey || e.metaKey) && !e.altKey && (z === "z" || z === "y") && !e.target.matches?.("input:not([type=range]):not([type=checkbox]), textarea")) { e.preventDefault(); return back(z === "y" || e.shiftKey ? "redo" : "undo"); }
+  // What's chosen on the tracks comes before any words that are selected: a name or tempo that was typed stays so, out of sight.
+  if (open && work.piece && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && "cxvd".includes(z) && z.length === 1 && !e.target.matches?.("input:not([type=range]):not([type=checkbox]), textarea") && (z === "d" || z === "v" || work.taken() || !String(getSelection()).trim())) {
+    e.preventDefault(); if (!e.repeat || z === "d" || z === "v") ({ c: () => work.copy(), x: () => work.cut(), v: () => work.paste(), d: () => work.duplicate() })[z](); return;
+  }
   if (!open || e.ctrlKey || e.metaKey || e.altKey || taken(e.target)) return;
   const at = e.target === body, k = e.code;
   if (work.piece) return workKey(e, k, at || e.target.matches?.(".idea, .take, .chord, .sel"));
