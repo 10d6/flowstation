@@ -1,5 +1,5 @@
 // Always-on capture. Everything played is logged as notes and split into
-// phrases at the pauses; Keep turns the latest phrase into an idea. No page or
+// phrases at the pauses, and each can be made an idea. No page or
 // audio code here, so it can be tested on its own (tests/phrases.test.mjs).
 // Times are in seconds, on any clock that only goes forward.
 
@@ -42,7 +42,7 @@ export class Tracker {
     this.hold = false;        // recording: pauses don't end it, only finish does
     this.click = null;        // () => { bpm, at }: the beat of a metronome that's running, if one is
     this.beats = null;        // (phrase, onsets) => { beats, meter }, if a metronome found its beat by listening
-    this.over = null;         // () => what's playing back, if anything: { idea, at(t) }, at giving a time in the idea
+    this.over = null;         // () => the piece that's playing, if one is
     this.onStart = this.onEnd = null;
   }
 
@@ -112,21 +112,6 @@ export class Tracker {
     this.current = { id: this.nextId++, start: own[0][0], end: own[0][0], before: this.controls.snapshot(), events: own, notes: keys.size, sound: this.sound, click: null, over: this.over?.() || null };
     this.onStart?.(this.current);
   }
-
-  // Keep. Returns { idea, reached } or, if keys are still down, { waiting: true }
-  // (the phrase is kept when it ends), or null with nothing to keep. reach: if
-  // the last phrase is kept already, start its idea a phrase earlier.
-  keep(t, { reach = true } = {}) {
-    if (this.current) {
-      if (this.held.size || this.controls.pedal) { this.current.keep = true; return { waiting: true }; }
-      this.finish(this.lastEvent);
-    }
-    const last = this.phrases.at(-1);
-    if (!last) return null;
-    if (!last.idea) { last.idea = this.ideaOf(last); return { idea: last.idea, reached: false }; }
-    return { idea: last.idea, reached: reach && reachBack(last.idea) };
-  }
-  ideaOf(phrase) { return ideaFrom(this.phrases, phrase); }
 }
 
 // ---- ideas ----------------------------------------------------------------
@@ -162,40 +147,11 @@ export function ideaFrom(phrases, phrase) {
   return { ...(given ? { given, onBar: true, meter: c.meter || 4 } : {}), ...(given && !phrase.click && phrase.beats.follow ? { followed: true } : {}), events, before: used[0].before, starts: used.map((p) => r(p.start)), from: r(phrase.start), to: r(phrase.end), length: r(phrase.end), sound: phrase.sound };
 }
 
-// What was played over an idea while it played back, as a track for it: every
-// phrase of that one time through, on the idea's own clock.
-export function trackFrom(phrases, last) {
-  const { over } = last, used = phrases.filter((p) => p.over === over && !p.idea && p.sound === last.sound), events = [], r = (t) => Math.max(0, Math.round(over.at(t) * 1e4) / 1e4);
-  let controls = new Controls();
-  for (const b of used[0].before) controls.take(b);
-  for (const p of used) {
-    for (const b of p.before) if (!controls.snapshot().some((c) => c.join() === b.join())) { events.push([r(p.start), b]); controls.take(b); }
-    const down = new Map();
-    for (const [t, b] of p.events) { const key = ((b[0] & 15) << 7) | b[1]; if (isOn(b)) down.set(key, b); else if (isOff(b)) down.delete(key); events.push([r(t), b]); controls.take(b); }
-    for (const b of down.values()) events.push([r(p.end), [0x80 | (b[0] & 15), b[1], 64]]);
-  }
-  return { track: { name: last.sound?.name || "Piano", events, before: used[0].before, length: Math.max(r(last.end), events.at(-1)[0]), sound: last.sound }, used };
-}
-// Adds it. If it goes on past the idea's end, so does the idea, unless its end was cut on purpose.
-export function addTrack(idea, track) {
-  const names = [ownName(idea), ...(idea.layers || []).map((l) => l.name)], name = track.name;
-  for (let k = 2; names.includes(track.name); k++) track.name = `${name} ${k}`;
-  (idea.layers ??= []).push(track);
-  if (track.length > idea.length) { if (idea.to >= idea.length - 1e-3) idea.to = track.length; idea.length = track.length; }
-}
 // What the first track is called: after its sound, like any other, until it's given another name.
 // (For a while it was called what the idea was.)
 export const ownName = (i) => (i.track && !(i.track.startsWith(`${i.sound.name} Idea `) && /^\d+$/.test(i.track.slice(i.sound.name.length + 6))) ? i.track : i.sound.name);
 // All of an idea's tracks, its own first, each to be sliced with the idea's ends.
 export const tracksOf = (idea) => [{ name: ownName(idea), events: idea.events, before: idea.before, sound: idea.sound, muted: !!idea.muted, quant: idea.quant, own: true }, ...(idea.layers || []).map((l, index) => ({ ...l, index }))];
-
-// Moves the start back one phrase. False if there's nothing earlier.
-export function reachBack(idea) {
-  const earlier = idea.starts.filter((s) => s < idea.from - 0.001).at(-1);
-  if (earlier === undefined) return false;
-  idea.from = earlier;
-  return true;
-}
 
 export const onsets = (idea) => idea.events.filter(([, b]) => isOn(b)).map(([t]) => t);
 
@@ -238,28 +194,18 @@ const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29,
 const MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
 export const noteName = (n) => `${NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
 const NAMES = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
-export function guessKey(weights) {
+// Every major and minor key by how well it matches, best first: [{ score, tonic, minor }…]. weights: how much of each of the twelve notes.
+export function rankKeys(weights) {
   const total = weights.reduce((a, b) => a + b, 0);
-  if (total <= 0 || weights.filter((w) => w > 0).length < 3) return null;
-  const mean = (a) => a.reduce((x, y) => x + y, 0) / 12;
+  if (total <= 0 || weights.filter((w) => w > 0).length < 3) return [];
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / 12, mw = mean(weights), out = [];
   const corr = (p, k) => {
-    const mw = mean(weights), mp = mean(p);
+    const mp = mean(p);
     let n = 0, a = 0, b = 0;
     for (let i = 0; i < 12; i++) { const w = weights[(i + k) % 12] - mw, q = p[i] - mp; n += w * q; a += w * w; b += q * q; }
     return a && b ? n / Math.sqrt(a * b) : 0;
   };
-  let best = null;
-  for (let k = 0; k < 12; k++) for (const minor of [false, true]) {
-    const score = corr(minor ? MINOR : MAJOR, k);
-    if (!best || score > best.score) best = { score, tonic: k, minor };
-  }
-  return best.score < 0.5 ? null : { ...best, name: `${NAMES[best.tonic]} ${best.minor ? "minor" : "major"}` };
+  for (let k = 0; k < 12; k++) for (const minor of [false, true]) out.push({ score: corr(minor ? MINOR : MAJOR, k), tonic: k, minor });
+  return out.sort((a, b) => b.score - a.score);
 }
-export function keyOf(idea) {
-  const w = new Array(12).fill(0), down = new Map();
-  for (const [t, b] of slice(idea).events) {
-    if (isOn(b)) down.set(b[1], t);
-    else if (isOff(b) && down.has(b[1])) { w[b[1] % 12] += Math.min(2, t - down.get(b[1])) + 0.1; down.delete(b[1]); }
-  }
-  return guessKey(w);
-}
+export function guessKey(weights) { const [best] = rankKeys(weights); return !best || best.score < 0.5 ? null : { ...best, name: `${NAMES[best.tonic]} ${best.minor ? "minor" : "major"}` }; }

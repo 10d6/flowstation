@@ -3,13 +3,14 @@
 // another. The bar numbers are above them. Heights are the same for all.
 import { h } from "./dom.js";
 import { audible, barName, colorNumber, conducts, heard, labelOf, nameOf, notesIn, onTrack } from "./timeline.js";
+import { holds } from "./chords.js";
 import { noteName } from "./phrases.js";
 
 // They differ in lightness as well as hue. More than four only come from older pieces.
 export const COLORS = ["#ffc069", "#6f9df0", "#c9f0d8", "#d9708f", "#b9a3f5", "#9aa7b8"];
 export const colorOf = (piece, part) => COLORS[colorNumber(piece, part) % COLORS.length];
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const LEFT = 10, HEAD = 15, LEAST = 14, INK = "#f8f1e4";   // HEAD: for an idea's name, LEAST: rows there's room for, however few are used
+const LEFT = 10, HEAD = 15, LEAST = 14, INK = "#f8f1e4", LIT = "#a99af0";   // HEAD: for an idea's name, LEAST: rows there's room for, however few are used
 export const GAP = 4, RULER = 22, SMALL = 26;   // SMALL: how tall a track with nothing on it is
 
 export class Roll {
@@ -88,12 +89,12 @@ export class Roll {
   zoom(by, q = this.view.left + this.wide / this.view.ppb / 2) { const p = Math.max(1.5, Math.min(120, this.to.ppb * by)), x = (q - this.to.left) * this.to.ppb; this.to.ppb = p; this.to.left = q - x / p; this.dirty = true; }
   // All of it, with a little room before bar 1 to put something there.
   fit(now = false) {
-    const m = this.piece?.meter || 4, b = Math.max(m * 6, ...[...this.shown.values()].map((s) => s.to + s.e)), from = -m / 2, to = Math.ceil(b / m + 0.6) * m;
+    const m = this.piece?.meter || 4, b = Math.max(m * 6, ...(this.piece?.chords || []).map((c) => c.at + c.length), ...[...this.shown.values()].map((s) => s.to + s.e)), from = -m / 2, to = Math.ceil(b / m + 0.6) * m;
     this.to.ppb = Math.max(1.5, Math.min(60, this.wide / (to - from))); this.to.left = from; if (now) Object.assign(this.view, this.to); this.dirty = true;
   }
   // Keeps the playhead in sight while it moves.
   follow(q) { const l = this.to.left, w = this.wide / this.to.ppb; if (!this.busy && (q > l + w * 0.92 || q < l)) { this.to.left = q - w * 0.12; this.dirty = true; } }
-  setHead(q) { this.at = q; this.head.style.transform = this.mark2.style.transform = `translateX(${this.x(q)}px)`; }
+  setHead(q) { this.at = q; const t = `translateX(${this.x(q)}px)`; for (const el of [this.head, this.mark2, this.also]) if (el) el.style.transform = t; }
   // Where something dragged in would go: { at, part }, or null.
   aim(e) {
     const b = this.el.getBoundingClientRect(), on = !!e && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; this.drop.hidden = !on; if (!on) { this.hold = null; this.deep = false; return null; }
@@ -158,6 +159,12 @@ export class Roll {
         const top = this.top(k), high = this.talls[k]; g.save(); g.beginPath(); g.roundRect(0, top, w, high, 7); g.clip(); g.fillStyle = "#0d1426"; g.globalAlpha = this.track2 === part.id ? 0.86 : 0.7; g.fillRect(0, top, w, high);
         if (r) { g.fillStyle = "#ffb454"; g.globalAlpha = r.on ? 0.09 : 0.03; g.fillRect(this.x(r.from), top, this.x(r.to) - this.x(r.from), high); }
         g.fillStyle = INK; for (let q = Math.max(0, Math.floor(v.left / m) * m); this.x(q) < w; q++) { const bar = q % m === 0; if ((!bar && v.ppb < 11) || (bar && each < 7 && (q / m) % by)) continue; g.globalAlpha = bar ? 0.2 : 0.07; g.fillRect(Math.round(this.x(q)), top, 1, high); }
+        // The scale's rows a little lighter, and each chord's notes for as long as it lasts.
+        const l = this.lights, [lo, hi] = this.used[k]?.size ? this.ranges.get(part.id) : [1, 0], tall = this.row(lo, hi, high);
+        if (l && (l.scale || l.chords.length)) for (let n = Math.ceil(lo); n <= hi; n++) {
+          const y = top + this.y(n, lo, hi, high) - tall / 2; if (l.scale?.(n)) { g.fillStyle = INK; g.globalAlpha = 0.045; g.fillRect(this.x(0), y, w, tall); }
+          for (const c of l.chords) if (holds(c, n)) { g.fillStyle = LIT; g.globalAlpha = c.bright ? 0.34 : 0.17; g.fillRect(this.x(c.at), y, c.length * v.ppb - 1, tall); }
+        }
         // Before bar 1 there's room, but nothing yet.
         if (this.x(0) > 0) { g.fillStyle = "#050914"; g.globalAlpha = 0.45; g.fillRect(0, top, this.x(0), high); }
         g.restore();
@@ -184,7 +191,7 @@ export class Roll {
       const l = this.ranges.get(part.id); if (!this.used[k]?.size || !l || this.row(...l, this.talls[k]) < 10) return; g.font = font(11); g.textBaseline = "middle";
       for (const n of this.used[k]) { const y = this.top(k) + this.y(n, ...l, this.talls[k]), t = noteName(n), wide = g.measureText(t).width; g.globalAlpha = 0.72; g.fillStyle = "#0d1426"; g.beginPath(); g.roundRect(2, y - 6, wide + 6, 12, 4); g.fill(); g.globalAlpha = 0.8; g.fillStyle = INK; g.fillText(t, 5, y + 0.5); }
     });
-    g.globalAlpha = 1; this.setHead(this.at);
+    g.globalAlpha = 1; this.setHead(this.at); this.drawn?.();
   }
 }
 // An idea's notes, small.

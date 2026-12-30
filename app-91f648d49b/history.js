@@ -1,7 +1,7 @@
 // Undo and redo, for everything that's done to ideas and pieces. What was
 // played is never changed, only pointed to, so a step costs next to nothing.
 // No page code here (tests/history.test.mjs).
-const FIELDS = ["name", "track", "events", "before", "starts", "from", "to", "length", "sound", "given", "onBar", "times", "meter", "muted", "gone", "quant", "loop", "draft", "layers", "parts", "placed", "aside", "conductor", "bpm", "tempo", "region", "moved", "lead"];
+const FIELDS = ["name", "track", "events", "before", "starts", "from", "to", "length", "sound", "given", "onBar", "times", "meter", "muted", "gone", "quant", "loop", "draft", "layers", "parts", "placed", "aside", "conductor", "bpm", "tempo", "region", "moved", "lead", "key", "chords", "chordTrack"];
 // On the tracks, steady or not is a step too. For a looped piece it's only a way of hearing it.
 const fieldsOf = (x) => (x.timeline ? [...FIELDS, "steady"] : FIELDS);
 const SHARED = new Set(["events", "before", "starts", "sound", "given", "beats", "mine", "even"]), MOST = 100, JOIN = 1500;
