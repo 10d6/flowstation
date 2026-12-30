@@ -21,8 +21,8 @@ them.
 2. **The person names the change; the app carries it out.** Guess, say why, and be
    easy to overrule. Don't write music for them unasked, or suggest what comes next.
 3. **Nothing good gets lost.** Outside a piece, capture is always on; in one, Record decides. Cuts only move an idea's
-   ends; the notes around it stay. Changes are settings beside the notes. (Scratch
-   sessions nobody used will be cleared in time, never without warning.)
+   ends; the notes around it stay. Changes are settings beside the notes. Scratch is only
+   cleared by hand.
 4. **Motion is the quality bar**, more than detail. Nothing jumps: values ease
    (feel.js), things have weight (springs in lake.js), strokes are fixed to what
    they paint. A note shows on the next frame.
@@ -54,7 +54,7 @@ them.
   It has one steady tempo (`tempo`), or it follows a track's timing (`steady: false`, `lead`, `conductor`). Pieces from before there was a `tempo` go on sounding as they did.
   Its timing is kept in the piece, so taking that idea off changes nothing. Add never covers anything; dropping an idea on another merges them. Changes go through `pieces.touch`. It's played from audio rendered in the background, never
   from another live piano.
-- Everything played outside a piece goes to scratch (`scratch.js`) as each phrase ends, stored once, in a database of its own. On a track it's a copy. Names are `nameFor`'s. Nothing is cleared by itself yet: `due` only says what would be.
+- Everything played outside a piece goes to scratch (`scratch.js`) as each phrase ends, stored once, in a database of its own. On a track it's a copy. Names are `nameFor`'s. Nothing is cleared by itself.
 - **Previews share the browser's storage with the live page.** Never raise the version of the `flowstation` database, change what's in it, or clear anything of someone's from a preview.
 - *Today*, for looped pieces: with My timing the first track is the conductor: the grid, the metronome and the other tracks follow its beats
   as it was played. Steady has no conductor. Deleting the first track only hides it; its beats still count.

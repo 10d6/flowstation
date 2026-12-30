@@ -15,7 +15,7 @@ export function notes(i) {
 }
 
 export class ScratchPanel {
-  // o: { scratch, ideas, piece(), where(idea): { text, on }, put(idea, place or null), asPiece(idea), onTrack(idea), kept(), putKept(item, place), dropKept(item), aim(event) }
+  // o: { scratch, ideas, piece(), where(idea): { text, on }, put(idea, place or null), onTrack(idea), kept(), putKept(item, place), dropKept(item), aim(event) }
   constructor(o) {
     Object.assign(this, o); this.chosen = new Set(); this.last = null; this.open = new Map(); this.pictures = new WeakMap(); this.key = null;
     this.list = h("div", { className: "list" }); this.foot = h("div", { className: "many", hidden: true });
@@ -28,14 +28,14 @@ export class ScratchPanel {
   groups() {
     const all = this.scratch.sessions, kept = this.kept(), out = [];
     if (kept.length) out.push({ id: "kept", name: `Also in ${this.piece().name}`, list: kept, on: this.open.get("kept") ?? true, kept: true });
-    all.forEach((s, k) => { const id = s.id, name = s.piece && (this.pieceName(s.piece) || s.piece.name); out.push({ id, session: s, name: `${dayName(s.began)}${name ? ` · ${name}` : ""}`, title: fullDate(s.began), list: s.ideas, on: this.open.get(id) ?? (k === 0 || s.visit === this.scratch.visit), due: this.scratch.due(s, all) }); });
+    all.forEach((s, k) => { const id = s.id, name = s.piece && (this.pieceName(s.piece) || s.piece.name); out.push({ id, session: s, name: `${dayName(s.began)}${name ? ` · ${name}` : ""}`, title: fullDate(s.began), list: s.ideas, on: this.open.get(id) ?? (k === 0 || s.visit === this.scratch.visit) }); });
     const old = this.older; if (old.length) out.push({ id: "older", name: "Kept before, or opened", list: old, on: this.open.get("older") ?? !all.length });
     return out;
   }
   update() {
     if (!this.piece() || this.lifting) return;
     const g = this.groups(), playing = this.ideas.playing?.idea, known = new Set(g.flatMap((x) => x.list)); for (const i of this.chosen) if (!known.has(i)) this.chosen.delete(i);
-    const key = JSON.stringify(g.map((x) => [x.id, x.name, x.on, x.due, x.list.length, x.on && x.list.map((i) => [i.id, i.name, i.from, i.to, this.onTrack(i), this.chosen.has(i), i === playing])]));
+    const key = JSON.stringify(g.map((x) => [x.id, x.name, x.on, x.list.length, x.on && x.list.map((i) => [i.id, i.name, i.from, i.to, this.onTrack(i), this.chosen.has(i), i === playing])]));
     if (key !== this.key) { this.key = key; this.draw(g, playing); }
     this.places();
   }
@@ -46,7 +46,7 @@ export class ScratchPanel {
     this.list.replaceChildren(...groups.flatMap((g) => {
       const fold = btn({ className: "fold", "aria-expanded": String(g.on), title: g.title || "", onclick: () => { this.open.set(g.id, !g.on); this.update(); } }, h("i"), h("span", {}, g.name));
       const clear = btn({ className: "small quiet", "aria-label": `Clear ${g.name}`, title: "Remove everything in this session", onclick: () => { if (!clear.dataset.sure) { clear.dataset.sure = 1; clear.textContent = "Really?"; return; } this.scratch.remove(g.list, `clearing ${g.name}`); this.say(`Cleared. Ctrl Z brings it back`); } }, "Clear");
-      return [h("div", { className: "session" }, fold, g.due ? h("em", { title: "Nothing in it was used, and you've played since. Nothing is cleared by itself yet; this shows what would be" }, "would clear") : g.on ? "" : h("em", {}, String(g.list.length)), g.session && g.on ? clear : ""), ...(g.on ? g.list.map((i) => this.row(i, g, playing)) : [])];
+      return [h("div", { className: "session" }, fold, g.on ? "" : h("em", {}, String(g.list.length)), g.session && g.on ? clear : ""), ...(g.on ? g.list.map((i) => this.row(i, g, playing)) : [])];
     }), groups.some((g) => g.session) ? "" : h("p", {}, "What you play outside a piece is kept here. Click an idea to hear it."));
     const n = this.chosen.size; this.foot.hidden = n < 2; if (n > 1) this.foot.replaceChildren(h("span", {}, `${n} chosen`), btn({ className: "small", onclick: () => this.remove() }, "Remove them"), btn({ className: "small quiet", onclick: () => this.choose(null) }, "None"));
     this.list.scrollTop = top; if (had) this.list.querySelector(`[data-id="${had}"]`)?.focus({ preventScroll: true });
@@ -60,7 +60,7 @@ export class ScratchPanel {
     if (i === playing) this.heardEl = el;
     if (one) {
       const add = btn({ className: "small main", onclick: () => this.placed(i, null) }); this.add = { idea: i, el: add };
-      el.append(h("div", { className: "does" }, add, g.kept ? "" : btn({ className: "small quiet", title: "Save it as a piece of its own, for later", onclick: () => this.asPiece(i) }, "Save as piece"), g.kept ? "" : btn({ className: "small quiet", onclick: () => this.rename(i, g) }, "Rename")));
+      el.append(h("div", { className: "does" }, add, g.kept ? "" : btn({ className: "small quiet", onclick: () => this.rename(i, g) }, "Rename")));
     }
     this.liftable(main, i); return el;
   }

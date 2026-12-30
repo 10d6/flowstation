@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Scratch, dayName, fullDate, nameFor } from "../web/js/scratch.js";
 import { History } from "../web/js/history.js";
 import { Tracker } from "../web/js/phrases.js";
-const DAY = 86400000, at = (d, hh = 15, m = 45) => new Date(2026, 11, d, hh, m).getTime(), sound = { name: "Yamaha C5", patch: {} };
+const at = (d, hh = 15, m = 45) => new Date(2026, 11, d, hh, m).getTime(), sound = { name: "Yamaha C5", patch: {} };
 const phrase = (t = 10) => ({ start: t, end: t + 1, before: [], events: [[t, [0x90, 60, 80]], [t + 1, [0x80, 60, 0]]], sound });
 function make(t = at(28)) { const kept = new Map(), h = new History(); let now = t; const s = new Scratch({ put: (i) => kept.set(i.id, i), drop: (id) => kept.delete(id), history: h, now: () => now }); return { s, h, kept, go: (x) => { now = x; } }; }
 // Another opening of the app, with what was stored.
@@ -22,12 +22,7 @@ test("sessions: newest first, and none that's empty", () => {
 });
 test("removing is at once, for one or many, and undone in one go", () => {
   const { s, h, kept } = make(), l = [1, 2, 3].map(() => s.take(phrase())); assert.equal(s.remove([l[0], l[2]]), 2); assert.deepEqual(s.list, [l[1]]); assert.equal(kept.size, 1); h.undo(); assert.equal(s.list.length, 3); assert.equal(kept.size, 3); h.redo(); assert.equal(kept.size, 1); assert.equal(s.remove([l[0]]), 0);
-  s.rename(l[1], " Hook "); assert.equal(l[1].name, "Hook"); assert.equal(l[1].used, true); h.undo(); assert.equal(l[1].name, "Yamaha C5 12/28 3:45pm 2"); assert.equal(l[1].used, undefined); assert.equal(s.rename(l[1], "  "), false);
-});
-test("a session would go if it's unused, over a day old, and the app was played more than once since", () => {
-  let o = make(at(1)); const a = o.s.take(phrase()), due = (x) => x.s.due(x.s.sessions.find((q) => q.ideas.some((i) => i.id === a.id)));
-  o.go(at(20)); assert.equal(due(o), false, "it's this one"); o = again(o, at(2, 16)); o.s.take(phrase()); assert.equal(due(o), false, "played once since"); o = again(o, at(2, 18)); assert.equal(due(o), false, "opened, but not played"); o.s.take(phrase()); assert.equal(due(o), true);
-  const early = again(make(at(1)), at(1)); assert.equal(early.s.sessions.length, 0); let q = make(at(1)); const b = q.s.take(phrase()); for (const hh of [16, 17, 18]) { q = again(q, at(1, hh)); q.s.take(phrase()); } const of = () => q.s.sessions.find((x) => x.ideas.some((i) => i.id === b.id)); assert.equal(q.s.due(of()), false, "not a day old yet"); q.go(at(2, 16)); assert.equal(q.s.due(of()), true); q.s.use(q.s.list.find((i) => i.id === b.id)); assert.equal(q.s.due(of()), false, "used");
+  s.rename(l[1], " Hook "); assert.equal(l[1].name, "Hook"); h.undo(); assert.equal(l[1].name, "Yamaha C5 12/28 3:45pm 2"); assert.equal(s.rename(l[1], "  "), false);
 });
 test("a loop that comes round begins another phrase, with a note struck just before it", () => {
   const t = new Tracker(), got = []; t.sound = sound; t.onEnd = (p) => got.push(p); const on = (at, n) => t.midi(at, [0x90, n, 80]), off = (at, n) => t.midi(at, [0x80, n, 0]);

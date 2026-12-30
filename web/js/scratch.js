@@ -1,4 +1,4 @@
-// Scratch: everything that's played, by session, whether or not it's used.
+// Scratch: everything that's played, by session, until it's removed.
 // No page code here (tests/scratch.test.mjs). The storing is handed in.
 //
 // An idea here is what phrases.js makes of one phrase, and:
@@ -6,10 +6,8 @@
 //   session   { id, began, visit, piece?: { id, name } }. A session is just the ideas that share one, so an
 //             empty one is never there. visit: which opening of the app it was in
 //   (Ideas from when what's played in a piece was kept too may have a spot, which isn't used, and their session a piece, which names it.)
-//   used      it's been added to a piece, saved, renamed or exported
 import { ideaFrom } from "./phrases.js";
 
-const DAY = 86400000;
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const clockTime = (d) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}${d.getHours() < 12 ? "am" : "pm"}`;
 // Yamaha C5 12/28 3:45pm, and a number if there's one like that already.
@@ -43,11 +41,10 @@ export class Scratch {
     this.list.unshift(idea); this.put(idea); this.changed();
     return idea;
   }
-  use(idea) { if (this.has(idea) && !idea.used) { idea.used = true; this.put(idea); } }
   rename(idea, name) {
-    name = name.trim(); const was = idea.name, used = idea.used; if (!name || name === was || !this.has(idea)) return false;
-    const set = (n, u) => { idea.name = n; if (u) idea.used = true; else delete idea.used; if (this.has(idea)) this.put(idea); this.changed(); };
-    set(name, true); this.history.push({ what: `renaming ${was}`, back: () => set(was, used), again: () => set(name, true) }); return true;
+    name = name.trim(); const was = idea.name; if (!name || name === was || !this.has(idea)) return false;
+    const set = (n) => { idea.name = n; if (this.has(idea)) this.put(idea); this.changed(); };
+    set(name); this.history.push({ what: `renaming ${was}`, back: () => set(was), again: () => set(name) }); return true;
   }
   // At once, and undone in one go.
   remove(ideas, what) {
@@ -56,14 +53,10 @@ export class Scratch {
     out(); this.history.push({ what: what || (gone.length === 1 ? `removing ${gone[0].name}` : `removing ${gone.length} ideas`), back: () => { this.list = [...this.list, ...gone].sort((a, b) => b.created - a.created); for (const i of gone) this.put(i); this.changed(); }, again: out });
     return gone.length;
   }
-  // By date, newest first, with their ideas the same way: [{ id, began, piece, visit, ideas, last, used }…].
+  // By date, newest first, with their ideas the same way: [{ id, began, piece, visit, ideas }…].
   get sessions() {
     const by = new Map();
-    for (const i of this.list) { const s = i.session || { id: "?", began: i.created }; if (!by.has(s.id)) by.set(s.id, { ...s, ideas: [], last: 0, used: false }); const o = by.get(s.id); o.ideas.push(i); o.last = Math.max(o.last, i.created); o.used ||= !!i.used; }
+    for (const i of this.list) { const s = i.session || { id: "?", began: i.created }; if (!by.has(s.id)) by.set(s.id, { ...s, ideas: [] }); by.get(s.id).ideas.push(i); }
     return [...by.values()].sort((a, b) => b.began - a.began);
-  }
-  // Would it be cleared? Nothing in it was used, it's more than a day old, and the app has been played more than once since.
-  due(session, all = this.sessions) {
-    return !session.used && session.id !== this.session?.id && this.now() - session.last > DAY && new Set(all.filter((s) => s.began > session.last && s.visit !== session.visit).map((s) => s.visit)).size > 1;
   }
 }

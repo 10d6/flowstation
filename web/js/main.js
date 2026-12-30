@@ -226,7 +226,6 @@ work.ticked = () => { if (panel === "sound") show("sound"); };
 pieces.round = (p) => setTimeout(() => { if (tracker.current?.over?.play === p) tracker.split(now()); }, pieces.late * 1000);
 // Closed in the middle of something: that's stored too.
 addEventListener("pagehide", () => tracker.finish(tracker.lastEvent));
-work.asPiece = async (i) => { const p = pieces.fresh(i.name); for (const v of versionsOf(i, await ideas.tempo(i), i.name)) { const x = itemOf([v]); if (!place(p, x, 0, { lead: !!i.followed })) p.aside.push(x); } pieces.touch(p, `saving ${i.name} as a piece`); scratch.use(i); world?.kept(); say(`Saved as ${p.name}, under Pieces`, 4000); };
 work.sounds = () => (engine.info?.presets || []).map((p) => ({ name: soundName(p), patch: p.patch }));
 bar.before = () => { work.hide(); home(); }; bar.gone = () => { relabel(); home(); };
 bar.piecesNow = () => pieces.list;

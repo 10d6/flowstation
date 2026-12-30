@@ -53,8 +53,8 @@ let browser, got0;
   assert.equal(await W(() => window.flowstation.pieces.list.length), 0, "an empty piece isn't kept");
   // Going through by ear, with the arrows.
   await pick("Answer"); await page.waitForFunction(() => window.flowstation.ideas.playing?.idea.name === "Answer"); await page.keyboard.press("ArrowDown"); await page.waitForFunction(() => window.flowstation.ideas.playing?.idea.name === "Low line"); let level = 0; for (let k = 0; k < 20 && level < 0.01; k++) { await page.waitForTimeout(80); level = await W(() => window.peak()); } assert.ok(level > 0.01, `it's heard (${level})`); await page.screenshot({ path: path.join(out, "t1-scratch.png") });
-  await page.getByRole("button", { name: "Save as piece" }).click(); await page.waitForFunction(() => window.flowstation.pieces.list.length === 1); assert.equal(await W(() => window.flowstation.work.piece.placed.length), 0); await page.keyboard.press("Escape"); assert.equal(await W(() => window.flowstation.ideas.playing), null);
-  step("scratch is gone through by ear, and an idea can be saved as a piece for later");
+  assert.equal(await page.getByRole("button", { name: "Save as piece" }).count(), 0); assert.equal(await W(() => window.flowstation.work.piece.placed.length), 0); await page.keyboard.press("Escape"); assert.equal(await W(() => window.flowstation.ideas.playing), null);
+  step("the ideas are gone through by ear");
 
   // Removing: one, several, and back.
   await W(() => { for (const n of ["One", "Two", "Three"]) shelve(n, 100, [0, 1], 60); }); const count = () => W(() => window.flowstation.scratch.list.length); assert.equal(await count(), 6);
@@ -62,7 +62,7 @@ let browser, got0;
   await pick("Three"); await row("One").locator(".take").click({ modifiers: ["Shift"] }); await page.screenshot({ path: path.join(out, "t12-several.png") }); await page.keyboard.press("Delete"); assert.equal(await count(), 3); await page.keyboard.press("Escape");
   step("one or several are removed at once, and undone");
 
-  await add("Theme"); await placed(1); assert.equal(await W(() => window.flowstation.pieces.list.length), 2, "the first idea on a track starts the piece");
+  await add("Theme"); await placed(1); assert.equal(await W(() => window.flowstation.pieces.list.length), 1, "the first idea on a track starts the piece");
   await add("Low line"); await placed(2);
   const names = () => W(async () => { const T = await import(new URL(document.querySelector("script[type=module]").src.replace("main.js", "timeline.js"))), p = window.flowstation.work.piece; return p.parts.map((x) => T.nameOf(p, x)); }), P = () => W(() => { const p = window.flowstation.work.piece, on = (id) => p.parts.findIndex((x) => x.id === id) + 1; return { tempo: p.tempo, steady: p.steady, aside: p.aside.map((i) => i.versions[0].name), placed: p.placed.map((i) => [i.versions[0].name, on(i.part), i.at, i.versions.length]) }; });
   const C5 = await W(() => window.flowstation.tracker.sound.name); assert.deepEqual(await names(), [C5, `${C5} 2`, "Track 3", "Track 4"]);
@@ -114,7 +114,7 @@ let browser, got0;
   step("moved by keys, undone, deleted by either key and brought back");
 
   // One from when ideas remembered the bar they were played at goes to the playhead like any other; and there's no keeping one with the piece.
-  await W(() => { const f = window.flowstation, w = f.work; shelve("Old spot", 100, [0, 1], 60); f.scratch.list[0].spot = { piece: w.piece.id, at: 0, moved: 0, beats: [0, 0.6] }; w.go(20); }); await pick("Old spot"); assert.match(await page.locator(".does .main").textContent(), /at bar 6$/); assert.deepEqual(await page.locator(".does button").allTextContents().then((l) => l.slice(1)), ["Save as piece", "Rename"]); await page.keyboard.press("Delete"); await page.keyboard.press("Escape");
+  await W(() => { const f = window.flowstation, w = f.work; shelve("Old spot", 100, [0, 1], 60); f.scratch.list[0].spot = { piece: w.piece.id, at: 0, moved: 0, beats: [0, 0.6] }; w.go(20); }); await pick("Old spot"); assert.match(await page.locator(".does .main").textContent(), /at bar 6$/); assert.deepEqual(await page.locator(".does button").allTextContents().then((l) => l.slice(1)), ["Rename"]); await page.keyboard.press("Delete"); await page.keyboard.press("Escape");
 
   // A chosen track; one with something there; and on top of another.
   await W(() => window.flowstation.work.go(24)); await page.getByRole("button", { name: `Choose ${C5} 3` }).click(); await pick("Theme"); assert.equal(await page.locator(".does .main").textContent(), `Add to ${C5} 3 at bar 7`); await page.locator(".does .main").click(); await placed(5); assert.deepEqual((await P()).placed.at(-1), ["Theme", 3, 24, 1], "Add uses the chosen track");
@@ -176,9 +176,9 @@ let browser, got0;
   const wavs = l.filter(([n]) => /\.wav$/.test(n)); assert.equal(wavs.length, 5); for (const [n, b] of wavs) { const v = new DataView(b.buffer, b.byteOffset); let top = 0; for (let k = 44; k + 3 <= b.length; k += 303) top = Math.max(top, Math.abs(v.getInt8(k + 2))); assert.ok(top > 1, `${n} has sound in it`); }
   const m = readMidi(l.filter(([n]) => /\.mid$/.test(n))[2][1]); near(m.events.find(([, b]) => (b[0] & 0xf0) === 0x90)[0], 0, 0.02, "the files begin at bar 1");
   const was = await W(() => { const p = window.flowstation.work.piece; return JSON.stringify([p.name, p.placed.map((i) => [i.at, i.versions.length, i.versions[0].events.length]), p.conductor]); });
-  const scratched = await count(); await enter(); await page.waitForFunction((n) => window.flowstation.scratch.list.length === n, scratched); await page.waitForFunction(() => window.flowstation.pieces.list.length === 4); assert.equal(await count(), scratched, "scratch is all there too"); await page.getByRole("button", { name: "Pieces", exact: true }).click(); await page.screenshot({ path: path.join(out, "t8-list.png") }); await page.locator(".shelf .open", { hasText: "Piece 1" }).click();
+  const scratched = await count(); await enter(); await page.waitForFunction((n) => window.flowstation.scratch.list.length === n, scratched); await page.waitForFunction(() => window.flowstation.pieces.list.length === 3); assert.equal(await count(), scratched, "scratch is all there too"); await page.getByRole("button", { name: "Pieces", exact: true }).click(); await page.screenshot({ path: path.join(out, "t8-list.png") }); await page.locator(".shelf .open", { hasText: "Piece 1" }).click();
   const is = () => W(() => { const p = window.flowstation.work.piece; return JSON.stringify([p.name, p.placed.map((i) => [i.at, i.versions.length, i.versions[0].events.length]), p.conductor]); }); assert.equal(await is(), was);
-  await W((b) => window.flowstation.openAll([["a.zip", Uint8Array.from(atob(b), (c) => c.charCodeAt(0))]]), zip.toString("base64")); await page.waitForFunction(() => window.flowstation.pieces.list.length === 5); assert.equal(JSON.parse(await is())[1].length, JSON.parse(was)[1].length);
+  await W((b) => window.flowstation.openAll([["a.zip", Uint8Array.from(atob(b), (c) => c.charCodeAt(0))]]), zip.toString("base64")); await page.waitForFunction(() => window.flowstation.pieces.list.length === 4); assert.equal(JSON.parse(await is())[1].length, JSON.parse(was)[1].length);
   step("it's there after a reload, and opens from its file");
   // The live page's own database is as it was: same version, same stores.
   assert.deepEqual(await W(() => new Promise((y) => { const r = indexedDB.open("flowstation"); r.onsuccess = () => y([r.result.version, [...r.result.objectStoreNames]]); })), [1, ["ideas", "kv"]]); step("the live page's storage is untouched");
