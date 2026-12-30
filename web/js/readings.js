@@ -7,7 +7,7 @@
 //
 // A reading: pos, where the last note was, in beats; t, when that was, smoothed;
 // p, seconds a beat; a, b, c, how unsure it is of those; cost; from, the one before.
-export const WAYS = { noise: 0.036, calm: 0.06, bend: 0.17, bending: 0.8, stray: 3.2, skip: 0.7, home: 5, free: 0.15, half: 1.3, quarter: 1.7, third: 1.5, low: 1.4, most: 28, lean: 1.7, dead: 0.015 };
+const WAYS = { noise: 0.036, calm: 0.06, bend: 0.17, bending: 0.8, stray: 3.2, skip: 0.7, home: 5, free: 0.15, half: 1.3, quarter: 1.7, third: 1.5, low: 1.4, most: 28, lean: 1.7, dead: 0.015 };
 const SPOTS = [0, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4], LONG = 4000;
 
 export class Readings {

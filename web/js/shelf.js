@@ -1,10 +1,10 @@
-// Where kept ideas live: one record each in this browser's database, so
-// keeping the hundredth costs no more than the first. Also remembers the
-// folder ideas are saved to. Without a database, ideas last until the page closes.
+// Where everything's stored: one record each in this browser's databases, so keeping the hundredth costs no
+// more than the first. "flowstation" has the ideas and looped pieces from before, what's been opened from files, and the
+// folder that's saved to. Pieces and scratch have one each. Without a database, things last until the page closes.
 //
 // Every preview is at the same address as the live page, so they share this with
 // it. Never raise the version of "flowstation" or change what's in it: a page that's
-// a version behind couldn't open it. Pieces and scratch have a database each.
+// a version behind couldn't open it.
 const database = (name, make) => { let opening; return () => (opening ??= new Promise((resolve, reject) => {
   const r = indexedDB.open(name, 1);
   r.onupgradeneeded = () => make(r.result);

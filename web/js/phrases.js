@@ -5,8 +5,6 @@
 
 import { beatsAcross, sameBeat } from "./click.js";
 
-const CONTEXT = 300;      // seconds of playing an idea remembers from before its start
-const HISTORY = 1800;     // seconds of phrases remembered to reach back into
 const PEDAL_WAIT = 8;     // keys up but the pedal still down: the phrase ends after this long
 const STUCK_WAIT = 45;    // a key that never comes up (a lost note-off) can't hold a phrase open for ever
 
@@ -34,7 +32,6 @@ export class Tracker {
     this.pause = pause;
     this.controls = new Controls();
     this.held = new Set();
-    this.phrases = [];        // finished, oldest first
     this.current = null;
     this.sound = null;        // { name, patch } as the next phrase will be played
     this.nextId = 1;
@@ -92,8 +89,6 @@ export class Tracker {
     if (beat && !sameBeat(beat, p.click)) p.click = null;   // it changed on the way. (Turned off since, it still counts.)
     if (!p.click) p.beats = this.beats?.(p, p.events.filter(([, b]) => isOn(b)).map(([t]) => t)) || null;
     this.held.clear();
-    this.phrases.push(p);
-    while (this.phrases.length && this.phrases[0].end < p.end - HISTORY) this.phrases.shift();
     this.onEnd?.(p);
   }
 
@@ -115,36 +110,19 @@ export class Tracker {
 }
 
 // ---- ideas ----------------------------------------------------------------
-// { events: [[seconds, [bytes]]…], before: [bytes…], starts: [seconds…], from, to, length, sound }
-// Seconds count from the start of the context. from..to is the part that's
-// kept; the rest is only there so its start can be moved.
-
-export function ideaFrom(phrases, phrase) {
-  const at = phrases.indexOf(phrase);
-  let first = at;
-  while (first > 0 && phrases[first - 1].sound === phrase.sound && phrase.start - phrases[first - 1].start <= CONTEXT) first--;
-  const used = at < 0 ? [phrase] : phrases.slice(first, at + 1);
-  const zero = used[0].start;
-  const r = (x) => Math.round((x - zero) * 10000) / 10000;
-  const events = [];
-  let controls = new Controls();
-  for (const b of used[0].before) controls.take(b);
-  for (const p of used) {
-    // What moved between phrases (a pedal pressed early) goes in where the phrase starts.
-    for (const b of p.before) if (!controls.snapshot().some((c) => c.join() === b.join())) { events.push([r(p.start), b]); controls.take(b); }
-    const down = new Map();
-    for (const [t, b] of p.events) {
-      if (isOn(b)) down.set((b[0] & 15) << 7 | b[1], b); else if (isOff(b)) down.delete((b[0] & 15) << 7 | b[1]);
-      events.push([r(t), b]);
-      controls.take(b);
-    }
-    for (const b of down.values()) events.push([r(p.end), [0x80 | (b[0] & 15), b[1], 64]]);
-  }
+// An idea is a phrase, and what's needed to play it again:
+// { events: [[seconds, [bytes]]…], before: [bytes…], starts, from, to, length, sound }
+// Seconds count from its start. from..to is the part that's kept, and before is how the pedals and wheels stood.
+// starts is from when an idea could reach back into what was played before it; now it's always [0].
+export function ideaFrom(phrase) {
+  const zero = phrase.start, r = (x) => Math.round((x - zero) * 10000) / 10000, down = new Map();
+  const events = phrase.events.map(([t, b]) => { const key = (b[0] & 15) << 7 | b[1]; if (isOn(b)) down.set(key, b); else if (isOff(b)) down.delete(key); return [r(t), b]; });
+  for (const b of down.values()) events.push([r(phrase.end), [0x80 | (b[0] & 15), b[1], 64]]);
   // Played to a metronome, its tempo is known.
   const c = phrase.click || phrase.beats, given = phrase.click ? beatsAcross({ ...c, at: c.at - zero }, 0, r(phrase.end)).map((t) => Math.round(t * 1e4) / 1e4) : phrase.beats ? phrase.beats.beats.map(r) : null;
   // onBar: the first beat given begins a bar. The metronome said so with its accent.
   // followed: and it kept up with the player, so its own timing is meant to be heard.
-  return { ...(given ? { given, onBar: true, meter: c.meter || 4 } : {}), ...(given && !phrase.click && phrase.beats.follow ? { followed: true } : {}), events, before: used[0].before, starts: used.map((p) => r(p.start)), from: r(phrase.start), to: r(phrase.end), length: r(phrase.end), sound: phrase.sound };
+  return { ...(given ? { given, onBar: true, meter: c.meter || 4 } : {}), ...(given && !phrase.click && phrase.beats.follow ? { followed: true } : {}), events, before: phrase.before, starts: [0], from: 0, to: r(phrase.end), length: r(phrase.end), sound: phrase.sound };
 }
 
 // What the first track is called: after its sound, like any other, until it's given another name.

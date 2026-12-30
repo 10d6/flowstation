@@ -37,7 +37,7 @@ import { chordsEnd, goodChord, stepOf, strikesOf, struckTogether } from "./chord
 
 const isOn = (b) => (b[0] & 0xf0) === 0x90 && b[2] > 0, isOff = (b) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && !b[2]);
 const round = (t) => Math.round(t * 1e4) / 1e4;
-export const TRACKS = 4;
+const TRACKS = 4;
 let made = 0;
 export const newId = (kind) => `${kind}${Date.now().toString(36)}${(made++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 

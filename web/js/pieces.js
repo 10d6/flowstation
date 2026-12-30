@@ -51,7 +51,7 @@ export class Pieces {
   remove(piece) {
     const at = this.list.indexOf(piece); if (at < 0) return;
     const drop = () => { this.list = this.list.filter((p) => p !== piece); dropPiece(piece.id).catch(console.error); this.changed(); };
-    drop(); this.history.push({ what: `letting go of ${piece.name}`, goneTo: piece, back: () => { this.list.splice(Math.min(at, this.list.length), 0, piece); this.store(piece); }, again: drop });
+    drop(); this.history.push({ what: `letting go of ${piece.name}`, back: () => { this.list.splice(Math.min(at, this.list.length), 0, piece); this.store(piece); }, again: drop });
   }
   open(piece) { if (this.work === piece) return; this.close(); this.work = piece; this.renew(); }
   close() { this.stop(); this.quiet(); this.work = null; this.plan = null; this.clips.clear(); for (const g of this.parts.values()) g.disconnect(); this.parts.clear(); }
@@ -187,7 +187,7 @@ export class Pieces {
   stop(quiet = false, ended = false) {
     const w = this.waiting; this.waiting = null; if (w?.record) this.recorded?.(null);
     const p = this.playing; if (!p) { if (!quiet) this.changed(); return; }
-    this.playing = null; this.ended = ended ? p.started : null; if (p.live) { for (const n of p.down) this.engine.midi([0x80, n, 64]); this.engine.giveBack(); } this.engine.ticking("pieces", null); this.last = p;
+    this.playing = null; if (p.live) { for (const n of p.down) this.engine.midi([0x80, n, 64]); this.engine.giveBack(); } this.engine.ticking("pieces", null);
     if (!ended) this.quiet();
     this.stopNotes(); if (p.record) this.recorded?.(p); if (!quiet) this.changed();
   }

@@ -15,7 +15,7 @@ export function notes(i) {
 }
 
 export class ScratchPanel {
-  // o: { scratch, ideas, piece(), where(idea): { text, on }, put(idea, place or null), onTrack(idea), kept(), putKept(item, place), dropKept(item), aim(event) }
+  // o: { scratch, ideas, piece(), where(idea): { text, title }, put(idea, place or null), onTrack(idea), kept(), putKept(item, place), dropKept(item), aim(event) }
   constructor(o) {
     Object.assign(this, o); this.chosen = new Set(); this.last = null; this.open = new Map(); this.pictures = new WeakMap(); this.key = null;
     this.list = h("div", { className: "list" }); this.foot = h("div", { className: "many", hidden: true });
