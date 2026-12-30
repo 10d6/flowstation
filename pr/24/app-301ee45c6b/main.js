@@ -353,6 +353,7 @@ function workKey(e, k, at) {
   else if (row && at && (k === "Delete" || k === "Backspace")) { e.preventDefault(); work.panel.remove(); }
   else if (k === "KeyQ" && !e.repeat) work.steady(!work.piece.steady);
   else if (k === "KeyR" && !e.repeat) work.tick();
+  else if (at && k === "Home") { e.preventDefault(); work.back(); }
   else if (k === "KeyH" && !e.repeat) work.chords.show(!work.chords.open);
   else if (at && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); const d = k === "ArrowLeft" ? -1 : 1; if (!work.nudge(d * (e.shiftKey ? work.piece.meter : 1))) work.skip(d); }
   else if (at && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); work.climb(k === "ArrowUp" ? -1 : 1); }
