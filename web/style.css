@@ -161,3 +161,4 @@ body.playing #recent { opacity: 0; pointer-events: none; }
 @media (max-width: 1150px) { .find { grid-template-columns: 11rem minmax(0, 1fr); } } @media (max-width: 640px) { .find { grid-template-columns: minmax(0, 1fr); } .best { grid-auto-flow: column; overflow-x: auto; min-height: 0; } .best .num { display: none; } }
 #work .pop select { background: #0d1426; color: var(--ink); min-height: 30px; padding: 0 .5rem; border: 1px solid var(--line); border-radius: 8px; } #work .pop .setting select:last-child { flex: 1; } #work .pop .levels + p { margin-top: .5rem; }
 .roll.copying .idea { cursor: copy; }
+#work { -webkit-user-select: none; user-select: none; } #work :is(input, textarea) { -webkit-user-select: text; user-select: text; }
