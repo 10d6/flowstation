@@ -23,11 +23,10 @@ export function loopOf(idea, tempo) {
   return { zero: idea.from + tempo.beats[0], cycle: A[n], heard: H[n], times, take, bars, from: idea.from, to: idea.to, meter: m, grid: gridOf(idea, tempo), beats: A, sounds: H, on: steady ? between(A, H) : (t) => t, off: steady ? between(H, A) : (t) => t, steady };
 }
 
-// The tracks of a piece: the idea itself, those kept, and the one being worked
-// on, by the take that's chosen.
 // The first name that's free: Felt, then Felt 2.
 export const freeName = (idea, base) => { const names = [ownName(idea), ...(idea.layers || []).map((l) => l.name)]; let name = base; for (let k = 2; names.includes(name); k++) name = `${base} ${k}`; return name; };
 export const picked = (d) => d?.takes?.find((t) => t.id === d.pick) || null;
+// The tracks of a piece: the idea itself, those kept, and the one being worked on, by the take that's chosen.
 export function piecesOf(idea) {
   const draft = picked(idea.draft);
   // Deleted, the first track is only out of sight: its notes still set the beat and the length.

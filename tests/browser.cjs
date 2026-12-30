@@ -100,7 +100,7 @@ const step = (s) => console.log("·", s);
   await page.locator(".shelf .open", { hasText: "Round" }).click(); await page.waitForFunction(() => window.flowstation.work.piece?.name === "Round");
   let looped = await page.evaluate(async () => { const f = window.flowstation, p = f.work.piece; return { on: p.parts.filter((x) => p.placed.some((i) => i.part === x.id)).map((x) => x.sound.name), region: p.region, same: (await window.stored("Round")) === window.was, n: f.pieces.list.length }; });
   assert.equal(looped.on.length, 2); assert.equal(looped.on[1], "Other"); assert.deepEqual(looped.region, { from: 0, to: 4, on: true }); assert.ok(looped.same, "the looped one is as it was");
-  const again2 = await page.evaluate(async () => { const f = window.flowstation, p = f.work.piece, i = f.ideas.list.find((x) => x.name === "Round"); f.work.hide(); await f.openLooped(i); const same = f.work.piece === p; f.work.hide(); document.querySelector('[data-panel="ideas"]').click(); const listed = [...document.querySelectorAll(".shelf .open b")].filter((b) => b.textContent === "Round").length; f.pieces.remove(p); const after = [...document.querySelectorAll("#panel h3")].map((x) => x.textContent); f.ideas.undo(); document.querySelector('[data-panel="ideas"]').click(); return { same, n: f.pieces.list.length, listed, after }; });
+  const again2 = await page.evaluate(async () => { const f = window.flowstation, p = f.work.piece, i = f.ideas.list.find((x) => x.name === "Round"); f.work.hide(); await f.openLooped(i); const same = f.work.piece === p; f.work.hide(); document.querySelector('[data-panel="pieces"]').click(); const listed = [...document.querySelectorAll(".shelf .open b")].filter((b) => b.textContent === "Round").length; f.pieces.remove(p); const after = [...document.querySelectorAll("#panel h3")].map((x) => x.textContent); f.ideas.undo(); document.querySelector('[data-panel="pieces"]').click(); return { same, n: f.pieces.list.length, listed, after }; });
   assert.deepEqual(again2, { same: true, n: looped.n, listed: 1, after: ["Looped pieces, from before"] }, "opened again it's the same piece, listed once; let go of, the looped one can be opened again");
   // The same from a file that was saved then, and a MIDI file.
   const opened = await page.evaluate(async (midi) => {
@@ -138,7 +138,7 @@ const step = (s) => console.log("·", s);
   await page.screenshot({ path: path.join(out, "9-asleep.png") });
   await page.evaluate(() => { const f = window.flowstation; f.sleep.after = 300; f.play([0x90, 64, 80]); setTimeout(() => f.play([0x80, 64, 0]), 200); });
   await page.waitForTimeout(700);
-  assert.ok(await page.evaluate(() => { const f = window.flowstation; return f.painting && !document.body.classList.contains("asleep") && !!(f.tracker.current?.notes || f.tracker.phrases.at(-1)?.notes); }));
+  assert.ok(await page.evaluate(() => { const f = window.flowstation; return f.painting && !document.body.classList.contains("asleep") && !!(f.tracker.current?.notes || f.tracker.nextId > 1); }));
   step("left alone it sleeps; the note that wakes it is kept");
   await page.reload();
   await page.evaluate(() => window.flowstation.ideas.loaded);

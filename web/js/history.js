@@ -7,7 +7,7 @@ const fieldsOf = (x) => (x.timeline ? [...FIELDS, "steady"] : FIELDS);
 const SHARED = new Set(["events", "before", "starts", "sound", "given", "beats", "mine", "even"]), MOST = 100, JOIN = 1500;
 const copy = (v, key) => (SHARED.has(key) || v === null || typeof v !== "object" ? v : Array.isArray(v) ? v.map((x) => copy(x)) : Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, copy(x, k)])));
 const same = (a, b, key) => a === b || (!SHARED.has(key) && !!a && !!b && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => same(a[k], b[k], k)));
-export const stateOf = (idea) => copy(Object.fromEntries(fieldsOf(idea).filter((k) => idea[k] !== undefined).map((k) => [k, idea[k]])));
+const stateOf = (idea) => copy(Object.fromEntries(fieldsOf(idea).filter((k) => idea[k] !== undefined).map((k) => [k, idea[k]])));
 function put(idea, state) { const s = copy(state); for (const k of fieldsOf(idea)) if (k in s) idea[k] = s[k]; else delete idea[k]; }
 
 export class History {

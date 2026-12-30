@@ -17,7 +17,7 @@ export const NOT_THERE = "No folder chosen. Chrome won't open Desktop or Downloa
 
 // One piano shared by several tracks: a key or pedal stays down until every
 // track that holds it has let go.
-export class Voice {
+class Voice {
   constructor(send) { this.send = send; this.keys = new Map(); this.pedals = new Map(); }
   take(b, who) {
     const n = b[1];
@@ -25,11 +25,6 @@ export class Voice {
     else if (isOff(b)) { const s = this.keys.get(n); if (s) { s.delete(who); if (s.size) return; this.keys.delete(n); } this.send(b); }
     else if ((b[0] & 0xf0) === 0xb0 && n >= 64 && n <= 67) { const m = this.pedals.get(n) || new Map(); m.set(who, b[2]); this.pedals.set(n, m); this.send([b[0], n, Math.max(...m.values())]); }
     else this.send(b);
-  }
-  // One track goes quiet; the others sharing the piano don't notice.
-  hush(who) {
-    for (const [n, s] of [...this.keys]) if (s.delete(who) && !s.size) { this.keys.delete(n); this.send([0x80, n, 64]); }
-    for (const [n, m] of this.pedals) if (m.delete(who)) this.send([0xb0, n, Math.max(0, ...m.values())]);
   }
   quiet() { for (const n of this.keys.keys()) this.send([0x80, n, 64]); for (const c of [64, 66, 67]) this.send([0xb0, c, 0]); this.keys.clear(); this.pedals.clear(); }
 }
@@ -49,11 +44,10 @@ export class Ideas {
   lost() { this.say("This browser isn't storing ideas. Save the ones you want before you close the page.", 8000); }
 
   has(idea) { return this.list.includes(idea); }
-  add(idea, about = {}) {
+  // One that was opened from a file. about: its name, and when it's from.
+  add(idea, about) {
     if (this.has(idea)) return;
-    const n = store.get("count", 0) + (about.name ? 0 : 1), again = about.name ? Math.random().toString(36).slice(2, 6) : "";
-    store.set("count", n);
-    Object.assign(idea, { id: `i${Date.now().toString(36)}${n}${again}`, name: `${idea.sound.name} Idea ${n}`, created: Date.now(), saved: 0, steady: false, ...about });
+    Object.assign(idea, { id: `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, created: Date.now(), saved: 0, steady: false, ...about });
     this.list.unshift(idea);
     this.history.settle(idea);
     this.touch(idea);
@@ -77,7 +71,7 @@ export class Ideas {
     if (this.playing?.idea === idea) this.stop();
     const at = this.list.indexOf(idea), drop = () => { if (this.playing?.idea === idea) this.stop(); this.list = this.list.filter((i) => i !== idea); dropIdea(idea.id).catch(console.error); this.changed(); };
     drop();
-    if (at >= 0) this.history.push({ what: `letting go of ${idea.name}`, gone: idea, back: () => { this.list.splice(Math.min(at, this.list.length), 0, idea); this.store(idea); }, again: drop });
+    if (at >= 0) this.history.push({ what: `letting go of ${idea.name}`, back: () => { this.list.splice(Math.min(at, this.list.length), 0, idea); this.store(idea); }, again: drop });
   }
 
   // ---- tempo ---------------------------------------------------------------

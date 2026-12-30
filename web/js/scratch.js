@@ -8,8 +8,8 @@
 //   (Ideas from when what's played in a piece was kept too may have a spot, which isn't used, and their session a piece, which names it.)
 import { ideaFrom } from "./phrases.js";
 
-export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-export const clockTime = (d) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}${d.getHours() < 12 ? "am" : "pm"}`;
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const clockTime = (d) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}${d.getHours() < 12 ? "am" : "pm"}`;
 // Yamaha C5 12/28 3:45pm, and a number if there's one like that already.
 export function nameFor(sound, date, taken = new Set()) {
   const name = `${sound} ${date.getMonth() + 1}/${date.getDate()} ${clockTime(date)}`; let n = name;
@@ -34,7 +34,7 @@ export class Scratch {
 
   // A phrase that has just ended. ago: seconds since it began. Returns the idea.
   take(phrase, { ago = 0, quant = null } = {}) {
-    const { starts, ...idea } = ideaFrom([phrase], phrase), created = this.now() - ago * 1000;
+    const { starts, ...idea } = ideaFrom(phrase), created = this.now() - ago * 1000;
     this.session ??= { id: newId("s"), began: created, visit: this.visit };
     Object.assign(idea, { starts, id: newId("r"), created, session: this.session, name: nameFor(idea.sound?.name || "Piano", new Date(created), new Set(this.list.map((i) => i.name))) });
     if (quant && idea.given) idea.quant = [{ ...quant }];
