@@ -242,10 +242,11 @@ set.
 
 - **Tap a chord to hear it with the selection.** It starts two beats early, so the change into it is heard. Its notes light up in the tracks. With nothing selected it's heard at the
   end of the last chord.
-- **Click the lane** to say where the next one goes, or drag across a stretch of it. The map then goes by what's in that bar, on all the tracks that can be heard. *(Added when it was built.)*
-- **Place** puts it there, or under the selection; with no selection, after the last chord, for a bar. Or drag it from the map to the lane, or double-click it.
-- **Under a chosen idea it goes a bar at a time**, to the first bar that's open, since one chord for all of a long idea is rarely what's wanted. An idea of about a bar gets a chord exactly as long as it is. Placing moves on
-  to the next open bar. *(This was to be one chord for the whole selection.)*
+- **A dashed outline on the lane is where the next one goes.** It's dragged, stretched by its edges and nudged by the arrows exactly as a chord is, or put somewhere by clicking the lane or dragging across it. The map goes by what's under it, on all the tracks
+  that can be heard. It stays where it's put: choosing an idea or a loop doesn't move it. *(Added when it was built, and made to stay put after the owner found it unpredictable.)*
+- **Place** puts the chord there, and the outline goes on to the next open place, as long as before. Or drag a chord from the map to the lane, or double-click it.
+- When the map's opened it starts under the chosen idea, at the first bar that's open (all of an idea of about a bar), or else after the last chord. *(This was to be one chord for the whole selection.)*
+- The map is right under the chord lane, above the tracks.
 - With a chord on the lane chosen, tapping another tries it there, and the button changes it.
 - A dragged chord isn't also a tap.
 

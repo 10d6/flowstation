@@ -18,7 +18,7 @@ export class Workspace {
     Object.assign(this, { el, pieces, click, ideas, scratch, kepts: new WeakMap(), piece: null, at: 0, track: null, armed: null, rec: null, sounds: () => [] });
     pieces.begun = (p) => this.begun(p); pieces.recorded = (p) => this.ended(p);
     new ResizeObserver(() => { if (this.piece) document.body.style.setProperty("--bar", `${el.offsetHeight}px`); }).observe(el);
-    el.addEventListener("click", (e) => { const a = document.activeElement; if (e.detail && el.contains(a) && a.matches("button:not(.idea, .take)")) a.blur(); });   // so Space goes on meaning play
+    el.addEventListener("click", (e) => { const a = document.activeElement; if (e.detail && el.contains(a) && a.matches("button:not(.idea, .take, .chord, .sel)")) a.blur(); });   // so Space goes on meaning play
     this.roll = new Roll({
       seek: (q) => this.go(q),
       choose: (id) => { if (id) { this.panel.choose(null); this.chords.clear(); } else this.chords.refresh(); this.tools(); },
@@ -55,7 +55,7 @@ export class Workspace {
     const sight = this.sight = h("div", { className: "sight" }, h("label", { className: "tallness", title: "How tall the tracks are" }, "Height", h("input", { type: "range", min: 48, max: 240, step: 4, value: this.roll.tall, "aria-label": "Height of the tracks", oninput: (e) => { this.roll.size(Number(e.target.value)); store.set("trackHeight", this.roll.tall); } })),
       h("div", { className: "steps", role: "group", "aria-label": "Zoom" }, btn({ "aria-label": "Zoom out", onclick: () => this.roll.zoom(1 / 1.5) }, "−"), btn({ className: "fit", title: "Show all of it", onclick: () => this.roll.fit() }, "Fit"), btn({ "aria-label": "Zoom in", onclick: () => this.roll.zoom(1.5) }, "+")));
     this.parts = h("div", { className: "parts" }); this.bench = h("div", { className: "bench" }); this.panel.key = null;
-    this.el.replaceChildren(h("div", { className: "main" }, this.head, this.desk = h("div", { className: "desk" }, h("i", { className: "corner" }), this.roll.ruler, this.chords.side, this.chords.lane, this.parts, this.roll.el), this.chords.finder, h("div", { className: "foot" }, this.bench, sight)), this.panel.el); this.desk.addEventListener("scroll", () => this.desk.classList.toggle("scrolled", this.desk.scrollTop > 0), { passive: true });
+    this.el.replaceChildren(h("div", { className: "main" }, this.head, this.desk = h("div", { className: "desk" }, h("i", { className: "corner" }), this.roll.ruler, this.chords.side, this.chords.lane, this.chords.finder, this.parts, this.roll.el), h("div", { className: "foot" }, this.bench, sight)), this.panel.el); this.desk.addEventListener("scroll", () => this.desk.classList.toggle("scrolled", this.desk.scrollTop > 0), { passive: true });
     this.piece = piece; this.pieces.open(piece); this.el.hidden = false; this.aim(false); this.shown(); this.refresh(true); this.follow();
   }
   hide() { if (!this.piece) return; this.float(); this.pieces.close(); this.arm(null); const was = this.piece; this.piece = null; this.click.stop(); this.panel.chosen.clear(); this.el.hidden = true; this.closed?.(was); }

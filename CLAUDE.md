@@ -71,6 +71,7 @@ chords or the timeline.
 - Notes come from playing, never from drawing them in. (Chords are placed by hand.)
 - **Chords** (`chords.js`, no page code; `chord-panel.js` shows them): only one sounds at once, its notes struck together and held (`struckTogether`: a sound's arpeggiator is left off), and none is ever placed unasked. The key never changes a note. While it's not set it's guessed
   from the notes alone, never the chords, so placing one doesn't move the map it came from. The map stays put: what fits only moves the lines on it. A chord on its own gives the piece a steady tempo.
+  Where the next goes (`spot`) is moved and stretched by the same code as a chord, and only moves by itself when one's placed or deleted, never because something else was chosen (the owner found that unpredictable).
   Trying one (`chord` and `until` in `pieces.play`) is heard on the player's piano, borrowed, and leaves the piece and the playhead as they were.
 - A take or an idea starts with the pedals as they stood, even if they went down before it.
 - `piece.json` holds everything needed to open a piece again, notes and all. Add to it; never drop or rename a

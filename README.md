@@ -34,7 +34,7 @@ Four tracks, each a piano roll with one instrument, mute, solo and volume. It sa
 - Recording over something on the same track adds to it. Round a loop, each time adds to the last. Ctrl Z takes the last one out.
 - With a track armed, you hear its instrument.
 - **Chords** go in a lane above the tracks. Click **Chords** (or press H) for the map: across are the chords of the key, and up is how full they are. The line under each is how much of what's in that bar it holds, and the ones
-  that fit best are listed with the reason. Tap one to hear it with the bar, then **Place** it, double-click it, or drag it to the lane. Click the lane to choose another bar. A chord is dragged to move it, or by its edges to change how long it is.
+  that fit best are listed with the reason. Tap one to hear it with the bar, then **Place** it, double-click it, or drag it to the lane. The dashed outline is where the next one goes. It and the chords are dragged to move them, or by their edges to change how long they are; click the lane to send it to another bar.
 - **The key** is guessed from the notes, with a question mark until you set it. It never changes a note.
 - **C makes a track the conductor**: the tempo bends as that track was played, and the others go along, beat for beat. Only one conducts, so pressing it on another takes over. Press it again, or type a tempo, for one steady tempo.
   An idea that starts a piece conducts if you played it to the metronome's **Follow me**. Any other goes at one steady tempo until you press C. What you record on that track later goes on setting the tempo, if the metronome's off and nothing else is sounding there.
