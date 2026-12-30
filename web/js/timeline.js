@@ -6,7 +6,7 @@
 //   timeline   1, which says it's one of these and not a looped piece (loop.js)
 //   parts      the tracks: [{ id, name?, sound?, picked?, volume, muted, solo, color }]. sound is the
 //              instrument for everything on it, from the first idea put there, or picked by hand
-//   placed     [{ id, part, at, pick, versions }]   one version is heard
+//   placed     [{ id, part, at, pick, versions, from? }]   one version is heard. from: the id of what it was copied from (copying.js)
 //   aside      the same, for what's kept with the piece but isn't on a track
 //   tempo      BPM: from the first idea with a clear beat, or typed. null until there is one
 //   bpm        the tempo until then: the metronome's
@@ -170,7 +170,7 @@ export const itemOf = (versions, at = 0, part = null) => ({ id: newId("n"), part
 const meets = (a, b) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]);
 // Is anything there; and is there something else?
 const clash = (piece, part, span) => onTrack(piece, part).find((i) => meets(spanOf(i, piece), span) > 0.25);
-const under = (piece, part, span, but) => onTrack(piece, part).find((i) => i !== but && meets(spanOf(i, piece), span) > 0.25);
+const under = (piece, part, span, but, of = spanOf) => onTrack(piece, part).find((i) => i !== but && meets(of(i, piece), span) > 0.25);
 export const emptyTrack = (piece) => piece.parts.find((p) => !onTrack(piece, p.id).length);
 // Two ideas on top of each other become one, with every note of both. It goes by the beats of the one that was
 // there, and each note stays where it was in the piece. What either was quantized to is how it's written now.
@@ -194,10 +194,11 @@ function merge(piece, item, onto) {
   const rest = item.versions.filter((x) => x !== other); if (rest.length) piece.aside.unshift(itemOf(rest));
   return onto;
 }
-// Everything it's on top of, one after another.
-function mergeAll(piece, item) {
+// Everything it's on top of, one after another. of: what counts as where an idea is.
+const mergeAll = (piece, item) => joined(piece, item);
+export function joined(piece, item, of = spanOf) {
   let into = null;
-  for (let o; (o = under(piece, item.part, spanOf(into || item, piece), into || item)); ) { const from = into || item; merge(piece, from, o); piece.placed = piece.placed.filter((x) => x !== from); into = o; }
+  for (let o; (o = under(piece, item.part, of(into || item, piece), into || item, of)); ) { const from = into || item; merge(piece, from, o); piece.placed = piece.placed.filter((x) => x !== from); into = o; }
   return into;
 }
 export const labelOf = (v) => (v.merged?.length ? `${v.name} + ${v.merged.length} more` : v.name);
@@ -226,7 +227,7 @@ export function place(piece, item, at, { part = null, drop = false, count = true
   const led = leading && first && bends(v) && lead(piece, into.id); follow(piece);
   return { item: now, merged: !!onto, part: into, first: sets, led, times: v.times || 1, sound };
 }
-const switched = (part, v) => (part.sound && JSON.stringify(part.sound.patch) !== JSON.stringify(v.sound?.patch) ? part.sound : null);
+export const switched = (part, v) => (part.sound && JSON.stringify(part.sound.patch) !== JSON.stringify(v.sound?.patch) ? part.sound : null);
 
 // ---- a track that conducts ------------------------------------------------------
 // Was it played freely? What's played to a metronome is even, and there's nothing to follow.

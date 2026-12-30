@@ -7,7 +7,7 @@ PRs. README.md says what it does and how it's put together.
 
 **docs/DESIGN.md is where it's going**: the workspace for developing ideas, decided
 and being built step by step. It was revised on 28 December 2026: four ordinary piano roll tracks, a chord track and scratch, familiar unless
-there's a reason. The four tracks, scratch, recording, conducting tracks and chords are there; copies and versions are next. Read it before designing or building anything for pieces, tracks,
+there's a reason. The four tracks, scratch, recording, conducting tracks, chords and copying are there; transpose, octave and snap to chords are next (the order is at the end of it). Read it before designing or building anything for pieces, tracks,
 chords or the timeline.
 
 ## What to protect
@@ -73,10 +73,11 @@ chords or the timeline.
   from the notes alone, never the chords, so placing one doesn't move the map it came from. The map stays put: what fits only moves the lines on it. A chord on its own gives the piece a steady tempo.
   Where the next goes (`spot`) is moved and stretched by the same code as a chord, and only moves by itself when one's placed or deleted, never because something else was chosen (the owner found that unpredictable).
   Trying one (`chord` and `until` in `pieces.play`) is heard on the player's piano, borrowed, and leaves the piece and the playhead as they were.
+- **Copies** (`copying.js`): what's copied is a clip on no piece, and a copy shares nothing that changes with what it's from (`from` only says what that was). Copies merge only where notes are struck over each other (`struck`), so one that's ringing on doesn't swallow the next.
 - A take or an idea starts with the pedals as they stood, even if they went down before it.
 - `piece.json` holds everything needed to open a piece again, notes and all. Add to it; never drop or rename a
   field, and go on reading old ones. Opening never replaces an idea that differs.
-- `phrases.js`, `loop.js`, `timeline.js`, `chords.js`, `scratch.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
+- `phrases.js`, `loop.js`, `timeline.js`, `chords.js`, `copying.js`, `scratch.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
 - The instrument is used as built: worklet and wasi.js come from the piano's own
   pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 - New scenery goes in at every level of detail (`LEVELS` in lake.js
@@ -92,6 +93,6 @@ chords or the timeline.
 
 Open PRs against `main`, not on top of another PR: a stacked one can be merged without reaching `main`.
 
-`tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs && node tests/timeline.cjs`.
+`tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs && node tests/timeline.cjs && node tests/copying.cjs`.
 Look at the screenshots in `test-out/` after any visual change. The workspace
 has no GPU, so frame times there say nothing about a real one.
