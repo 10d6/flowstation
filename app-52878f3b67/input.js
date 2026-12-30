@@ -1,6 +1,6 @@
 // Everything that can play: MIDI keyboards, the computer keyboard (synthkit's
 // layout: A W S E D F ... play, Z/X octave, C/V velocity, B/N/M pedals) and
-// touching the water. All of it becomes MIDI bytes for play(bytes, { at }).
+// touching the water (which isn't connected for now: see main.js). All of it becomes MIDI bytes for play(bytes, { at }).
 
 const KEYS = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16, Quote: 17 };
 const PEDALS = { KeyB: 67, KeyN: 66, KeyM: 64 };
@@ -13,7 +13,7 @@ export class Input {
     this.octave = 60; this.velocity = 84;
     this.down = new Map();      // key code -> note
     this.touches = new Map();   // pointer id -> note
-    this.keepBy = null;         // the MIDI message that means Keep: { type: 0x90 | 0xb0, n }
+    this.keepBy = null;         // the MIDI message that does what Enter does: { type: 0x90 | 0xb0, n }
     this.learning = null;
     this.keepHeld = false;
     this.latch = false;         // a pedal stays down until it's pressed again
@@ -90,7 +90,7 @@ export class Input {
     if (this.learning && (type === 0x90 || type === 0xb0) && pressed) {
       const fn = this.learning; this.learning = null; this.keepBy = { type, n }; this.keepHeld = true; fn(this.keepBy); return;
     }
-    if (this.keepBy && this.keepBy.type === type && this.keepBy.n === n) {   // the Keep pad or pedal doesn't sound
+    if (this.keepBy && this.keepBy.type === type && this.keepBy.n === n) {   // that key or pedal doesn't sound
       if (pressed && !this.keepHeld) this.keep();
       this.keepHeld = pressed;
       return;

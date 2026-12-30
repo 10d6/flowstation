@@ -7,11 +7,11 @@ import { holds } from "./chords.js";
 import { noteName } from "./phrases.js";
 
 // They differ in lightness as well as hue. More than four only come from older pieces.
-export const COLORS = ["#ffc069", "#6f9df0", "#c9f0d8", "#d9708f", "#b9a3f5", "#9aa7b8"];
+const COLORS = ["#ffc069", "#6f9df0", "#c9f0d8", "#d9708f", "#b9a3f5", "#9aa7b8"];
 export const colorOf = (piece, part) => COLORS[colorNumber(piece, part) % COLORS.length];
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const LEFT = 10, HEAD = 15, LEAST = 14, INK = "#f8f1e4", LIT = "#a99af0";   // HEAD: for an idea's name, LEAST: rows there's room for, however few are used
-export const GAP = 4, RULER = 22, SMALL = 26;   // SMALL: how tall a track with nothing on it is
+const GAP = 4, RULER = 22, SMALL = 26;   // SMALL: how tall a track with nothing on it is
 
 export class Roll {
   // seek(beat), choose(id or null), track(id): an empty bit of one was clicked, moved(id, beat, track), copied(the same): with Alt,

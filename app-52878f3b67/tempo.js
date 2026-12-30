@@ -12,7 +12,7 @@ const isOn = (b) => (b[0] & 0xf0) === 0x90 && b[2] > 0, isOff = (b) => (b[0] & 0
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : 0; };
 
 // Notes struck together are one onset. Loud, low, full and long ones are more likely to be on the beat.
-export function onsetsOf(events) {
+function onsetsOf(events) {
   const notes = [], down = new Map();
   for (const [t, b] of events) {
     if (isOn(b)) { const n = { t, n: b[1], v: b[2] / 127, e: t + 0.2 }; notes.push(n); down.set(b[1], n); }
@@ -87,7 +87,7 @@ function reading(onsets, odd) {
 }
 
 // The time of every whole beat: close to the onsets, and no more bent than it needs to be.
-export function curve(onsets, at) {
+function curve(onsets, at) {
   const N = Math.max(2, Math.ceil(at.at(-1)) + 1), A = Array.from({ length: N }, () => [0, 0, 0]), y = new Float64Array(N);   // A[i][k]: row i, column i + k
   const p = median(onsets.slice(1).map((o, i) => (o.t - onsets[i].t) / Math.max(1 / 12, at[i + 1] - at[i])));
   for (const [i, o] of onsets.entries()) {

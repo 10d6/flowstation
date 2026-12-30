@@ -107,7 +107,7 @@ export class Workspace {
     if (document.activeElement !== this.title) this.title.value = this.piece.name;
     this.roll.show(this.piece, { fresh }); this.chords.refresh(); this.sides(); this.tools(); this.update();
   }
-  // What may change by itself: playing, getting ready, the shelf.
+  // What may change by itself: playing, getting ready, the ideas.
   update() {
     const p = this.piece, P = this.pieces; if (!p) return this.keepTime();
     const on = !!P.playing, wait = !!P.waiting; this.chords.update(); if (!on && !wait && this.at !== this.begins) { this.at = this.begins; this.roll.setHead(this.at); this.panel.places(); }
@@ -287,7 +287,7 @@ export class Workspace {
   // What was played from Record to Stop, or once round a loop: one idea, on the track, where it was heard.
   async take(phrase) {
     const r = this.rec || this.ending, p = this.piece, P = this.pieces, isOn = ([, b]) => (b[0] & 0xf0) === 0x90 && b[2] > 0, early = Math.min(0.3, 20 / bpmOf(p)), first = phrase.events.find((e) => isOn(e) && e[0] >= r.t - early); if (!first) return; r.any = true;
-    const idea = ideaFrom([phrase], phrase), zero = phrase.start, ends = idea.events.filter(([, b]) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && !b[2])).map((e) => e[0]), part = p.parts.find((x) => x.id === r.part);
+    const idea = ideaFrom(phrase), zero = phrase.start, ends = idea.events.filter(([, b]) => (b[0] & 0xf0) === 0x80 || ((b[0] & 0xf0) === 0x90 && !b[2])).map((e) => e[0]), part = p.parts.find((x) => x.id === r.part);
     delete idea.given; delete idea.onBar; delete idea.followed; idea.meter = p.meter; idea.from = Math.round((first[0] - zero) * 1e4) / 1e4; idea.to = Math.max(idea.from + 0.05, ...ends) + 0.001;
     const k = Math.max(0, ...[...p.placed, ...p.aside].flatMap((i) => i.versions.map((v) => Number(v.name.match(/^Take (\d+)$/)?.[1] || 0)))), name = `Take ${k + 1}`, was = P.beatsDuring(r.play, first[0], phrase.end), over = playedOver(idea, { at: was.at, beats: was.beats.map((t) => Math.round((t - zero) * 1e4) / 1e4) }, p.meter, name);
     // Played on the track that conducts, or before there's any tempo, with nothing to keep to: its own timing counts.

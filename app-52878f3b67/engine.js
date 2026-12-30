@@ -1,12 +1,12 @@
 // The instrument. Live playing runs in synthkit's own AudioWorklet, unchanged.
-// Only notes are kept: an idea is played back through the same piano, and
-// rendered to audio (in a worker, engine/render.js) when it's saved.
+// Only notes are kept. An idea outside a piece is played back through the same piano; a piece's
+// tracks are rendered to audio in a worker (engine/render.js), to be played and exported.
 
 export class Engine {
   constructor(base) {
     this.base = base;
     this.ctx = this.node = null;
-    this.onMeter = this.onError = this.onDropout = null;
+    this.onError = this.onDropout = null;
     this.steady = false;   // a bigger buffer: safer sound, a little more delay
     this.patch = this.lent = null;
     this.dropouts = null;
@@ -65,7 +65,7 @@ export class Engine {
       let running;
       const ready = new Promise((r) => { running = r; });
       this.node.port.onmessage = (e) => {
-        if (e.data.t === "meter") { running(); this.onMeter?.(e.data); }
+        if (e.data.t === "meter") running();
         else if (e.data.t === "log") { console.error("[piano]", e.data.msg); this.onError?.(e.data.msg); }
       };
       this.node.onprocessorerror = () => this.onError?.("The piano stopped. Reload the page to restart it; kept ideas are safe.");
@@ -79,7 +79,6 @@ export class Engine {
   }
   get running() { return !!this.node && this.ctx.state === "running"; }
   midi(b) { this.node?.port.postMessage({ t: "midi", d: b }); }
-  allOff() { this.node?.port.postMessage({ t: "allOff" }); }
   setVolume(v) { this.volume = v; if (this.out) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03); }
 
   // An idea may have been played with another sound. It's borrowed for as long
@@ -99,7 +98,7 @@ export class Engine {
 
   // { events, seconds } played with a patch → { left, right, sampleRate }.
   // The renderer is a second piano, with all its memory, so it's only there
-  // while something is being saved.
+  // while something is being made ready to play or export.
   render(part, patch) {
     const id = this.nextJob++;
     if (!this.worker) {

@@ -157,12 +157,12 @@ input.onMidi = () => { if (panel === "setup") show("setup"); if (input.midi.stat
 
 const ideas = new Ideas({
   engine, click, say,
-  changed: () => { work.update(); recent.update(); if (panel === "ideas") show("ideas"); },
+  changed: () => { work.update(); recent.update(); if (panel === "pieces") show("pieces"); },
   playNote: (b) => visit(b, undefined, 1),
   stopNotes: () => { if (world) { for (const w of [world, leaving]) if (w) { for (const r of w.ripples) if (r.key >> 12 === 1) r.held = false; w.setPedal(false); } } feel.held.clear(); },
 });
 
-const pieces = new Pieces({ engine, click, ideas, say, playNote: (b) => visit(b, undefined, 1), stopNotes: ideas.stopNotes, changed: () => { work.update(); if (panel === "ideas") show("ideas"); } });
+const pieces = new Pieces({ engine, click, ideas, say, playNote: (b) => visit(b, undefined, 1), stopNotes: ideas.stopNotes, changed: () => { work.update(); if (panel === "pieces") show("pieces"); } });
 const scratch = new Scratch({ history: ideas.history, put: (i) => putScratch(i).catch(unstored), drop: (id) => dropScratch(id).catch(unstored), changed: () => { work.panel.update(); recent.update(); } });
 let warned = false;
 function unstored(err) { console.error(err); if (!warned) { warned = true; say("This browser isn't storing what you play. Save the pieces you want before you close the page.", 8000); } }
@@ -233,7 +233,9 @@ const link = (t, u) => h("a", { href: u, target: "_blank", rel: "noopener" }, t)
 const CREDITS = () => h("details", {}, h("summary", {}, "Where the pianos come from"),
   h("p", {}, "Modelled from recordings, changed into measurements and short strike sounds: ", link("Salamander Grand Piano V3", "https://github.com/sfzinstruments/SalamanderGrandPiano"), " by Alexander Holm (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); ", link("The bitKlavier Grand", "https://bitklavier.com/the-bitklavier-grand/"), " by Daniel Trueman, Andrés Villalta, Matthew Wang, Jeffrey Gordon, Katie Chou and Christien Ayers (", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "); prepared piano samples by Kurt James Werner (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); the University of Iowa Musical Instrument Samples; and the Versilian Community Sample Library, with the Knight upright by Simon Dalzell (CC0)."));
 
-const SHORTCUTS = [["Space", "In a piece: play or pause, or stop recording. Otherwise: hear what I just played"], ["Shift Space", "Play from the start"], ["Enter", "In a piece: record on the armed track, and stop. Otherwise: start a piece with what I just played"], ["Q", "A track's own timing, or one steady tempo"], ["R", "Metronome"], ["Ctrl Z", "Undo"], ["Ctrl Shift Z", "Redo (or Ctrl Y)"], ["← →", "Back or on a bar"], ["Esc", "Put things away"], ["In Ideas", "↑ ↓ hear the next idea, Delete removes it, Shift or Ctrl chooses several"], ["On tracks", "← → move the chosen idea a beat (Shift: a bar), ↑ ↓ to another track, Delete or Backspace removes it"]];
+const SHORTCUTS = [["Space", "In a piece: play, or stop. Otherwise: hear what I just played"], ["Enter", "In a piece: record on the armed track, and stop. Otherwise: start a piece with what I just played"], ["Shift Space", "Play from the start"], ["Home", "Back to bar 1, or the start of the loop"], ["← →", "Back or on a bar"],
+  ["Q", "A track's own timing, or one steady tempo"], ["R", "Metronome"], ["I", "The chord map"], ["Ctrl Z", "Undo"], ["Ctrl Shift Z", "Redo (or Ctrl Y)"], ["Ctrl C, X, V", "Copy, cut and paste what's chosen, or the bars that loop"], ["Ctrl D", "Another right after it"], ["Esc", "Put things away"],
+  ["On tracks", "← → move the chosen idea a beat (Shift: a bar), ↑ ↓ to another track. Shift ↑ ↓ transposes it. Dragged with Alt, it's a copy. Delete or Backspace removes it"], ["In Ideas", "↑ ↓ hear the next idea, Delete removes it, Shift or Ctrl chooses several"]];
 const PANELS = {
   world: () => {
     const s = world?.settings || { ...MOODS[mood] };
@@ -266,7 +268,7 @@ const PANELS = {
       h("h3", {}, "Pianos and rooms"), h("div", { className: "choices" }, FEATURED.map((f) => all.find((p) => p.id === f)).filter(Boolean).map(pick)),
       h("h3", {}, "Stranger"), h("div", { className: "choices" }, all.filter((p) => !FEATURED.includes(p.id)).map(pick))];
   },
-  ideas: () => {
+  pieces: () => {
     const row = (i) => {
       const away = h("button", { type: "button", className: "small quiet", "aria-label": `Let go of ${i.name}`, onclick: () => { if (away.dataset.sure) ideas.remove(i); else { away.dataset.sure = 1; away.textContent = "Really?"; } } }, "Let go");
       return h("div", { className: "shelf" }, h("button", { type: "button", className: "open", title: "Opens on four tracks. This one stays as it is", onclick: () => openLooped(i) }, h("b", {}, i.name), h("span", {}, `${piecesOf(i).length} tracks`)), away);
@@ -312,7 +314,7 @@ function show(what) {
   if (!what) { p.hidden = true; panel = null; input.learning = null; } else {
     panel = what;
     p.replaceChildren(...PANELS[what]().filter(Boolean));
-    p.setAttribute("aria-label", what === "world" ? "Weather" : what);
+    p.setAttribute("aria-label", what === "world" ? "Weather" : what[0].toUpperCase() + what.slice(1));
     p.hidden = false; body.classList.remove("playing");
     p.scrollTop = same ? top : 0;
     // Rebuilt under the player's hands: put the focus back where it was.
@@ -325,7 +327,7 @@ function back(way) {
   if (!s) return say(way === "undo" ? "Nothing to undo" : "Nothing to redo");
   work.panel.update();
   if (s.idea?.timeline) { if (s.idea === work.piece) work.undone(); else pieces.store(s.idea); }
-  if (panel === "ideas") show("ideas");
+  if (panel === "pieces") show("pieces");
   say(`${way === "undo" ? "Undid" : "Redid"} ${s.what}${s.idea && s.idea !== work.piece ? `, in ${s.idea.name}` : ""}`);
 }
 // A few silent notes, so moving Response shows what it does.
@@ -345,7 +347,7 @@ const hears = () => {
   return !click.ears ? `Silent at first. It listens as you play, and joins in when it's sure of your tempo. ${how}` : click.tempo ? `Going with you at ${click.tempo} BPM. ${how}` : `Listening. Play, and it joins in when it's sure of your tempo. ${how}`;
 };
 click.changed = () => { const p = $("hears"); if (p) p.textContent = hears(); };
-// The keys, with a piece open. at: nothing else wants the arrows.
+// The keys, with a piece open. at: nothing else wants the arrows. Most letters are the piano's (input.js): only Q, R and I are free.
 function workKey(e, k, at) {
   const row = work.wide && (work.panel.only || (work.panel.chosen.size ? work.panel.last : null));
   if (k === "Space") { e.preventDefault(); if (!e.repeat) { show(null); if (e.shiftKey) work.start(); else if (ideas.playing) ideas.stop(); else if (row && !pieces.playing) work.panel.hear(row); else work.toggle(); } }
@@ -354,7 +356,7 @@ function workKey(e, k, at) {
   else if (k === "KeyQ" && !e.repeat) work.steady(!work.piece.steady);
   else if (k === "KeyR" && !e.repeat) work.tick();
   else if (at && k === "Home") { e.preventDefault(); work.back(); }
-  else if (k === "KeyH" && !e.repeat) work.chords.show(!work.chords.open);
+  else if (k === "KeyI" && !e.repeat) work.chords.show(!work.chords.open);
   else if (at && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); const d = k === "ArrowLeft" ? -1 : 1; if (!work.nudge(d * (e.shiftKey ? work.piece.meter : 1))) work.skip(d); }
   else if (at && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); if (e.shiftKey) work.step(k === "ArrowUp" ? 1 : -1); else work.climb(k === "ArrowUp" ? -1 : 1); }
   else if (at && (k === "Delete" || k === "Backspace")) { e.preventDefault(); work.remove(); }
@@ -398,7 +400,6 @@ const showLooks = () => { for (const b of $("moods").children) b.lastChild.textC
 
 engine.volume = store.get("volume", 0.9);
 engine.onError = (m) => say(m, 9000);
-engine.onMeter = null;
 const loaded = engine.load((p) => { $("load").textContent = `Bringing in the piano… ${Math.round(p * 100)}%`; }).then(() => { $("load").textContent = "The piano is ready."; });
 loaded.catch((err) => { console.error(err); $("load").textContent = "The piano couldn't be loaded. Check the connection and reload the page."; });
 
