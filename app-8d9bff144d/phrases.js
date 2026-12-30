@@ -39,6 +39,7 @@ export class Tracker {
     this.sound = null;        // { name, patch } as the next phrase will be played
     this.nextId = 1;
     this.lastEvent = 0;
+    this.hold = false;        // recording: pauses don't end it, only finish does
     this.click = null;        // () => { bpm, at }: the beat of a metronome that's running, if one is
     this.beats = null;        // (phrase, onsets) => { beats, meter }, if a metronome found its beat by listening
     this.over = null;         // () => what's playing back, if anything: { idea, at(t) }, at giving a time in the idea
@@ -76,7 +77,7 @@ export class Tracker {
 
   // Call a few times a second. Ends the phrase once the player has paused.
   tick(t) {
-    if (!this.current) return;
+    if (!this.current || this.hold) return;
     const quiet = t - this.lastEvent;
     const wait = this.held.size ? STUCK_WAIT : this.controls.pedal ? Math.max(PEDAL_WAIT, this.pause) : this.pause;
     if (quiet >= wait) this.finish(this.lastEvent);
@@ -157,7 +158,8 @@ export function ideaFrom(phrases, phrase) {
   // Played to a metronome, its tempo is known.
   const c = phrase.click || phrase.beats, given = phrase.click ? beatsAcross({ ...c, at: c.at - zero }, 0, r(phrase.end)).map((t) => Math.round(t * 1e4) / 1e4) : phrase.beats ? phrase.beats.beats.map(r) : null;
   // onBar: the first beat given begins a bar. The metronome said so with its accent.
-  return { ...(given ? { given, onBar: true, meter: c.meter || 4 } : {}), events, before: used[0].before, starts: used.map((p) => r(p.start)), from: r(phrase.start), to: r(phrase.end), length: r(phrase.end), sound: phrase.sound };
+  // followed: and it kept up with the player, so its own timing is meant to be heard.
+  return { ...(given ? { given, onBar: true, meter: c.meter || 4 } : {}), ...(given && !phrase.click && phrase.beats.follow ? { followed: true } : {}), events, before: used[0].before, starts: used.map((p) => r(p.start)), from: r(phrase.start), to: r(phrase.end), length: r(phrase.end), sound: phrase.sound };
 }
 
 // What was played over an idea while it played back, as a track for it: every

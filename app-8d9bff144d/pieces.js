@@ -60,15 +60,15 @@ export class Pieces {
   // by: beats everything moved along by, and the playhead with it.
   renew(by = 0) {
     const piece = this.work; if (!piece) return;
-    const p = this.playing, clock = clockOf(piece), clips = piece.placed.map((i) => clipOf(i, piece, clock)), span = extent(piece), was = p && this.beat + by; if (p && by) { p.started += by; for (const x of p.trail) x.by = (x.by || 0) + by; } if (this.waiting) this.waiting.from += by;
+    const p = this.playing, clock = clockOf(piece), clips = piece.placed.map((i) => clipOf(i, piece, clock)), span = extent(piece), raw = p && this.plan.clock.beat(this.engine.ctx.currentTime - p.base), counting = p && raw < p.passes[0].from - 0.01, was = p && (counting ? raw : this.beat) + by; if (p && by) { p.started += by; for (const x of p.trail) x.by = (x.by || 0) + by; } if (this.waiting) this.waiting.from += by;
     this.plan = { clock, clips, from: span?.[0] ?? 0, to: Math.max(span?.[1] ?? 0, 0), notes: clips.flatMap((c) => c.events.map(([t, b]) => [c.start + t, b, c.part])).sort((a, b) => a[0] - b[0]) };
     const want = new Set(clips.map((c) => c.key)); for (const k of this.clips.keys()) if (!want.has(k)) this.clips.delete(k);
     this.levels(); this.render();
     if (!p) return;
-    if (!clips.length) return this.stop();
+    if (!clips.length && !p.record) return this.stop();
     const r = piece.region?.on ? piece.region : null, q = r && was >= r.to ? r.from : was, now = this.engine.ctx.currentTime;
     // Everything before the change is a stretch of its own, for placing what was played over it.
-    p.base = now - clock.at(q); p.region = r; for (const x of p.passes.splice(1)) for (const s of x.on.values()) this.fade(s, now); p.passes[0].base = p.base; p.passes[0].from = q; this.mark(p, p.base, q); this.pointers(p, q); this.sound();
+    p.base = now - clock.at(q); p.region = r; for (const x of p.passes.splice(1)) for (const s of x.on.values()) this.fade(s, now); p.passes[0].base = p.base; if (counting) { p.passes[0].from += by; p.click += by; p.clickBase = p.base; this.mark(p, p.base, p.passes[0].from); } else { p.passes[0].from = q; this.mark(p, p.base, q); this.pointers(p, q); } this.sound();
   }
   // Every part's own volume. It moves smoothly, and at once.
   levels() {
@@ -95,21 +95,22 @@ export class Pieces {
   ready(q) { const t = this.plan.clock.at(q); return this.plan.clips.every((c) => this.clips.has(c.key) || c.start > t + SOON || c.start + c.seconds < t); }
 
   // ---- playing ------------------------------------------------------------------
-  // from: a beat. It starts as soon as what's there is ready.
-  play(from) {
-    const piece = this.work, plan = this.plan, e = this.engine; if (!piece || !plan?.clips.length || !e.running) return false;
+  // from: a beat. It starts as soon as what's there is ready. count: to record, with that many beats counted in first;
+  // then it goes on past the end, until it's stopped.
+  play(from, { count = null } = {}) {
+    const piece = this.work, plan = this.plan, e = this.engine; const record = count !== null; if (!piece || !plan || (!plan.clips.length && !record) || !e.running) return false;
     this.stop(true); this.ideas.stop(); this.quiet();
     if (this.click.running) this.click.stop();
     const r = piece.region?.on ? piece.region : null;
-    if (r && (from < r.from || from >= r.to - 0.01)) from = r.from; else if (from >= plan.to - 0.01) from = Math.min(0, plan.from);
-    this.failed = false; this.waiting = { from }; this.render(); this.begin(); this.changed(); return true;
+    if (r && (from < r.from || from >= r.to - 0.01)) from = r.from; else if (!record && from >= plan.to - 0.01) from = Math.min(0, plan.from);
+    this.failed = false; this.waiting = { from, count, record }; this.render(); this.begin(); this.changed(); return true;
   }
   begin() {
     const w = this.waiting; if (!w || this.playing) return;
     if (!this.ready(w.from) && !this.failed) return;
     this.waiting = null;
-    const c = this.engine.ctx, piece = this.work, base = c.currentTime + 0.06 - this.plan.clock.at(w.from), p = (this.playing = { piece, started: w.from, base, region: piece.region?.on ? piece.region : null, passes: [{ base, from: w.from, on: new Map() }], trail: [], off: page() - c.currentTime });
-    this.mark(p, base, w.from); this.pointers(p, w.from); this.sound();
+    const c = this.engine.ctx, piece = this.work, clock = this.plan.clock, base = c.currentTime + 0.06 - clock.at(w.from - (w.count || 0)), p = (this.playing = { piece, record: w.record, count: w.count || 0, started: w.from, base, region: piece.region?.on ? piece.region : null, passes: [{ base, from: w.from, on: new Map() }], trail: [], off: page() - c.currentTime });
+    this.mark(p, base, w.from); this.pointers(p, w.from); if (w.count) p.click = Math.ceil(w.from - w.count - 0.02); this.sound(); if (w.record) this.begun?.(p);
     this.engine.ticking("pieces", () => this.tick()); this.changed();
   }
   // Which beat was heard when, for what's played over it. (Only the last many times round.)
@@ -121,6 +122,11 @@ export class Pieces {
   get late() { return this.engine.ctx?.outputLatency || 0; }
   // The beat that's being heard. Before it's begun, where it will.
   get beat() { const p = this.playing; if (!p) return this.waiting?.from ?? 0; return Math.max(p.passes[0].from, this.plan.clock.beat(this.engine.ctx.currentTime - p.base)); }
+  // Beats left of the count-in, or 0.
+  get counting() { const p = this.playing; return p?.record && p.count ? Math.max(0, Math.ceil(p.passes[0].from - this.plan.clock.beat(this.engine.ctx.currentTime - this.late - p.base) - 0.02)) : 0; }
+  // The beat that was heard at a time on the page's clock.
+  beatAt(t) { const p = this.playing; return this.plan.clock.beat(t - p.off - this.late - p.base); }
+  timeOf(q) { const p = this.playing; return p.base + this.plan.clock.at(q) + p.off + this.late; }
   // Starts what should be sounding and isn't, and lets go of what shouldn't.
   sound() {
     if (this.waiting) this.begin();
@@ -166,18 +172,18 @@ export class Pieces {
     for (let k = 0; k < 64; k++) {
       if (p.region && p.click >= p.region.to - 0.01) { p.clickBase += clock.at(p.region.to) - clock.at(p.region.from); p.click = Math.ceil(p.region.from - 0.01); }
       const at = p.clickBase + clock.at(p.click); if (at > now + 0.08) break;
-      if (this.ideas.clicking && at > now - 0.05) this.click.hit(at - now, ((p.click % p.piece.meter) + p.piece.meter) % p.piece.meter === 0);
+      if ((this.ideas.clicking || (p.record && p.click < p.started - 0.01 && at < p.base + clock.at(p.started) - 0.01)) && at > now - 0.05) this.click.hit(at - now, ((p.click % p.piece.meter) + p.piece.meter) % p.piece.meter === 0);
       p.click++;
     }
-    if (!p.region && now - p.base >= clock.at(this.plan.to) + 0.05) this.stop(false, true);
+    if (!p.region && !p.record && now - p.base >= clock.at(this.plan.to) + 0.05) this.stop(false, true);
   }
   // ended: it ran out, and its last notes ring.
   stop(quiet = false, ended = false) {
-    this.waiting = null;
+    const w = this.waiting; this.waiting = null; if (w?.record) this.recorded?.(null);
     const p = this.playing; if (!p) { if (!quiet) this.changed(); return; }
     this.playing = null; this.ended = ended ? p.started : null; this.engine.ticking("pieces", null); this.last = p;
     if (!ended) this.quiet();
-    this.stopNotes(); if (!quiet) this.changed();
+    this.stopNotes(); if (p.record) this.recorded?.(p); if (!quiet) this.changed();
   }
 
   // When the piece's beats were heard while something was played over it, on the page's clock:
