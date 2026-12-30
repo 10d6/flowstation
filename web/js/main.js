@@ -495,7 +495,7 @@ async function enter(id) {
 
 // ---- time passing ------------------------------------------------------------
 // A piece goes round until it's stopped, or until nobody's been there for a while.
-setInterval(() => { if (ideas.playing?.piece && sleep.after && now() - hand > Math.max(sleep.after, ideas.playing.seconds + 5)) ideas.stop(); if (pieces.playing?.region && sleep.after && now() - hand > Math.max(sleep.after, 120)) pieces.stop(); if (sleep.tick(now(), !!ideas.playing || !!pieces.playing)) { body.classList.add("asleep"); if (click.running) { ideas.setClicking(false); work.lit(); } } tracker.tick(now()); if (body.classList.contains("playing") && now() - lastSeen > tracker.pause + 4) body.classList.remove("playing"); }, 200);
+setInterval(() => { if (ideas.playing?.piece && sleep.after && now() - hand > Math.max(sleep.after, ideas.playing.seconds + 5)) ideas.stop(); if ((pieces.playing?.region || pieces.playing?.open) && sleep.after && now() - hand > Math.max(sleep.after, 120)) pieces.stop(); if (sleep.tick(now(), !!ideas.playing || !!pieces.playing)) { body.classList.add("asleep"); if (click.running) { ideas.setClicking(false); work.lit(); } } tracker.tick(now()); if (body.classList.contains("playing") && now() - lastSeen > tracker.pause + 4) body.classList.remove("playing"); }, 200);
 
 // Fast screens are drawn on every second or third refresh (60 to 90 a second):
 // the rest would only take from the piano.

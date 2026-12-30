@@ -29,7 +29,7 @@ It opens for playing. **Everything you play is kept by itself**, an idea each ti
 
 Four tracks, each a piano roll with one instrument, mute, solo and volume. It saves itself, under **Pieces**. **Done** goes back to playing.
 
-- **Record as in any DAW**: arm a track with its red dot, then press Record (or Enter). A bar's counted in first, unless you turn that off under **Metronome**. Stop with Record, Enter or Space, and the playhead goes back to where you began.
+- **Record as in any DAW**: arm a track with its red dot, which chooses it too, then press Record (or Enter). A bar's counted in first, unless you turn that off under **Metronome**. Stop with Record, Enter or Space, and the playhead goes back to where you began.
   **In a piece, only what you record is kept.**
 - Recording over something on the same track adds to it. Round a loop, each time adds to the last. Ctrl Z takes the last one out.
 - With a track armed, you hear its instrument.
@@ -128,7 +128,7 @@ track of it, where you heard it, with the sound you used. Tracks share one displ
 give one its own. Playback has two pianos at most (each takes 350 MB), so a third different
 sound borrows the second's while you listen; the saved audio gives every track its own.
 
-**The metronome** (`click.js`) goes with the tracks in a piece, and is silent when they are. Outside one it goes by itself: it starts with
+**The metronome** (`click.js`) goes with the tracks in a piece, and is silent when they are. With nothing on them, Play still goes along with the metronome. Outside a piece it goes by itself: it starts with
 the first note you play, which is beat one, and rests when you do. Under **Sound** it can start right away instead.
 What's played to it knows its tempo. It never goes through the piano or into a file.
 

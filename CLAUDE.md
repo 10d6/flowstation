@@ -41,7 +41,7 @@ them.
   Pieces from before followed one idea (`conductor.id`, no `lead`) and still do. A take uses its own timing only on that track, with the metronome off and nothing else sounding; otherwise it was played to the piece's beats, and those are what count.
 - Keep shows only over the older looped window.
 - Clicking the scenery plays nothing for now (`input.water` isn't connected). The owner may want it back.
-- In a piece the metronome goes only with the tracks (and the count-in). Outside one it goes by itself (`keepTime` in workspace.js): from the first note, which is beat one, or right away. On and silent has to say why (`timing`).
+- In a piece the metronome goes only with the tracks (and the count-in). Play works with nothing on them (`open` in pieces.js), until it's stopped. Outside one it goes by itself (`keepTime` in workspace.js): from the first note, which is beat one, or right away. On and silent has to say why (`timing`).
 - Only an idea played to "Follow me" (`followed`) makes its track conduct when it starts a piece. Anything else is steady until C is pressed: not "Find mine and keep it", though its beats bend while it settles, nor free playing.
 - Controls are the same in every world. Scenery is never something to click; it
   may react (`kept`). No counts or badges on the menu.
