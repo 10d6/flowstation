@@ -7,7 +7,7 @@ import { quantizeControls } from "./quantize-panel.js";
 import { Roll, colorOf } from "./roll.js";
 import { ScratchPanel } from "./scratch-panel.js";
 import { spotIn } from "./scratch.js";
-import { barName, bends, bpmOf, bringBack, conducts, emptyTrack, fromLooped, heard, itemOf, labelOf, layer, lead, leader, letGo, line, move, nameOf, onTrack, pick, place, playedOver, recount, setAside, setSound, setTempo, soundOf, spanOf, trim, versionOf, versionsOf } from "./timeline.js";
+import { barName, bends, bpmOf, bringBack, conducts, emptyTrack, fromLooped, heard, itemOf, labelOf, layer, lead, leader, letGo, line, move, nameOf, onTrack, pick, place, playedOver, recount, setSound, setTempo, soundOf, spanOf, takeAway, trim, versionOf, versionsOf } from "./timeline.js";
 import { ideaFrom } from "./phrases.js";
 
 const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids);
@@ -125,19 +125,19 @@ export class Workspace {
   // ---- the idea that's chosen --------------------------------------------------------
   tools() {
     const p = this.piece, i = this.chosen, B = this.bench; if (!p || !B) return; if (this.about && this.about !== i?.id) this.float();
-    if (!i) { B.replaceChildren(h("p", {}, p.placed.length ? "Click an idea to choose it. Drag it to move it, or its edge to trim it." : "Press Record and play. Or open Ideas, and drag one onto a track.")); return; }
+    if (!i) { B.replaceChildren(h("p", {}, p.placed.length ? "Click an idea to choose it. Drag it to move it, or its edge to trim it. Delete removes it." : "Press Record and play. Or open Ideas, and drag one onto a track.")); return; }
     const v = heard(i), n = i.versions.length, leads = !p.steady && conducts(p, i), own = v.beats && Math.round(v.beats.bpm * (v.times || 1));
     const times = (x, label, title) => btn({ className: "small", title, "aria-label": title, disabled: (v.times || 1) * x > 2 || (v.times || 1) * x < 0.5, onclick: () => { recount(p, i.id, x); this.did("how it's counted"); } }, label);
     B.replaceChildren(h("b", { title: v.merged ? `${v.name}, and ${v.merged.join(", ")}` : v.name }, labelOf(v)),
       n > 1 ? h("div", { className: "steps", role: "group", "aria-label": "Version" }, btn({ "aria-label": "Version before", onclick: () => { pick(p, i.id, -1); this.did("choosing a version"); } }, "‹"), h("span", {}, `${i.versions.indexOf(v) + 1} of ${n}`), btn({ "aria-label": "Next version", onclick: () => { pick(p, i.id, 1); this.did("choosing a version"); } }, "›")) : "",
       n > 1 ? btn({ className: "small", title: "Hear it together with the others, on a track of its own", onclick: () => { const o = layer(p, i.id); if (!o) return this.pieces.say("There's no empty track to put it on"); this.did("layering them"); this.roll.pick(o.id); } }, "Layer") : "",
       h("span", { className: "facts", title: leads ? "" : "What it was played at. Here it goes at the piece's tempo, and keeps how it leans between beats" }, leads ? "Conducts" : own ? `${own} BPM` : "No clear beat"), times(0.5, "½", "Count it half as fast"), times(2, "×2", "Count it twice as fast"),
-      btn({ className: "small", "aria-pressed": String(!!v.quant?.length), onclick: () => this.quantize(i) }, "Quantize"), h("span", { className: "gap" }), btn({ className: "small", title: "Off the track, but kept with the piece (Delete)", onclick: () => this.aside() }, "Take off"));
+      btn({ className: "small", "aria-pressed": String(!!v.quant?.length), onclick: () => this.quantize(i) }, "Quantize"));
   }
   nudge(d) { const i = this.chosen; if (!i) return false; move(this.piece, i.id, i.at + d, { join: false }); this.did(`moving ${heard(i).name}`, `m ${i.id}`); return true; }
   // To the track above or below.
   climb(d) { const i = this.chosen, p = this.piece, to = i && p.parts[p.parts.findIndex((x) => x.id === i.part) + d]; if (!i) return false; if (to) { move(p, i.id, i.at, { part: to.id, join: false }); this.did(`moving ${heard(i).name}`, `m ${i.id}`); } return true; }
-  aside() { const i = this.chosen; if (!i) return false; setAside(this.piece, i.id); this.did(`taking ${heard(i).name} off`); this.pieces.say(`${heard(i).name} is kept with ${this.piece.name}`, 4000); return true; }
+  remove() { const i = this.chosen; if (!i) return false; takeAway(this.piece, i.id); this.did(`deleting ${heard(i).name}`); this.pieces.say(`${heard(i).name} deleted. Ctrl Z brings it back`, 4000); return true; }
   quantize(i) {
     if (this.about === i.id && this.floating === "quantize") return this.float();
     const v = heard(i); this.float("quantize", `Quantize ${v.name}`, quantizeControls(v.quant?.[0] || null, (q) => { if (q) v.quant = [q]; else delete v.quant; this.did("quantizing", `q ${i.id}`); }), h("p", {}, "The notes you played are kept, so you can change this at any time.")); this.about = i.id;

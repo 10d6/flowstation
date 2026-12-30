@@ -101,16 +101,17 @@ let browser, got0;
   await page.keyboard.press("Control+z"); assert.equal((await P()).placed.length, 3); await page.keyboard.press("Control+Shift+z"); assert.equal((await P()).placed.length, 4); await page.getByRole("button", { name: `Arm ${C5} 4` }).click(); assert.equal(await W(() => window.flowstation.work.armed), null);
   step(`recorded on the armed track, it lands where it was heard (${got.map((q) => q.toFixed(2)).join(", ")})`);
 
-  // Moving, undoing, setting aside.
+  // Moving, undoing, deleting.
   await W(() => window.flowstation.pieces.stop()); await page.waitForTimeout(100);
   await page.locator(".idea", { hasText: "Low line" }).click(); const at = await W(() => window.flowstation.work.chosen.at); await page.keyboard.press("ArrowRight"); await page.keyboard.press("Shift+ArrowRight"); assert.equal(await W(() => window.flowstation.work.chosen.at), at + 5);
   const low = () => W(() => window.flowstation.work.piece.placed.find((i) => i.versions[0].name === "Low line").at);
   await page.keyboard.press("Control+z"); if ((await low()) !== at) await page.keyboard.press("Control+z");   // one step if they were pressed close together, or else two
   assert.equal(await low(), at);
   await page.locator(".idea", { hasText: "Low line" }).click(); await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, "t6-chosen.png") });
-  await page.keyboard.press("Delete"); got = await P(); assert.deepEqual(got.aside, ["Low line"]); assert.equal((await names())[1], "Track 2"); await page.screenshot({ path: path.join(out, "t7-aside.png") });
-  await add("Low line"); await page.waitForFunction(() => window.flowstation.work.piece.aside.length === 0); assert.equal((await P()).placed.at(-1)[1], 2);
-  step("moved by keys, undone, taken off and put back");
+  await page.keyboard.press("Delete"); got = await P(); assert.deepEqual(got.aside, [], "it isn't kept anywhere else"); assert.equal(got.placed.length, 3); assert.equal((await names())[1], "Track 2"); assert.equal(await page.getByRole("button", { name: "Take off" }).count(), 0);
+  await page.keyboard.press("Control+z"); assert.equal((await P()).placed.length, 4); await page.locator(".idea", { hasText: "Low line" }).click(); await page.keyboard.press("Backspace"); assert.equal((await P()).placed.length, 3); await page.waitForTimeout(400); await page.screenshot({ path: path.join(out, "t7-deleted.png") });
+  await add("Low line"); await placed(4); assert.equal((await P()).placed.at(-1)[1], 2);
+  step("moved by keys, undone, deleted by either key and brought back");
 
   // A chosen track; one with something there; and on top of another.
   await W(() => window.flowstation.work.go(24)); await page.getByRole("button", { name: `Choose ${C5} 3` }).click(); await pick("Theme"); assert.equal(await page.locator(".does .main").textContent(), `Add to ${C5} 3 at bar 7`); await page.locator(".does .main").click(); await placed(5); assert.deepEqual((await P()).placed.at(-1), ["Theme", 3, 24, 1], "Add uses the chosen track");

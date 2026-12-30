@@ -157,7 +157,7 @@ Four, each a horizontal piano roll with its own range of notes.
 - **One instrument each.** The first idea put on a track sets it, and later ones are heard with the track's. It can be changed at any time, for the whole track. The idea in scratch stays as it was played.
 - A track is called after its instrument, or *Track 3* while it's empty, and can be renamed.
 - **Mute, solo and volume.** There's no other mixing.
-- **Clicking a note chooses its whole idea**, to move, copy, transform or take off. An idea moves along its track and to another one, by dragging. It lands on a beat.
+- **Clicking a note chooses its whole idea**, to move, copy, transform or delete (Delete or Backspace, and undo). Deleting is just that: a take isn't kept anywhere else. An idea moves along its track and to another one, by dragging. It lands on a beat.
 - **Dropping one on top of another merges them** into one idea with every note of both, going by the beats of the one that was there. Where both play the same key it's struck again, and a pedal is down while either has it down.
   How to handle notes that overlap is for later.
 - **Dragging an idea's edge** trims it, to the nearest note. What's trimmed is still there.
