@@ -356,7 +356,7 @@ function workKey(e, k, at) {
   else if (at && k === "Home") { e.preventDefault(); work.back(); }
   else if (k === "KeyH" && !e.repeat) work.chords.show(!work.chords.open);
   else if (at && (k === "ArrowLeft" || k === "ArrowRight")) { e.preventDefault(); const d = k === "ArrowLeft" ? -1 : 1; if (!work.nudge(d * (e.shiftKey ? work.piece.meter : 1))) work.skip(d); }
-  else if (at && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); work.climb(k === "ArrowUp" ? -1 : 1); }
+  else if (at && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); if (e.shiftKey) work.step(k === "ArrowUp" ? 1 : -1); else work.climb(k === "ArrowUp" ? -1 : 1); }
   else if (at && (k === "Delete" || k === "Backspace")) { e.preventDefault(); work.remove(); }
 }
 const taken = (t) => t.matches?.("input:not([type=range]):not([type=checkbox]), textarea, select, summary, a, button:not([role=slider], .idea, .take, .chord, .sel)");

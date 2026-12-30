@@ -4,12 +4,13 @@
 import { h, store } from "./dom.js";
 import { clickControls } from "./click-panel.js";
 import { quantizeControls } from "./quantize-panel.js";
+import { MOST, SNAPS, inKey, semitones, stepsFor, tidy } from "./change.js";
 import { Roll, colorOf } from "./roll.js";
 import { copyBars, copyChord, copyIdea, paste, twice } from "./copying.js";
 import { Chords } from "./chord-panel.js";
-import { chordName, numeral } from "./chords.js";
+import { chordName, keyName, numeral } from "./chords.js";
 import { ScratchPanel } from "./scratch-panel.js";
-import { audible, bends, bpmOf, bringBack, conducts, emptyTrack, fromLooped, heard, itemOf, labelOf, layer, lead, leader, letGo, line, move, nameOf, onTrack, pick, place, playedOver, recount, setSound, setTempo, soundOf, spanOf, takeAway, trim, versionOf, versionsOf } from "./timeline.js";
+import { audible, bends, bpmOf, bringBack, conducts, emptyTrack, fromLooped, heard, itemOf, labelOf, layer, lead, leader, letGo, line, move, nameOf, notesIn, onTrack, pick, place, playedOver, recount, setSound, setTempo, soundOf, spanOf, takeAway, trim, versionOf, versionsOf } from "./timeline.js";
 import { ideaFrom } from "./phrases.js";
 
 const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids);
@@ -100,7 +101,7 @@ export class Workspace {
   // The track that Add uses. Choosing it again lets go of it.
   choose(id) { this.track = this.roll.track2 = id && id !== this.track ? id : null; this.clipTo = this.track; this.roll.dirty = true; if (this.piece) { this.sides(); this.panel.update(); } }
   // Something was undone, or done again.
-  undone() { if (this.next?.length > 1) this.next = [this.next[0]]; this.pieces.store(this.piece); this.pieces.renew(); this.float(); this.refresh(); }
+  undone() { const again = this.floating === "change" && this.chosen; if (this.next?.length > 1) this.next = [this.next[0]]; this.pieces.store(this.piece); this.pieces.renew(); this.float(); this.refresh(); if (again) { const i = this.item(again.id); if (i) this.changing(i, true); } }
   refresh(fresh = false) {
     if (!this.piece) return;
     if (document.activeElement !== this.title) this.title.value = this.piece.name;
@@ -165,12 +166,43 @@ export class Workspace {
       n > 1 ? h("div", { className: "steps", role: "group", "aria-label": "Version" }, btn({ "aria-label": "Version before", onclick: () => { pick(p, i.id, -1); this.did("choosing a version"); } }, "‹"), h("span", {}, `${i.versions.indexOf(v) + 1} of ${n}`), btn({ "aria-label": "Next version", onclick: () => { pick(p, i.id, 1); this.did("choosing a version"); } }, "›")) : "",
       n > 1 ? btn({ className: "small", title: "Hear it together with the others, on a track of its own", onclick: () => { const o = layer(p, i.id); if (!o) return this.pieces.say("There's no empty track to put it on"); this.did("layering them"); this.roll.pick(o.id); } }, "Layer") : "",
       h("span", { className: "facts", title: leads ? "" : "What it was played at. Here it goes at the piece's tempo, and keeps how it leans between beats" }, leads ? "Conducts" : own ? `${own} BPM` : "No clear beat"), times(0.5, "½", "Count it half as fast"), times(2, "×2", "Count it twice as fast"),
-      btn({ className: "small", "aria-pressed": String(!!v.quant?.length), onclick: () => this.quantize(i) }, "Quantize"), twin);
+      btn({ className: "small", "aria-pressed": String(!!v.quant?.length), onclick: () => this.quantize(i) }, "Quantize"), btn({ className: "small", "aria-pressed": String(!!v.change), title: "Up or down, and to the chords (Shift with ↑ or ↓ is a step)", onclick: () => this.changing(i) }, "Change"), twin);
   }
   nudge(d) { if (this.chords.nudge(d)) return true; const i = this.chosen; if (!i) return false; move(this.piece, i.id, i.at + d, { join: false }); this.did(`moving ${heard(i).name}`, `m ${i.id}`); return true; }
   // To the track above or below.
   climb(d) { if (this.chords.chosen) return true; const i = this.chosen, p = this.piece, to = i && p.parts[p.parts.findIndex((x) => x.id === i.part) + d]; if (!i) return false; if (to) { move(p, i.id, i.at, { part: to.id, join: false }); this.did(`moving ${heard(i).name}`, `m ${i.id}`); } return true; }
   remove() { if (this.chords.remove()) return true; const i = this.chosen; if (!i) return false; takeAway(this.piece, i.id); this.did(`deleting ${heard(i).name}`); this.pieces.say(`${heard(i).name} deleted. Ctrl Z brings it back`, 4000); return true; }
+  // ---- changing its notes ---------------------------------------------------------------
+  // What was played stays as it was: this is beside it, and As played takes it off.
+  change(i, more, join = null) {
+    const v = heard(i), key = this.keyFor(i), was = v.change || {}, now = { ...was, ...more };
+    // It's in the key there is when it's asked for, and that's kept with it.
+    if ("steps" in more || "exact" in more) { if (key && !now.exact) now.key = key; else delete now.key; if (!key) now.exact = true; }
+    const c = tidy(now); if (c) v.change = c; else delete v.change; this.did(`changing ${v.name}`, join && `${join} ${i.id}`); if (this.floating === "change") this.changing(i, true);
+  }
+  // The piece's key. While that's only a guess, it's the one the idea was first moved in: moving it can change the guess.
+  keyFor(i) { const p = this.piece; return p.key ? this.chords.key : heard(i).change?.key || this.chords.key; }
+  // By one step of the key, or a semitone.
+  step(d) {
+    const i = this.chosen; if (!i) return false; const c = heard(i).change || {}, exact = c.exact || !this.keyFor(i), to = (c.steps || 0) + d; if (Math.abs(to) <= (exact ? MOST.exact : MOST.steps)) this.change(i, { steps: to }, "steps");
+    this.pieces.say(this.told(heard(i).change), 3000); return true;
+  }
+  told(c) { const n = c?.steps || 0, s = Math.abs(n) === 1 ? "" : "s"; return !n ? "Not transposed" : `${n > 0 ? "Up" : "Down"} ${Math.abs(n)} ${inKey(c) ? `step${s} in ${keyName(c.key)}` : `semitone${s}`}`; }
+  changing(i, again = false) {
+    if (this.floating === "change" && !again) return this.float();
+    const p = this.piece, v = heard(i), c = v.change || {}, key = this.keyFor(i), exact = !key || !!c.exact, steps = c.steps || 0, most = exact ? MOST.exact : MOST.steps, had = again && this.pop?.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") || document.activeElement.textContent : null;
+    const dial = (name, now, max, set, unit) => h("div", { className: "setting dial" }, h("span", {}, name), h("div", { className: "steps", role: "group", "aria-label": name }, btn({ "aria-label": `${name} down`, disabled: now <= -max, onclick: () => set(now - 1) }, "−"), h("output", { "aria-live": "polite" }, now ? `${now > 0 ? "+" : "−"}${Math.abs(now)}${unit}` : "0"), btn({ "aria-label": `${name} up`, disabled: now >= max, onclick: () => set(now + 1) }, "+")));
+    const pick = (label, list) => h("div", { className: "levels", role: "group", "aria-label": label }, list.map(([name, on, fn, off]) => btn({ "aria-pressed": String(on), disabled: !!off, onclick: fn }, name)));
+    const notes = notesIn(i, p), moved = notes.filter((n) => n.was !== undefined).length;
+    this.float("change", `Change ${v.name}`, dial("Transpose", steps, most, (k) => this.change(i, { steps: k }, "steps"), ""),
+      pick("Transpose by", [["In the key", !exact, () => this.change(i, { exact: false, steps: stepsFor(steps, key) }), !key], ["Exactly", exact, () => this.change(i, { exact: true, steps: key && !c.exact ? semitones(steps, key) : steps })]]),
+      h("p", {}, steps ? `${this.told(c)}.` : exact ? "By semitones: every distance between notes stays the same." : `By steps of ${keyName(key)}${p.key ? "" : ", a guess"}: distances can change, and it stays in the key.`),
+      dial("Octave", c.octave || 0, MOST.octave, (k) => this.change(i, { octave: k }, "octave"), ""),
+      h("div", { className: "setting" }, h("span", {}, "Snap to chords")), pick("Snap to chords", Object.entries(SNAPS).map(([k, name]) => [name, (c.snap || "") === k, () => this.change(i, { snap: k || undefined })])),
+      h("p", { role: "status" }, !c.snap ? "Notes that aren't in the chord above them go to the nearest that is. Long is a beat or more." : !p.chords.length ? "There are no chords yet. When there are, its notes go to them." : `${moved ? `${moved} of ${notes.length} notes ${moved === 1 ? "is" : "are"} moved, with a dashed line where ${moved === 1 ? "it was" : "they were"}` : "They're all in the chords already"}. If a chord changes, the melody follows.`),
+      h("div", { className: "levels" }, btn({ disabled: !v.change, onclick: () => { delete v.change; this.did(`putting ${v.name} back as it was played`); this.changing(i, true); } }, "As played")));
+    this.about = i.id; if (had) [...this.pop.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") || b.textContent) === had && !b.disabled)?.focus({ preventScroll: true });
+  }
   quantize(i) {
     if (this.about === i.id && this.floating === "quantize") return this.float();
     const v = heard(i); this.float("quantize", `Quantize ${v.name}`, quantizeControls(v.quant?.[0] || null, (q) => { if (q) v.quant = [q]; else delete v.quant; this.did("quantizing", `q ${i.id}`); }), h("p", {}, "The notes you played are kept, so you can change this at any time.")); this.about = i.id;
