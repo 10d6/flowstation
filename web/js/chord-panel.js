@@ -1,7 +1,7 @@
 // Chords in a piece's window: their lane above the tracks, and the map for finding them. What a chord is, and how
 // well one fits, is in chords.js; this shows it, and does what's asked. work: the window it's in (workspace.js).
 import { h, store } from "./dom.js";
-import { SCALES, RANGES, ROWS, SHORT, arps, chordAt, chordMap, chordName, chordsEnd, dropChord, fit, guesses, half, holds, homeName, inScale, keyName, moveChord, numeral, putChord, shortlist, sizeChord, swapChord } from "./chords.js";
+import { EVERY, SCALES, RANGES, ROWS, SHORT, arps, chordAt, chordMap, chordName, chordsEnd, dropChord, fit, guesses, half, holds, homeName, inScale, keyName, moveChord, numeral, putChord, shortlist, sizeChord, swapChord } from "./chords.js";
 import { audible, barName, bpmOf, notesIn, spanOf } from "./timeline.js";
 
 const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids), same = (a, b) => !!a && !!b && a.root === b.root && a.notes.join() === b.notes.join(), still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -15,9 +15,10 @@ export class Chords {
     this.lane = h("div", { className: "lane", role: "group", "aria-label": "Chords", title: "Click where you want a chord, or drag across a stretch" }, this.canvas, this.sel.el, this.drop, this.head);
     this.side = h("div", { className: "chordside" });
     this.menu = h("select", { "aria-label": "Which chords the map shows", onchange: (e) => { this.range = e.target.value; store.set("chordRange", this.range); e.target.blur(); this.refresh(); } });
+    this.every = h("select", { "aria-label": "How often the chords sound", title: "How often each chord sounds while it lasts", onchange: (e) => { const x = this.piece.chordTrack, v = e.target.value; if (v) x.every = v; else delete x.every; e.target.blur(); if (this.trying) this.work.pieces.stop(); this.work.did("how often the chords sound"); } }, Object.entries(EVERY).map(([id, name]) => h("option", { value: id }, name)));
     this.about = h("p", { role: "status" }); this.puts = btn({ className: "small main", onclick: () => this.place() });
     this.best = h("div", { className: "best" }); this.map = h("div", { className: "map", role: "group", "aria-label": "Chord map" });
-    this.finder = h("div", { className: "finder", role: "group", "aria-label": "Finding chords", hidden: true }, h("div", { className: "bar" }, this.menu, this.about, h("span", { className: "gap" }), this.puts, btn({ className: "icon", "aria-label": "Close the chord map", onclick: () => this.show(false) }, "×")), h("div", { className: "find" }, this.best, this.map));
+    this.finder = h("div", { className: "finder", role: "group", "aria-label": "Finding chords", hidden: true }, h("div", { className: "bar" }, this.menu, this.every, this.about, h("span", { className: "gap" }), this.puts, btn({ className: "icon", "aria-label": "Close the chord map", onclick: () => this.show(false) }, "×")), h("div", { className: "find" }, this.best, this.map));
     this.lane.addEventListener("wheel", (e) => { e.preventDefault(); work.roll.el.dispatchEvent(new WheelEvent("wheel", e)); }, { passive: false });
     new ResizeObserver(() => this.layout()).observe(this.lane); this.pointing();
   }
@@ -129,6 +130,7 @@ export class Chords {
     for (const x of this.cells) { const f = notes.length ? fit(x.chord, notes) : 0; x.el.style.setProperty("--fit", f.toFixed(3)); x.el.classList.toggle("good", f > 0.85); x.el.title = notes.length ? `${x.name} holds ${notes.filter((n) => holds(x.chord, n.n)).length} of ${notes.length} notes` : x.name; }
     const l = shortlist(this.cols, notes, key), s = JSON.stringify([l, key]);
     if (this.listed !== s) { this.listed = s; this.cards = []; this.best.replaceChildren(h("span", { className: "num" }, notes.length ? "Fit best" : l.length ? "In the key" : ""), ...(l.length ? l.map(({ chord, why }) => { const el = btn({ className: "card" }, h("b", {}, chordName(chord, key)), h("em", {}, numeral(chord, key)), h("small", {}, why)); this.liftable(el, chord); this.cards.push({ el, chord }); return el; }) : [h("p", {}, "Choose a key, or put something on a track, and what fits is here.")])); }
+    this.every.value = p.chordTrack.every || "";
     const w = this.words(t), n = notes.length ? `${notes.length} note${notes.length > 1 ? "s" : ""}` : "nothing on the tracks";
     this.about.textContent = t.kind === "chord" ? `${chordName(t.c, key)} is chosen, ${w}. Tap another to hear it there` : `${w[0].toUpperCase()}${w.slice(1)}: ${n}. Tap a chord to hear it there`;
     this.puts.hidden = !this.tried; if (this.tried) this.puts.textContent = t.kind === "chord" ? `Change to ${chordName(this.tried, key)}` : `Place ${chordName(this.tried, key)} at ${w}`;
@@ -158,10 +160,10 @@ export class Chords {
     for (const s of this.shown.values()) put(s.el, s.at, s.long);
     const o = this.sel; o.el.hidden = !o.held && (!this.open || !!this.chosen); put(o.el, o.at, o.long); this.head.style.transform = `translateX(${r.x(r.at)}px)`;
   }
-  // Where one that's dragged from the map would go: { at, length }, or null.
+  // Where one that's dragged from the map would go: { at, length }, or null. On the spot it fills it, and elsewhere it's as long.
   aim(e) {
     const b = this.lane.getBoundingClientRect(), on = !!e && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top - 14 && e.clientY <= b.bottom + 14; this.drop.hidden = !on; if (!on) return null;
-    const at = Math.max(0, half(this.work.roll.beat(e))), length = this.piece.meter, r = this.work.roll; this.drop.style.transform = `translateX(${r.x(at)}px)`; this.drop.style.width = `${length * r.view.ppb - 2}px`; return { at, length, kind: "drop" };
+    const q = this.work.roll.beat(e), o = !this.sel.el.hidden && this.spot && q >= this.spot.at && q < this.spot.at + this.spot.length ? this.spot : null, at = o ? o.at : Math.max(0, half(q)), length = o ? o.length : this.spot?.length || this.long || this.piece.meter, r = this.work.roll; this.drop.style.transform = `translateX(${r.x(at)}px)`; this.drop.style.width = `${length * r.view.ppb - 2}px`; return { at, length, kind: o ? "spot" : "drop" };
   }
   // A tap hears it, a second places it, and it can be dragged to the lane. A drag isn't also a tap.
   liftable(el, chord) {

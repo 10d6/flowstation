@@ -41,6 +41,12 @@ test("a chord's notes start together and hold, even on a sound that arpeggiates"
   const p = P(), sound = { name: "Arp", patch: { params: { "arp.on": 1, "space.room": 25 } } }; p.tempo = 120; p.chordTrack.sound = sound; C.putChord(p, { root: 0, notes: [0, 4, 7, 11, 14] }, 0, 4); const [c] = T.chordClips(p), at = (s) => new Set(c.events.filter(([, b]) => b[0] === s).map(([t]) => t));
   assert.deepEqual([...at(0x90)], [0]); assert.equal(at(0x80).size, 1); assert.ok([...at(0x80)][0] > 1.95); assert.deepEqual(c.sound.patch.params, { "arp.on": 0, "space.room": 25 }); assert.equal(sound.patch.params["arp.on"], 1, "the sound itself isn't changed");
 });
+test("a chord sounds once, or every bar, half bar or quarter note, by the piece's bars", () => {
+  const on = (c, every, meter = 4) => [...new Set(C.strikesOf(c, C.stepOf(every, meter)).filter(([, b]) => b[0] === 0x90).map(([q]) => q))], c = { at: 2, length: 7, root: 0, notes: [0, 4, 7] };
+  assert.deepEqual(on(c), [2]); assert.deepEqual(on(c, "bar"), [2, 4, 8]); assert.deepEqual(on(c, "half"), [2, 4, 6, 8]); assert.deepEqual(on(c, "beat"), [2, 3, 4, 5, 6, 7, 8]); assert.deepEqual(on({ ...c, at: 0, length: 6 }, "half", 3), [0, 1.5, 3, 4.5]); assert.deepEqual(on({ ...c, at: 0.5, length: 1.5 }, "beat"), [0.5, 1]);
+  const down = new Set(); for (const [, b] of C.strikesOf(c, 1)) { if (b[0] === 0x90) { assert.ok(!down.has(b[1]), "let go before it's struck again"); down.add(b[1]); } else down.delete(b[1]); } assert.equal(down.size, 0); assert.ok(C.strikesOf(c, 1).at(-1)[0] > 8.9, "the last is held to its end");
+  const p = P(), h = new History(); p.tempo = 120; p.chordTrack.sound = { name: "C5", patch: {} }; C.putChord(p, c, 0, 4); h.settle(p); p.chordTrack.every = "half"; h.note(p, "how often"); assert.deepEqual([...new Set(T.chordClips(p)[0].events.filter(([, b]) => b[0] === 0x90).map(([t]) => t))], [0, 1]); assert.equal(T.opened(JSON.parse(JSON.stringify(T.fileOf(p)))).chordTrack.every, "half"); h.undo(); assert.equal(p.chordTrack.every, undefined);
+});
 test("chords are heard on their own track, move along with bar 1, are undone, and are in the file", () => {
   const p = P(), h = new History(); p.tempo = 120; h.settle(p); p.chordTrack.sound = { name: "C5", patch: { a: 1 } }; C.putChord(p, maj(0), 0, 4); C.putChord(p, maj(5), 4, 4); h.note(p, "chords");
   const l = T.chordClips(p); assert.deepEqual(l.map((c) => [c.start, c.part]), [[0, "chords"], [2, "chords"]]); assert.equal(l[0].events.filter(([, b]) => b[0] === 0x90).length, 4); assert.ok(l[0].seconds < 2 && l[0].seconds > 1.9);

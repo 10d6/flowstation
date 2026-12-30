@@ -247,6 +247,7 @@ set.
 - **Place** puts the chord there, and the outline goes on to the next open place, as long as before. Or drag a chord from the map to the lane, or double-click it.
 - When the map's opened it starts under the chosen idea, at the first bar that's open (all of an idea of about a bar), or else after the last chord. *(This was to be one chord for the whole selection.)*
 - The map is right under the chord lane, above the tracks.
+- **How often chords sound** is one choice for the track: held, every bar, every half bar or every quarter note. A chord is always struck where it starts, then on the piece's own bars and beats. *(Asked for by the owner.)*
 - With a chord on the lane chosen, tapping another tries it there, and the button changes it.
 - A dragged chord isn't also a tap.
 
@@ -390,7 +391,7 @@ placed    [{ id, part, at, pick, from?,              from: the id it was copied 
              versions: [{ id, name, events, before, sound, from, to, beats, times, quant?, change? }] }]
 change    { reverse, stretch, mode, flip, steps, exact, octave, snap }
 chords    [{ id, at, length, root, notes }]          in order, never overlapping
-chordTrack { sound, volume, muted, solo }
+chordTrack { sound, volume, muted, solo, every }
 sections  [{ at, length, name }]
 session   { id, began, piece?, ideas }               in scratch, not in a piece
 ```

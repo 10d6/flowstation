@@ -4,7 +4,7 @@
 //           then it's guessed from the notes (guesses). It never changes a note
 //   chords  on a piece: [{ id, at, length, root, notes }], in beats, in order, never overlapping. root: 0 to 11,
 //           notes: how far each is above it, in semitones, so [0, 4, 7] is major. What isn't covered is open
-//   chordTrack  { id: "chords", volume, muted?, solo?, sound? }
+//   chordTrack  { id: "chords", volume, muted?, solo?, sound?, every? }
 import { rankKeys } from "./phrases.js";
 
 export const SCALES = {
@@ -104,8 +104,15 @@ export function moveChord(piece, id, at) { const c = piece.chords.find((x) => x.
 export function sizeChord(piece, id, end, q) { const c = piece.chords.find((x) => x.id === id); if (!c) return null; const to = c.at + c.length; q = half(q); if (end === "to") return settle(piece, { ...c, length: Math.max(SHORT, q - c.at) }); const at = Math.max(0, Math.min(to - SHORT, q)); return settle(piece, { ...c, at, length: to - at }); }
 export const swapChord = (piece, id, { root, notes }) => { piece.chords = piece.chords.map((c) => (c.id === id ? { ...c, root, notes } : c)); };
 export const dropChord = (piece, id) => { piece.chords = piece.chords.filter((c) => c.id !== id); };
-// To be played: [[beat, bytes]…]. Let go a moment before its end, so the same note in the next is struck again.
-export const strikesOf = (c, velocity = 62) => voicing(c).flatMap((n) => [[c.at, [0x90, n, velocity]], [c.at + c.length - 0.04, [0x80, n, 64]]]).sort((a, b) => a[0] - b[0]);
+// How often a chord sounds while it lasts: chordTrack.every. Without one it's struck once, and held.
+export const EVERY = { "": "Held", bar: "Every bar", half: "Every half bar", beat: "Every quarter note" };
+export const stepOf = (every, meter) => ({ bar: meter, half: meter / 2, beat: 1 })[every] || 0;
+// To be played: [[beat, bytes]…]. It's struck where it starts, then wherever the piece's bars, halves or beats fall. Let go a
+// moment before the next, so the same note is struck again.
+export function strikesOf(c, step = 0, velocity = 62) {
+  const end = c.at + c.length, at = [c.at], notes = voicing(c); if (step) for (let k = Math.floor(c.at / step + 0.001) + 1; k * step < end - 0.001; k++) at.push(k * step);
+  return at.flatMap((q, i) => notes.flatMap((n) => [[q, [0x90, n, velocity]], [(at[i + 1] ?? end) - 0.04, [0x80, n, 64]]])).sort((a, b) => a[0] - b[0]);
+}
 // A chord's notes sound together for as long as it lasts, on any instrument: a sound's arpeggiator or sequencer is left off.
 export const arps = (sound) => !!sound?.patch?.params?.["arp.on"];
 export const struckTogether = (sound) => (arps(sound) ? { ...sound, patch: { ...sound.patch, params: { ...sound.patch.params, "arp.on": 0 } } } : sound);

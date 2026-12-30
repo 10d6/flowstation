@@ -9,7 +9,7 @@ import { store } from "./dom.js";
 import { midiFile, wavFile } from "./files.js";
 import { clean, together, trackName } from "./piece.js";
 import { audible, begin, chordClips, clipOf, clockOf, extent, fileOf, gainOf, nameOf, newPiece, ready, voicesOf, wholeOf } from "./timeline.js";
-import { chordsEnd, strikesOf, struckTogether } from "./chords.js";
+import { chordsEnd, stepOf, strikesOf, struckTogether } from "./chords.js";
 import { dropPiece, loadPieces, putPiece } from "./shelf.js";
 
 const AHEAD = 0.4, SOON = 4, isOn = (b) => (b[0] & 0xf0) === 0x90 && b[2] > 0;
@@ -114,7 +114,7 @@ export class Pieces {
     this.waiting = null;
     const c = this.engine.ctx, piece = this.work, clock = this.plan.clock, base = c.currentTime + 0.06 - clock.at(w.from - (w.count || 0)), p = (this.playing = { piece, record: w.record, open: !this.plan.clips.length, count: w.count || 0, started: w.from, until: w.until, chord: w.chord, base, region: piece.region?.on && w.until === null ? piece.region : null, passes: [{ base, from: w.from, on: new Map() }], trail: [], off: page() - c.currentTime });
     this.mark(p, base, w.from); this.pointers(p, w.from); if (w.count) p.click = Math.ceil(w.from - w.count - 0.02); this.sound(); if (w.record) this.begun?.(p);
-    if (w.chord) { const c = w.chord; p.without = new Set(piece.chords.filter((x) => x.at < c.at + c.length && x.at + x.length > c.at).map((x) => x.id)); p.live = strikesOf(c); p.down = new Set(); if (piece.chordTrack.sound) this.engine.borrow(struckTogether(piece.chordTrack.sound).patch); this.sound(); }
+    if (w.chord) { const c = w.chord; p.without = new Set(piece.chords.filter((x) => x.at < c.at + c.length && x.at + x.length > c.at).map((x) => x.id)); p.live = strikesOf(c, stepOf(piece.chordTrack.every, piece.meter)); p.down = new Set(); if (piece.chordTrack.sound) this.engine.borrow(struckTogether(piece.chordTrack.sound).patch); this.sound(); }
     this.engine.ticking("pieces", () => this.tick()); this.changed();
   }
   // Which beat was heard when, for what's played over it. (Only the last many times round.)
