@@ -47,7 +47,7 @@ export class Roll {
     const all = [...this.shown.values()];
     this.used = piece.parts.map((p) => {
       const n = all.filter((s) => s.part === p).flatMap((s) => s.notes.map((x) => x.n)); if (!n.length) return new Set();
-      const lo = Math.min(...n), hi = Math.max(...n), more = Math.max(0, LEAST - (hi - lo + 1)) / 2; this.ranges.set(p.id, [lo - more, hi + more]); return new Set(n);
+      const l = [...n, ...all.filter((s) => s.part === p).flatMap((s) => s.notes.map((x) => x.was ?? x.n))], lo = Math.min(...l), hi = Math.max(...l), more = Math.max(0, LEAST - (hi - lo + 1)) / 2; this.ranges.set(p.id, [lo - more, hi + more]); return new Set(n);
     });
     for (const s of all) { const r = this.ranges.get(s.part.id); s.goal = r || [54, 68]; if (s.lo === undefined) [s.lo, s.hi] = s.goal; }
     if (fresh || this.talls.length !== piece.parts.length) this.talls = this.goals; this.lay();
@@ -181,7 +181,10 @@ export class Roll {
     }
     for (const s of this.shown.values()) {
       const top = this.top(s.y), high = this.high(s.y), row = this.row(s.lo, s.hi, high), tall = Math.max(2.5, Math.min(11, row * 0.8)), off = !audible(p, s.part); g.fillStyle = s.color;
-      for (const n of s.notes) { const x = this.x(s.at + n.q), e = this.x(s.at + n.e); if (e < 0 || x > w) continue; const out = s.cut && (s.cut.end === "from" ? s.at + n.q < s.cut.q - 0.12 : s.at + n.q > s.cut.q); g.globalAlpha = (off || out ? 0.22 : 0.6 + n.v / 320); g.beginPath(); g.roundRect(x, top + this.y(n.n, s.lo, s.hi, high) - tall / 2, Math.max(2.5, e - x - 0.5), tall, tall / 2); g.fill(); }
+      for (const n of s.notes) { const x = this.x(s.at + n.q), e = this.x(s.at + n.e); if (e < 0 || x > w) continue; const out = s.cut && (s.cut.end === "from" ? s.at + n.q < s.cut.q - 0.12 : s.at + n.q > s.cut.q); g.globalAlpha = (off || out ? 0.22 : 0.6 + n.v / 320); g.beginPath(); g.roundRect(x, top + this.y(n.n, s.lo, s.hi, high) - tall / 2, Math.max(2.5, e - x - 0.5), tall, tall / 2); g.fill();
+        // Where it was, before a chord moved it.
+        if (n.was !== undefined) { g.globalAlpha = off ? 0.2 : 0.6; g.strokeStyle = s.color; g.lineWidth = 1; g.setLineDash([3, 2]); g.beginPath(); g.roundRect(x + 0.5, top + this.y(n.was, s.lo, s.hi, high) - tall / 2, Math.max(2.5, e - x - 1.5), tall, tall / 2); g.stroke(); g.setLineDash([]); }
+      }
       let a = this.x(s.at + s.q), b = this.x(s.at + s.e); if (s.cut?.end === "from") a = Math.min(b - 12, this.x(s.cut.q)); if (s.cut?.end === "to") b = Math.max(a + 12, this.x(s.cut.q)); Object.assign(s.el.style, { transform: `translate(${a - 3}px, ${top + 2}px)`, width: `${Math.max(16, b - a + 6)}px`, height: `${high - 4}px` });
     }
     // A copy that's being dragged out of one.

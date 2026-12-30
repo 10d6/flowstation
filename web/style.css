@@ -162,3 +162,5 @@ body.playing #recent { opacity: 0; pointer-events: none; }
 #work .pop select { background: #0d1426; color: var(--ink); min-height: 30px; padding: 0 .5rem; border: 1px solid var(--line); border-radius: 8px; } #work .pop .setting select:last-child { flex: 1; } #work .pop .levels + p { margin-top: .5rem; }
 .roll.copying .idea { cursor: copy; }
 #work { -webkit-user-select: none; user-select: none; } #work :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+#work .dial .steps { display: flex; align-items: center; gap: .3rem; } #work .dial .steps button { width: 28px; padding: 0; } #work .dial output { min-width: 2rem; text-align: center; font-size: .9rem; } #work .pop button:disabled { opacity: .4; }
+#work .pop p + .levels:last-child { margin-top: .5rem; }

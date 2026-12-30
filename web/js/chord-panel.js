@@ -34,7 +34,8 @@ export class Chords {
   // ---- the key -------------------------------------------------------------------
   // Guessed from the notes alone: a chord that's put in never moves the map it came from.
   get key() { const p = this.piece; return p.key?.none ? null : p.key || this.guess; }
-  notes() { const p = this.piece; return p.placed.flatMap((i) => notesIn(i, p).map((n) => ({ q: i.at + n.q, e: i.at + n.e, n: n.n, i }))); }
+  // As they are before any chord moved them, or the chord that's there would always suit them best.
+  notes() { const p = this.piece; return p.placed.flatMap((i) => notesIn(i, p, undefined, { snap: false }).map((n) => ({ q: i.at + n.q, e: i.at + n.e, n: n.n, i }))); }
   setKey(key) { this.piece.key = key; this.work.did("the key"); this.keys(true); }
   keys(again = false) {
     const w = this.work, p = this.piece; if (w.floating === "key" && !again) return w.float();

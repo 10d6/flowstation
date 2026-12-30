@@ -24,9 +24,11 @@
 //   { id, name, events, before, sound, from, to, length, meter, beats, times, quant?, shift?, went? }
 //   beats      { zero, mine, even, bpm }, or null if they weren't clear. zero is when the first
 //              fell, on the idea's clock; mine and even count from there, in seconds
+//   change     what's been asked of it: transposed, moved to the chords (change.js)
 //   source     the idea in scratch it's a copy of (scratch.js); merged: the names of others that are part of it now
 //   beats0     without beats of its own: the time that's at its place, once its start has been moved
 //   went       without beats of its own: the tempo it was counted at, if the piece's was typed since
+import { changed } from "./change.js";
 import { landing, played } from "./quantize.js";
 import { slice, snapEnd, snapStart, tracksOf } from "./phrases.js";
 import { givenTempo, steadyBeats } from "./tempo.js";
@@ -73,9 +75,10 @@ export const placeOf = (item, v = heard(item)) => item.at + (v.shift || 0);
 // ---- what's heard ------------------------------------------------------------
 // An idea's kept part, in beats of the piece: [[beat, bytes]…]. Its own tempo is
 // left behind: its beats are the piece's. How it leans between beats stays.
-export function beatsOf(item, piece, v = heard(item)) {
+// snap: false is without its notes being moved to the chords.
+export function beatsOf(item, piece, v = heard(item), how) {
   const l = linesOf(v, piece), at = placeOf(item, v), grid = { zero: l.zero, from: v.from, to: v.to, index: l.index, at: l.at, key: `line ${v.from} ${v.to} ${v.times || 1} ${l.zero} ${v.beats ? v.beats.mine.length : v.went || bpmOf(piece)}` };
-  return slice({ ...played({ events: v.events, quant: v.quant, own: true }, grid), before: v.before, from: v.from, to: v.to }).events.map(([s, b]) => [at + l.index(v.from + s - l.zero), b]);
+  return changed(slice({ ...played({ events: v.events, quant: v.quant, own: true }, grid), before: v.before, from: v.from, to: v.to }).events.map(([s, b]) => [at + l.index(v.from + s - l.zero), b]), v.change, piece.chords, how);
 }
 // The same in seconds: { start, seconds, events from its own start, key }. Two with the same key sound the same.
 export function clipOf(item, piece, clock = clockOf(piece)) {
@@ -91,10 +94,10 @@ function keyFor(events, sound) {
 export const chordClips = (piece, clock = clockOf(piece)) => (piece.chordTrack?.sound ? piece.chords || [] : []).map((c) => { const start = clock.at(c.at), events = strikesOf(c, stepOf(piece.chordTrack.every, piece.meter)).map(([q, b]) => [round(clock.at(q) - start), b]), sound = struckTogether(piece.chordTrack.sound); return { id: c.id, part: "chords", start, seconds: events.at(-1)[0], events, sound, key: keyFor(events, sound) }; });
 // Everything that can be heard on its own volume.
 export const voicesOf = (piece) => [...piece.parts, ...(piece.chordTrack ? [piece.chordTrack] : [])];
-// Its notes, to be drawn: { q, e, n, v }, in beats from where it's placed.
-export function notesIn(item, piece, v = heard(item)) {
+// Its notes, to be drawn: { q, e, n, v, was? }, in beats from where it's placed. was: what it would be, if a chord hadn't moved it.
+export function notesIn(item, piece, v = heard(item), how) {
   const out = [], down = new Map(), at = item.at;
-  for (const [q, b] of beatsOf(item, piece, v)) { if (isOn(b)) { const n = { q: q - at, e: q - at + 0.1, n: b[1], v: b[2] }; out.push(n); down.set(b[1], n); } else if (isOff(b) && down.has(b[1])) { down.get(b[1]).e = q - at; down.delete(b[1]); } }
+  for (const [q, b, was] of beatsOf(item, piece, v, how)) { if (isOn(b)) { const n = { q: q - at, e: q - at + 0.1, n: b[1], v: b[2], ...(was === undefined ? {} : { was }) }; out.push(n); down.set(b[1], n); } else if (isOff(b) && down.has(b[1])) { down.get(b[1]).e = q - at; down.delete(b[1]); } }
   return out;
 }
 export const spanOf = (item, piece, v = heard(item)) => { const n = notesIn(item, piece, v); return n.length ? [item.at + Math.min(...n.map((x) => x.q)), item.at + Math.max(...n.map((x) => x.e))] : [placeOf(item, v), placeOf(item, v)]; };
@@ -173,7 +176,7 @@ const clash = (piece, part, span) => onTrack(piece, part).find((i) => meets(span
 const under = (piece, part, span, but, of = spanOf) => onTrack(piece, part).find((i) => i !== but && meets(of(i, piece), span) > 0.25);
 export const emptyTrack = (piece) => piece.parts.find((p) => !onTrack(piece, p.id).length);
 // Two ideas on top of each other become one, with every note of both. It goes by the beats of the one that was
-// there, and each note stays where it was in the piece. What either was quantized to is how it's written now.
+// there, and each note stays where it was in the piece. What either was quantized or changed to is how it's written now.
 function merge(piece, item, onto) {
   const v = heard(onto), l = linesOf(v, piece), at = placeOf(onto, v), here = (q) => l.zero + l.at(q - at), a = beatsOf(onto, piece), b = beatsOf(item, piece), keys = new Map(), pedals = new Map(), out = [];
   const all = [...a.map(([q, x]) => [q, x, 0]), ...b.map(([q, x]) => [q, x, 1])].sort((x, y) => x[0] - y[0] || isOn(x[1]) - isOn(y[1]));
@@ -188,7 +191,7 @@ function merge(piece, item, onto) {
   }
   const times = out.map(([q, x]) => [here(q), x]), low = Math.min(...times.map((x) => x[0]), v.from), by = low < 0 ? -low : 0, events = times.map(([t, x]) => [round(t + by), x]), from = events[0]?.[0] ?? v.from + by, to = (events.at(-1)?.[0] ?? v.to + by) + 0.001, other = heard(item);
   const one = { ...v, events, before: [], from, to, length: to, merged: [...(v.merged || []), other.name, ...(other.merged || [])], ...(v.beats ? { beats: { ...v.beats, zero: round(v.beats.zero + by) } } : { beats0: round(l.zero + by) }) };
-  delete one.quant;
+  delete one.quant; delete one.change;
   onto.versions[onto.versions.indexOf(v)] = one;
   // Other takes it had are still the piece's.
   const rest = item.versions.filter((x) => x !== other); if (rest.length) piece.aside.unshift(itemOf(rest));

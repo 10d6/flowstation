@@ -34,6 +34,7 @@ Four tracks, each a piano roll with one instrument, mute, solo and volume. It sa
 - Recording over something on the same track adds to it. Round a loop, each time adds to the last. Ctrl Z takes the last one out.
 - With a track armed, you hear its instrument.
 - **Play and Record begin at bar 1**, or at the start of the loop. Click the bar numbers to begin somewhere else; Home goes back.
+- **Change** an idea that's chosen: transpose it in the key or exactly (Shift with ↑ or ↓ is a step), by octaves, or snap its notes to the chords, so the melody follows when a chord changes. **As played** takes it all off; the notes you played are never changed.
 - **Copying**: Ctrl C, X and V for the idea or chord that's chosen, or drag it with Alt held. **Duplicate**, or Ctrl D, puts another right after it. Drag across the bar numbers first, and all of it is for those bars, on every track and with their chords.
 - **Chords** go in a lane above the tracks. Click **Chords** (or press H) for the map: across are the chords of the key, and up is how full they are. The line under each is how much of what's in that bar it holds, and the ones
   that fit best are listed with the reason. Tap one to hear it with the bar, then **Place** it, double-click it, or drag it to the lane. The dashed outline is where the next one goes. It and the chords are dragged to move them, or by their edges to change how long they are; click the lane to send it to another bar. Chords are held, or sound every bar, half bar or quarter note.
@@ -63,6 +64,7 @@ Setup can also make the pedals stay down until they're pressed again.
 | `web/js/engine.js` | the instrument: live, and playing ideas back, in synthkit's AudioWorklet; rendered to audio in a worker (`web/engine/render.js`) only while saving |
 | `web/js/detail.js` | how richly to paint: four levels, or Auto |
 | `web/js/tempo.js` | the beat in free playing, and holding it steady (runs in `tempo-worker.js`) |
+| `web/js/change.js` | what's been asked of an idea: transposed, by octaves, to the chords |
 | `web/js/copying.js` | copies of ideas, chords and bars |
 | `web/js/chords.js`, `chord-panel.js` | keys and chords: naming them and how well they fit, and their lane and map |
 | `web/js/timeline.js`, `pieces.js` | pieces: what they are, and playing, storing and exporting them |
@@ -144,6 +146,7 @@ node --test tests/*.test.mjs                      # the musical logic
 node tests/browser.cjs                            # the whole thing, in Chromium
 node tests/timeline.cjs                           # pieces and their tracks, in Chromium
 node tests/copying.cjs                            # copying, in Chromium
+node tests/change.cjs                             # transposing and snapping, in Chromium
 ```
 
 To move to a newer Piano: `git -C instruments/piano checkout <commit>`, then
