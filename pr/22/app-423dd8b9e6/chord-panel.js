@@ -1,0 +1,183 @@
+// Chords in a piece's window: their lane above the tracks, and the map for finding them. What a chord is, and how
+// well one fits, is in chords.js; this shows it, and does what's asked. work: the window it's in (workspace.js).
+import { h, store } from "./dom.js";
+import { SCALES, RANGES, ROWS, SHORT, chordAt, chordMap, chordName, chordsEnd, dropChord, fit, guesses, half, holds, homeName, inScale, keyName, moveChord, numeral, putChord, shortlist, sizeChord, swapChord } from "./chords.js";
+import { audible, barName, bpmOf, heard, labelOf, notesIn, spanOf } from "./timeline.js";
+
+const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids), same = (a, b) => !!a && !!b && a.root === b.root && a.notes.join() === b.notes.join(), still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export class Chords {
+  // open: the map is showing. chosen: a chord on the lane. spot: a stretch of the lane, for the next. tried: one from the map.
+  constructor(work) {
+    Object.assign(this, { work, open: false, chosen: null, spot: null, tried: null, shown: new Map(), cells: [], range: store.get("chordRange", "key") });
+    this.canvas = h("canvas"); this.head = h("i", { className: "at" }); this.here = h("i", { className: "spot", hidden: true }); this.drop = h("i", { className: "spot drop2", hidden: true });
+    this.lane = h("div", { className: "lane", role: "group", "aria-label": "Chords", title: "Click where you want a chord, or drag across a stretch" }, this.canvas, this.here, this.drop, this.head);
+    this.side = h("div", { className: "chordside" });
+    this.menu = h("select", { "aria-label": "Which chords the map shows", onchange: (e) => { this.range = e.target.value; store.set("chordRange", this.range); e.target.blur(); this.refresh(); } });
+    this.about = h("p", { role: "status" }); this.puts = btn({ className: "small main", onclick: () => this.place() });
+    this.best = h("div", { className: "best" }); this.map = h("div", { className: "map", role: "group", "aria-label": "Chord map" });
+    this.finder = h("div", { className: "finder", role: "group", "aria-label": "Finding chords", hidden: true }, h("div", { className: "bar" }, this.menu, this.about, h("span", { className: "gap" }), this.puts, btn({ className: "icon", "aria-label": "Close the chord map", onclick: () => this.show(false) }, "×")), h("div", { className: "find" }, this.best, this.map));
+    this.lane.addEventListener("wheel", (e) => { e.preventDefault(); work.roll.el.dispatchEvent(new WheelEvent("wheel", e)); }, { passive: false });
+    new ResizeObserver(() => this.layout()).observe(this.lane); this.pointing();
+  }
+  get piece() { return this.work.piece; }
+  // Another piece.
+  fresh() { this.shown.forEach((s) => s.el.remove()); this.shown.clear(); this.chosen = this.spot = this.tried = this.run = null; this.before = undefined; this.open = false; this.finder.hidden = true; }
+  show(on) { this.open = on; this.finder.hidden = !on; if (!on) { this.spot = this.tried = null; if (this.trying) this.work.pieces.stop(); } this.refresh(); this.work.tools(); }
+
+  // ---- the key -------------------------------------------------------------------
+  // Guessed from the notes alone: a chord that's put in never moves the map it came from.
+  get key() { const p = this.piece; return p.key?.none ? null : p.key || this.guess; }
+  notes() { const p = this.piece; return p.placed.flatMap((i) => notesIn(i, p).map((n) => ({ q: i.at + n.q, e: i.at + n.e, n: n.n, i }))); }
+  setKey(key) { this.piece.key = key; this.work.did("the key"); this.keys(true); }
+  keys(again = false) {
+    const w = this.work, p = this.piece; if (w.floating === "key" && !again) return w.float();
+    const now = this.key, could = guesses(this.all, p.chords), is = (k) => !!p.key && p.key.home === k.home && p.key.scale === k.scale, scale = now?.scale || "major";
+    const home = h("select", { "aria-label": "Home note", onchange: (e) => this.setKey({ home: Number(e.target.value), scale }) }, now ? "" : h("option", { value: "", selected: true }, "Home"), Array.from({ length: 12 }, (_, k) => h("option", { value: k, selected: now?.home === k }, homeName(k, scale))));
+    const scales = h("select", { "aria-label": "Scale", onchange: (e) => this.setKey({ home: now?.home ?? 0, scale: e.target.value }) }, Object.entries(SCALES).map(([id, [name]]) => h("option", { value: id, selected: scale === id }, name)));
+    w.float("key", "Key", could.length ? h("p", {}, "From the notes it could be:") : "", h("div", { className: "levels" }, could.map((k) => btn({ "aria-pressed": String(is(k)), onclick: () => this.setKey(k) }, keyName(k)))), h("div", { className: "setting" }, home, scales),
+      h("div", { className: "levels" }, btn({ "aria-pressed": String(!p.key), onclick: () => this.setKey(null) }, "Guess from the notes"), btn({ "aria-pressed": String(!!p.key?.none), onclick: () => this.setKey({ none: true }) }, "Not decided")), h("p", {}, "It never changes a note. It's for naming chords, and for which are offered."));
+  }
+
+  // ---- where the next one goes ------------------------------------------------------
+  // The chord that's chosen, a stretch of the lane, the idea that's chosen, the loop, or else a bar after the last chord.
+  get target() {
+    const p = this.piece, c = p.chords.find((x) => x.id === this.chosen), i = this.work.chosen; if (c) return { at: c.at, length: c.length, kind: "chord", c };
+    if (this.spot) return { ...this.spot, kind: "spot" };
+    // Under an idea it's a bar at a time, the first that's open. A short one gets a chord exactly as long as it is.
+    if (i) { const [a, b] = spanOf(i, p), at = Math.max(0, half(a)), length = Math.max(SHORT, half(b) - at); if (length <= p.meter * 1.25) return { at, length, kind: "idea", i }; for (let q = at; q < b - 0.5; q += 0.5) { const g = this.gap(q); if (g) return { ...g, kind: "idea", i }; } }
+    if (p.region?.on) return { at: p.region.from, length: p.region.to - p.region.from, kind: "loop" };
+    return { at: chordsEnd(p), length: p.meter, kind: "next" };
+  }
+  under(t) { return this.all.filter((n) => (t.i ? n.i === t.i : audible(this.piece, this.piece.parts.find((x) => x.id === n.i.part))) && n.e > t.at + 0.06 && n.q < t.at + t.length - 0.06).map((n) => ({ q: Math.max(n.q, t.at), e: Math.min(n.e, t.at + t.length), n: n.n })); }
+  words(t) { const m = this.piece.meter, a = Math.floor(t.at / m), beat = t.at - a * m, to = Math.ceil((t.at + t.length) / m - 0.001) - 1; return to > a ? `bars ${barName(a)} to ${barName(to)}` : `bar ${barName(a)}${beat ? `, beat ${beat + 1}` : ""}`; }
+  // The bar a beat is in, as much of it as is open.
+  gap(q) { const p = this.piece, m = p.meter, a = Math.floor(q / m) * m; if (chordAt(p, q)) return null; let at = a, to = a + m; for (const c of p.chords) { if (c.at + c.length <= q) at = Math.max(at, c.at + c.length); if (c.at > q) to = Math.min(to, c.at); } return to - at >= SHORT ? { at, length: to - at } : null; }
+  choose(id) { this.chosen = id; this.tried = this.run = null; if (id) { this.spot = null; this.work.roll.pick(null); } this.refresh(); this.work.tools(); }
+  aimAt(spot) { this.chosen = this.tried = null; this.spot = spot; this.work.roll.pick(null); if (!this.open) return this.show(true); this.refresh(); this.work.tools(); }
+  // Something else was chosen, or nothing. Returns whether there was anything to let go of.
+  clear() { const had = !!(this.chosen || this.spot); this.chosen = this.spot = this.run = null; if (this.piece) { this.refresh(); if (had) this.work.tools(); } return had; }
+
+  // ---- trying and placing --------------------------------------------------------------
+  get trying() { const P = this.work.pieces; return (P.playing || P.waiting)?.chord || null; }
+  ready() { const t = this.piece.chordTrack; t.sound ||= this.work.sounds()[0]; }
+  // It's heard with what's there, from two beats before, so the change into it is heard.
+  hear(chord) {
+    const w = this.work, P = w.pieces, on = same(this.trying, chord); if (w.rec) return P.say("Stop recording first", 3000);
+    if (on) return P.stop();
+    const t = this.target; this.tried = chord; this.ready(); this.before ??= w.at;
+    if (!P.play(Math.max(Math.min(0, P.plan.from), t.at - 2), { until: t.at + t.length, chord: { ...chord, at: t.at, length: t.length } })) P.say("The piano isn't ready yet");
+    this.refresh();
+  }
+  // Playing changed. After one was tried, the playhead goes back to where it was.
+  update() { const w = this.work, P = w.pieces; if (this.before !== undefined && !this.trying) { const at = this.before; this.before = undefined; if (!P.playing && !P.waiting) { w.at = at; w.follow(); } } this.lights(); this.marks(); }
+  place(chord = this.tried, o = null) {
+    const p = this.piece, w = this.work, t = o || this.target; if (!chord) return; if (this.trying) w.pieces.stop();
+    // Chords go at a steady tempo, so from here on there is one.
+    this.ready(); if (!p.tempo && !p.conductor) p.tempo = Math.round(bpmOf(p) * 10) / 10;
+    const name = chordName(chord, this.key); if (t.kind === "chord") swapChord(p, t.c.id, chord); else putChord(p, chord, t.at, t.length);
+    // On to the next open bar.
+    if (t.kind === "spot") this.spot = this.gap(t.at + t.length);
+    this.tried = null; w.did(t.kind === "chord" ? `changing a chord to ${name}` : `placing ${name}`); w.tools();
+  }
+  remove() { const p = this.piece, c = p.chords.find((x) => x.id === this.chosen); if (!c) return false; const name = chordName(c, this.key); dropChord(p, c.id); this.chosen = null; this.work.did(`deleting ${name}`); this.work.pieces.say(`${name} deleted. Ctrl Z brings it back`, 4000); return true; }
+  // By the arrows. What it passes over on the way is as it was once it's past.
+  nudge(d) {
+    const p = this.piece, c = p.chords.find((x) => x.id === this.chosen); if (!c) return false;
+    if (this.run?.id !== c.id || this.run.now !== p.chords) this.run = { id: c.id, chords: p.chords };
+    p.chords = this.run.chords.map((x) => (x.id === c.id ? { ...x, at: c.at, length: c.length } : x)); moveChord(p, c.id, c.at + d); this.run.now = p.chords; this.work.did(`moving ${chordName(c, this.key)}`, `c ${c.id}`); return true;
+  }
+
+  // ---- showing it ------------------------------------------------------------------------
+  refresh() {
+    const p = this.piece; if (!p) return; this.all = this.notes(); this.guess = guesses(this.all)[0] || null; if (this.chosen && !p.chords.some((c) => c.id === this.chosen)) this.chosen = null;
+    const key = this.key, b = this.work.keyed; b.textContent = p.key?.none ? "Key not decided" : key ? `${keyName(key)}${p.key ? "" : "?"}` : "Key"; b.title = p.key ? "The key" : key ? "The key, as a guess from the notes. Click to change it" : "The key. There's not enough here yet to guess it from";
+    const gone = new Set(this.shown.keys());
+    for (const c of p.chords) {
+      let s = this.shown.get(c.id); gone.delete(c.id);
+      if (!s) { const name = h("b"), num = h("span"), el = btn({ className: "chord" }, name, num, h("i", { className: "end from" }), h("i", { className: "end to" })); s = { id: c.id, el, name, num, at: c.at, long: c.length }; el.addEventListener("focus", () => { if (el.matches(":focus-visible") && this.chosen !== c.id) this.choose(c.id); }); el.addEventListener("dblclick", () => this.show(true)); this.lane.insertBefore(el, this.head); this.shown.set(c.id, s); }
+      Object.assign(s, { c, to: [c.at, c.length] }); s.name.textContent = chordName(c, key); s.num.textContent = numeral(c, key); s.el.setAttribute("aria-label", `${s.name.textContent}, ${this.words({ at: c.at, length: c.length })}`); s.el.setAttribute("aria-pressed", String(c.id === this.chosen));
+    }
+    for (const id of gone) { this.shown.get(id).el.remove(); this.shown.delete(id); }
+    this.lane.classList.toggle("off", !audible(p, p.chordTrack)); this.header(); if (this.open) this.find(); this.lights(); this.layout();
+  }
+  header() {
+    const p = this.piece, x = p.chordTrack, S = this.side, a = document.activeElement, had = S.contains(a) ? a.getAttribute("aria-label") : null; if (had && a.matches("input, select")) return;
+    const flip = (k, what) => { if (x[k]) delete x[k]; else x[k] = true; this.work.did(what); }, inst = h("select", { "aria-label": "Instrument of the chords", title: "What the chords are played on" }, this.work.sounds().map((s, k) => h("option", { value: k, selected: x.sound ? s.name === x.sound.name : !k }, s.name)));
+    inst.addEventListener("change", () => { x.sound = this.work.sounds()[Number(inst.value)]; inst.blur(); this.work.did("the instrument of the chords"); });
+    S.replaceChildren(btn({ className: "fold", "aria-expanded": String(this.open), "aria-label": "Chords, and the map for finding them", title: "Find chords (H)", onclick: () => this.show(!this.open) }, h("i"), h("span", {}, "Chords")), ...(p.chords.length ? [inst, btn({ className: "ms", "aria-pressed": String(!!x.muted), "aria-label": "Mute the chords", title: "Mute", onclick: () => flip("muted", x.muted ? "hearing the chords" : "muting the chords") }, "M"), btn({ className: "ms", "aria-pressed": String(!!x.solo), "aria-label": "Solo the chords", title: "Solo", onclick: () => flip("solo", "solo for the chords") }, "S"),
+      h("input", { type: "range", min: 0, max: 1, step: 0.01, value: x.volume ?? 0.8, "aria-label": "Volume of the chords", title: "Volume", oninput: (e) => { x.volume = Number(e.target.value); this.work.pieces.touch(p, "the volume of the chords", "v chords"); }, onchange: (e) => e.target.blur() })] : []));
+    if (had) [...S.querySelectorAll("button")].find((e) => e.getAttribute("aria-label") === had)?.focus({ preventScroll: true });
+  }
+  find() {
+    const p = this.piece, key = this.key, t = this.target, notes = this.under(t), range = key ? this.range : this.range === "minor" ? "minor" : "major", sign = JSON.stringify([key, range]);
+    // The map is only made again when what's on it changes; what fits only moves its lines.
+    if (this.sign !== sign) {
+      this.sign = sign; const cols = (this.cols = chordMap(key, range)); this.cells = [];
+      this.menu.replaceChildren(...Object.entries(RANGES).filter(([id]) => key || id === "major" || id === "minor").map(([id, name]) => h("option", { value: id, selected: id === range }, name)));
+      this.map.style.setProperty("--n", cols.length); this.map.replaceChildren(h("i"), ...cols.map((c) => h("span", { className: `num${c.borrowed ? " borrowed" : ""}` }, numeral(c.rows[2], key) || "")), ...ROWS.flatMap((row, k) => [h("span", { className: "deg" }, row), ...cols.map((c) => (c.rows[k] ? this.cell(c.rows[k], c.borrowed) : h("i")))]));
+    }
+    for (const x of this.cells) { const f = notes.length ? fit(x.chord, notes) : 0; x.el.style.setProperty("--fit", f.toFixed(3)); x.el.classList.toggle("good", f > 0.85); x.el.title = notes.length ? `${x.name} holds ${notes.filter((n) => holds(x.chord, n.n)).length} of ${notes.length} notes` : x.name; }
+    const l = shortlist(this.cols, notes, key), s = JSON.stringify([l, key]);
+    if (this.listed !== s) { this.listed = s; this.cards = []; this.best.replaceChildren(h("span", { className: "num" }, notes.length ? "Fit best" : l.length ? "In the key" : ""), ...(l.length ? l.map(({ chord, why }) => { const el = btn({ className: "card" }, h("b", {}, chordName(chord, key)), h("em", {}, numeral(chord, key)), h("small", {}, why)); this.liftable(el, chord); this.cards.push({ el, chord }); return el; }) : [h("p", {}, "Choose a key, or put something on a track, and what fits is here.")])); }
+    const w = this.words(t), n = notes.length ? `${notes.length} note${notes.length > 1 ? "s" : ""}` : "nothing on the tracks";
+    this.about.textContent = t.kind === "chord" ? `${chordName(t.c, key)} is chosen, ${w}. Tap another to hear it there` : t.kind === "idea" ? `${w[0].toUpperCase()}${w.slice(1)}, under ${labelOf(heard(t.i))}: ${n}. Tap a chord to hear it there` : `${w[0].toUpperCase()}${w.slice(1)}: ${n}. Tap a chord to hear it there`;
+    this.puts.hidden = !this.tried; if (this.tried) this.puts.textContent = t.kind === "chord" ? `Change to ${chordName(this.tried, key)}` : `Place ${chordName(this.tried, key)} at ${w}`;
+    this.marks();
+  }
+  marks() { const on = this.trying; for (const x of [...this.cells, ...(this.cards || [])]) { x.el.setAttribute("aria-pressed", String(same(x.chord, this.tried))); x.el.classList.toggle("heard", same(x.chord, on)); } }
+  cell(chord, borrowed) { const name = chordName(chord, this.key), el = btn({ className: `cell${borrowed ? " borrowed" : ""}` }, name); this.cells.push({ el, chord, name }); this.liftable(el, chord); return el; }
+  // Each chord's notes, lit in every track for as long as it lasts, and the scale while chords are being found.
+  lights() {
+    const p = this.piece; if (!p) return; const c = this.trying, key = this.key;
+    this.work.roll.lights = { chords: c ? [...p.chords.filter((x) => x.at >= c.at + c.length || x.at + x.length <= c.at), { ...c, bright: true }] : p.chords.map((x) => (x.id === this.chosen ? { ...x, bright: true } : x)), scale: this.open && key ? (n) => inScale(key, n) : null }; this.work.roll.dirty = true;
+  }
+
+  // ---- the lane -----------------------------------------------------------------------------
+  // It goes by the tracks' view, and everything on it eases to where it's going.
+  shift(by) { for (const s of this.shown.values()) { s.at += by; s.to = [s.to[0] + by, s.to[1]]; } if (this.spot) this.spot.at += by; }
+  frame(dt) {
+    const f = still() ? 1 : 1 - Math.exp(-dt * 14); let moving = false;
+    for (const s of this.shown.values()) { const [a, l] = s.held || s.to; for (const [k, to] of [["at", a], ["long", l]]) { const d = to - s[k]; if (d) { s[k] = Math.abs(d) < 0.01 ? to : s[k] + d * f; moving = true; } } }
+    if (moving) this.layout();
+  }
+  layout() {
+    const w = this.lane.clientWidth, hh = this.lane.clientHeight, p = this.piece, r = this.work.roll; if (!p || !w || !r.piece) return;
+    const g = r.paper(this.canvas, w, hh), m = p.meter, v = r.view, put = (el, at, long) => { const a = r.x(at); el.style.transform = `translateX(${a}px)`; el.style.width = `${Math.max(6, long * v.ppb - 2)}px`; };
+    g.fillStyle = "#f8f1e4"; for (let q = Math.max(0, Math.floor(v.left / m) * m); r.x(q) < w; q++) { const bar = q % m === 0; if ((!bar && v.ppb < 11) || (bar && v.ppb * m < 7)) continue; g.globalAlpha = bar ? 0.2 : 0.07; g.fillRect(Math.round(r.x(q)), 0, 1, hh); }
+    if (r.x(0) > 0) { g.fillStyle = "#050914"; g.globalAlpha = 0.45; g.fillRect(0, 0, r.x(0), hh); }
+    for (const s of this.shown.values()) put(s.el, s.at, s.long);
+    const t = this.open ? this.target : null; this.here.hidden = !t || t.kind === "chord"; if (t) put(this.here, t.at, t.length); this.head.style.transform = `translateX(${r.x(r.at)}px)`;
+  }
+  // Where one that's dragged from the map would go: { at, length }, or null.
+  aim(e) {
+    const b = this.lane.getBoundingClientRect(), on = !!e && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top - 14 && e.clientY <= b.bottom + 14; this.drop.hidden = !on; if (!on) return null;
+    const at = Math.max(0, half(this.work.roll.beat(e))), length = this.piece.meter, r = this.work.roll; this.drop.style.transform = `translateX(${r.x(at)}px)`; this.drop.style.width = `${length * r.view.ppb - 2}px`; return { at, length, kind: "drop" };
+  }
+  // A tap hears it, a second places it, and it can be dragged to the lane. A drag isn't also a tap.
+  liftable(el, chord) {
+    let x = 0, y = 0, on = false, ghost = null, dragged = false; const end = () => { on = false; ghost?.remove(); ghost = null; this.aim(null); };
+    el.addEventListener("pointerdown", (e) => { if (e.button) return; x = e.clientX; y = e.clientY; on = true; dragged = false; el.setPointerCapture(e.pointerId); });
+    el.addEventListener("pointermove", (e) => { if (!on || (!ghost && Math.hypot(e.clientX - x, e.clientY - y) < 6)) return; if (!ghost) { ghost = h("div", { className: "ghost" }, h("b", {}, chordName(chord, this.key))); document.body.append(ghost); dragged = true; } ghost.style.transform = `translate(${e.clientX + 8}px, ${e.clientY - 20}px)`; this.aim(e); });
+    el.addEventListener("pointerup", (e) => { const at = ghost ? this.aim(e) : null; end(); if (at) this.place(chord, at); }); el.addEventListener("pointercancel", end);
+    el.addEventListener("click", () => { if (dragged) { dragged = false; return; } this.hear(chord); }); el.addEventListener("dblclick", () => { if (!dragged) this.place(chord); });
+  }
+  pointing() {
+    const L = this.lane; let what = null, s = null, x = 0, from = 0, end = null, busy = false; const at = (e) => this.work.roll.beat(e);
+    L.addEventListener("pointerdown", (e) => {
+      if (e.button) return; s = [...this.shown.values()].find((o) => o.el === e.target.closest?.(".chord")) || null; end = s && e.target.classList.contains("end") ? (e.target.classList.contains("to") ? "to" : "from") : null;
+      what = s ? "chord" : "lane"; x = e.clientX; from = at(e); busy = false; if (s) { if (this.chosen !== s.id) this.choose(s.id); s.el.focus({ preventScroll: true, focusVisible: false }); } e.preventDefault(); L.setPointerCapture(e.pointerId);
+    });
+    L.addEventListener("pointermove", (e) => {
+      if (!what || (!busy && Math.abs(e.clientX - x) < 5)) return; busy = true; const q = at(e);
+      if (what === "lane") { const a = Math.max(0, Math.floor(Math.min(from, q))), b = Math.ceil(Math.max(from, q)); if (b > a) { this.chosen = null; this.spot = { at: a, length: b - a }; this.layout(); this.here.hidden = false; const r = this.work.roll; this.here.style.transform = `translateX(${r.x(a)}px)`; this.here.style.width = `${(b - a) * r.view.ppb - 2}px`; } return; }
+      const { c } = s, to = c.at + c.length; s.el.classList.add("held"); s.held = !end ? [Math.max(0, half(c.at + q - from)), c.length] : end === "to" ? [c.at, Math.max(SHORT, half(q) - c.at)] : ((a) => [a, to - a])(Math.max(0, Math.min(to - SHORT, half(q))));
+    });
+    const up = (ok) => (e) => {
+      if (!what) return; const w = what, o = s, h1 = o?.held; what = s = null; if (o) { o.held = null; o.el.classList.remove("held"); }
+      if (w === "lane") { if (!ok) return this.clear(); if (busy) return this.spot && this.aimAt(this.spot); const q = at(e), g = q >= 0 && this.gap(q); if (g) this.aimAt(g); return; }
+      if (!ok || !h1 || (h1[0] === o.c.at && h1[1] === o.c.length)) return; const p = this.piece, name = chordName(o.c, this.key); if (end) sizeChord(p, o.id, end, end === "to" ? h1[0] + h1[1] : h1[0]); else moveChord(p, o.id, h1[0]); this.work.did(end ? `how long ${name} is` : `moving ${name}`);
+    };
+    L.addEventListener("pointerup", up(true)); L.addEventListener("pointercancel", up(false));
+  }
+}
