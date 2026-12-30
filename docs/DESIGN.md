@@ -287,7 +287,7 @@ Not in the mockup yet: mock it up first.
 - Each can have a name, or a word for how it feels.
 - Choosing one never deletes the others.
 
-Takes (`loop.js`) already work much like this: alternatives kept together with one picked. Build on them.
+Versions already exist in the data (`versions`, `pick`), for the takes of looped pieces from before. Build on them.
 
 ## Sections
 
@@ -356,8 +356,6 @@ From the app before any of this: Keep and the shelf give way to scratch, and goi
 **Unchanged:** capture is always on; playing puts the interface away; the worlds and their weather; tempo reading; quantizing as a setting; undo for everything;
 `piece.json` holding all of a piece and still opening old ones.
 
-Until each piece is built, CLAUDE.md's rules about today's behavior hold.
-
 ## Building it
 
 ### What the code has to change
@@ -371,7 +369,7 @@ Until each piece is built, CLAUDE.md's rules about today's behavior hold.
 - **Storage is shared.** Every preview is at the same web address as the live page, so they have one browser database between them. Never change `flowstation`'s version or what's in it from a preview.
   Pieces on a timeline are in `flowstation-timeline`. Sessions should get their own too, and nothing may be cleared from a preview.
 - **`keyOf`** (`phrases.js`) goes by when keys are let go, so it doesn't count what the pedal holds, and knows only major and minor. `feel.js` uses `guessKey` too: don't change how it behaves for the weather by accident.
-- **Swapping what's heard without stopping** exists: `renew()` in `ideas.js` replaces only the tracks that changed. `renew()` in `pieces.js` does the same for the timeline.
+- **Swapping what's heard without stopping** exists: `renew()` in `pieces.js` replaces only what changed.
 - **Settings beside notes** exist: `quant`, applied by `played()`. Transformations should work the same way, and be cached the same way.
 - **Undo** covers a field only if it's in `FIELDS` (`history.js`). `piece.json` gains fields and never loses them.
 - Theory (scales, chords, fit, transformations) belongs in modules with no page code, with tests, like `quantize.js`.
@@ -397,7 +395,7 @@ Each is a PR of its own against `main`, playable from its preview.
 
 1. **Four tracks.** *Built.* They replace the combo track, with a track's instrument, the steady tempo and a piece that begins at bar 1.
 2. **Recording, and conducting tracks.** *Built.* With playing and developing kept apart.
-2. **Scratch and sessions.** *Built, except taking out the looped window's code.* New names, removing, sessions by date. Keep and the looped window go.
+2. **Scratch and sessions.** *Built.* New names, removing, sessions by date. Keep and the looped window are gone.
 3. **Key, chord track and finding chords.**
 4. **Copies and versions.** Mock up first.
 5. **Transformations.** Transpose, octave, flip, reverse and snap to chords, then change mode and stretch.

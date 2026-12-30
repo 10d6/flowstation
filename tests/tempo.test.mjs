@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readTempo, steadyBeats, between, onBeats, changes } from "../web/js/tempo.js";
+import { readTempo, steadyBeats, between } from "../web/js/tempo.js";
+import { onBeats } from "./looped.mjs";
 import { midiFile } from "../web/js/files.js";
 
 // Playing with a known beat: a pattern a bar, uneven hands, and a pulse that wanders.
@@ -24,7 +25,7 @@ test("it finds the beat of wandering playing, and calls the wandering drift", ()
   for (const [bpm, seed] of [[72, 1], [92, 2], [108, 5], [124, 7]]) { const p = perform({ bpm, seed }), t = readTempo(p.events); assert.ok(Math.abs(t.bpm - bpm) <= 3, `${bpm} read as ${t.bpm}`); assert.ok(found(t, p) > 0.95); assert.deepEqual(kinds(t), []); assert.ok(t.sure); }
 });
 test("slowing down at the end, and speeding up half way, are meant", () => {
-  const a = readTempo(perform({ shape: slowEnd }).events); assert.deepEqual(kinds(a), ["slower"]); assert.match(changes(a, () => "").join(), /^slows at the end$/);
+  const a = readTempo(perform({ shape: slowEnd }).events); assert.deepEqual(kinds(a), ["slower"]);
   const b = readTempo(perform({ shape: (b, n) => (b < n * 0.4 ? 1 : b < n * 0.6 ? 1 + 0.28 * ((b - n * 0.4) / (n * 0.2)) : 1.28) }).events);
   assert.deepEqual(kinds(b), ["faster"]); assert.ok(Math.abs(b.parts.at(-1).bpm[1] - 118) < 4);
 });

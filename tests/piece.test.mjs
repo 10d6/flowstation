@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filesOf, openFiles, clean, together } from "../web/js/piece.js";
+import { openFiles, clean, together } from "../web/js/piece.js";
+import { Catcher, addTake, filesOf, settle } from "./looped.mjs";
+import { loopOf } from "../web/js/loop.js";
+import * as Pieces from "../web/js/timeline.js";
 import { readMidi, midiFile, zipFile, readZip } from "../web/js/files.js";
-import { readTempo, givenTempo, onBeats } from "../web/js/tempo.js";
+import { readTempo, givenTempo } from "../web/js/tempo.js";
 import { slice } from "../web/js/phrases.js";
 import { beatsAcross } from "../web/js/click.js";
 
@@ -15,22 +18,12 @@ function played() {
 }
 const notes = (ev) => ev.filter(([, b]) => (b[0] & 0xf0) === 0x90 && b[2]).map(([t, b]) => [t, b[1], b[2]]);
 
-test("a piece comes back from its folder just as it was", () => {
+test("an idea saved before there were tracks comes back from its folder just as it was", () => {
   const idea = played(), tempo = readTempo(slice(idea).events), files = filesOf(idea, tempo);
   assert.deepEqual(files.map(([n]) => n), ["piece.json", "Rain at 5.mid", "Rain at 5 sound.json", `Rain at 5 steady ${tempo.bpm} BPM.mid`]);
   const { ideas, versions } = openFiles(files.map(([n, b]) => [`Rain/${n}`, b]), { patch: {} });
   assert.equal(ideas.length, 1); assert.equal(versions.length, 0);
-  const { file, ...back } = ideas[0], { ...want } = idea;
-  assert.deepEqual(back, { ...want, meter: 4 });
-  assert.equal(file.about.steady, true);
-});
-test("the files hold what was played, and what Steady makes of it", () => {
-  const idea = played(), part = slice(idea), tempo = readTempo(part.events), files = filesOf(idea, tempo);
-  for (const [k, steady] of [[1, false], [3, true]]) {
-    const got = notes(readMidi(files[k][1]).events), want = notes(onBeats(part, tempo, steady).events);
-    assert.equal(got.length, want.length);
-    for (let i = 0; i < want.length; i++) { assert.ok(Math.abs(got[i][0] - want[i][0]) < 0.003, `${i} ${got[i][0]} ${want[i][0]}`); assert.deepEqual(got[i].slice(1), want[i].slice(1)); }
-  }
+  assert.deepEqual(ideas[0], { ...idea, meter: 4 });
 });
 test("one MIDI file alone brings its instrument and tempo", () => {
   const idea = played(), tempo = readTempo(slice(idea).events), { ideas, versions, asIdea } = openFiles([filesOf(idea, tempo)[3]], { patch: {} });
@@ -55,11 +48,10 @@ test("zips open again, squeezed or not", async () => {
   assert.deepEqual(back.map(([n, b]) => [n, [...b]]), files.map(([n, b]) => [n, [...b]]));
 });
 test("names that a disk will take", () => { assert.equal(clean('a/b:c*"?  d.'), "a b c d"); assert.equal(clean("..."), "Idea"); assert.equal(clean("Yamaha C5 12/28 3:45pm 2"), "Yamaha C5 12-28 3.45pm 2"); });
-test("tracks come back too, each with its own files", () => {
+test("its other tracks come back too", () => {
   const idea = { ...played(), layers: [{ name: "Knight", events: [[6, [0x90, 80, 70]], [7, [0x80, 80, 0]]], before: [], length: 7, sound: { name: "Knight", patch: { a: 1 } }, muted: true }] }, tempo = readTempo(slice(idea).events), files = filesOf(idea, tempo);
   assert.deepEqual(files.map(([n]) => n).filter((n) => n.endsWith(".mid")), ["Rain at 5 1 Felt.mid", `Rain at 5 1 Felt steady ${tempo.bpm} BPM.mid`, "Rain at 5 2 Knight.mid", `Rain at 5 2 Knight steady ${tempo.bpm} BPM.mid`]);
-  const { ideas: [back] } = openFiles(files, { patch: {} }); assert.deepEqual(back.layers, idea.layers); assert.deepEqual(back.events, idea.events); assert.equal(back.file.about.track, 0);
-  const one = notes(readMidi(files.find(([n]) => n === "Rain at 5 2 Knight.mid")[1]).events); assert.ok(Math.abs(one[0][0] - 1) < 0.02, "lined up with the first track");
+  const { ideas: [back] } = openFiles(files, { patch: {} }); assert.deepEqual(back.layers, idea.layers); assert.deepEqual(back.events, idea.events);
 });
 test("mixing never clips, and leaves a lone track alone", () => { const s = (v) => ({ left: new Float32Array(4).fill(v), right: new Float32Array(4).fill(v), sampleRate: 48000 }); const a = s(0.7); assert.equal(together([a]), a); const m = together([a, s(0.6)]); assert.ok(Math.abs(m.left[0] - 0.98) < 1e-6); assert.ok(Math.abs(together([s(0.2), s(0.3)]).left[0] - 0.5) < 1e-6); });
 test("the metronome's accent is beat one, however the playing began", () => {
@@ -68,4 +60,11 @@ test("the metronome's accent is beat one, however the playing began", () => {
   near(go(104)[0], 104); near(go(103.93)[0], 104); near(go(104.05)[0], 104); near(go(105)[0], 104); near(go(105.5)[0], 104); near(go(103.8)[0], 102);
   near(go(103, 3)[0], 103); near(go(104, 3)[0], 103); near(go(104, 4, 0.6)[0], 104);
   assert.equal(givenTempo(beatsAcross({ bpm: 120, at: 100, meter: 4 }, 100, 104), 110, 112, 1, 4).beats[0], 0, "past what was given");
+});
+test("a looped piece from before comes back from its folder, and goes on tracks", () => {
+  const on = (n) => [0x90, n, 80], off = (n) => [0x80, n, 0], beats = Array.from({ length: 12 }, (_, k) => k * 0.5), idea = { id: "p1", name: "Round", created: 5, piece: true, steady: false, times: 1, meter: 4, given: beats, onBar: true, events: [0, 1, 2, 3].flatMap((k) => [[k * 0.5, on(48 + k)], [k * 0.5 + 0.3, off(48 + k)]]), before: [], starts: [0], from: 0, to: 1.8, length: 1.8, sound, loop: { bars: 1, times: 4, take: 1 } };
+  const tempo = givenTempo(beats, 0, 1.8, 1, 4), loop = loopOf(idea, tempo), go = (ns) => { const c = new Catcher(loop.cycle); ns.forEach((n, k) => { c.take(k * 0.5, on(n)); c.take(k * 0.5 + 0.3, off(n)); }); addTake(idea, c.cut(), loop, { name: "Knight", patch: { a: 1 } }); };
+  go([60, 62, 64]); go([65, 67, 69]); settle(idea);
+  const { ideas: [back] } = openFiles(filesOf(idea, tempo).map(([n, b]) => [`Round/${n}`, b]), { patch: {} }); assert.equal(back.piece, true); assert.deepEqual(back.layers[0].takes, idea.layers[0].takes); assert.deepEqual(back.layers[0].events, idea.layers[0].events); assert.deepEqual(back.loop, idea.loop);
+  const p = Pieces.fromLooped(back, tempo); assert.deepEqual(p.parts.filter((x) => Pieces.onTrack(p, x.id).length).map((x) => x.sound.name), ["Felt", "Knight"]); const over = Pieces.onTrack(p, p.parts[1].id)[0]; assert.equal(over.versions.length, 2, "its takes are versions"); assert.deepEqual(Pieces.notesIn(over, p).map((n) => n.n), [65, 67, 69]); assert.equal(p.region.on, true);
 });

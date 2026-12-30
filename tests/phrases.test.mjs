@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Tracker, slice, reachBack, snapStart, snapEnd, keyOf, guessKey, ideaFrom } from "../web/js/phrases.js";
+import { Tracker, slice, snapStart, snapEnd, keyOf, guessKey, ideaFrom } from "../web/js/phrases.js";
 import { midiFile, wavFile } from "../web/js/files.js";
 
 const play = (tr, t, notes, len = 0.4, gap = 0.5) => { for (const n of notes) { tr.midi(t, [0x90, n, 80]); tr.midi(t + len, [0x80, n, 64]); t += gap; } return t; };
@@ -16,41 +16,13 @@ test("a pause splits playing into phrases, cut at the last note's end", () => {
   assert.ok(Math.abs(tr.phrases[0].end - 11.4) < 1e-9);
 });
 
-test("Keep saves only the last phrase out of minutes of playing", () => {
+test("an idea is one phrase out of minutes of playing", () => {
   const tr = tracker();
   let t = 0;
   for (let i = 0; i < 20; i++) t = play(tr, t, [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79]) + 3;
-  const start = t;
-  play(tr, t, [48, 52, 55]);
-  const { idea } = tr.keep(t + 2);
-  const s = slice(idea);
-  assert.equal(s.notes, 3);
-  assert.equal(s.events[0][0], 0);
-  assert.ok(start > 240 && s.seconds < 1.5);
-});
-
-test("Keep again reaches back one phrase at a time, and stops at the first", () => {
-  const tr = tracker();
-  play(tr, 0, [60]); play(tr, 5, [62]); play(tr, 10, [64]);
-  const a = tr.keep(11); assert.equal(slice(a.idea).notes, 1);
-  assert.equal(tr.keep(12).reached, true); assert.equal(slice(a.idea).notes, 2);
-  assert.equal(tr.keep(13).reached, true); assert.equal(slice(a.idea).notes, 3);
-  assert.equal(tr.keep(14).reached, false);
-});
-
-test("without reach, Keep gives back the idea it already made", () => {
-  const tr = tracker();
-  play(tr, 0, [60]); play(tr, 5, [62]);
-  const a = tr.keep(6);
-  assert.deepEqual(tr.keep(7, { reach: false }), { idea: a.idea, reached: false });
-  assert.equal(slice(a.idea).notes, 1);
-});
-
-test("Keep with keys still down waits for the phrase to end", () => {
-  const tr = tracker();
-  tr.midi(0, [0x90, 60, 80]);
-  assert.deepEqual(tr.keep(1), { waiting: true });
-  assert.equal(tr.current.keep, true);
+  play(tr, t, [48, 52, 55]); tr.finish(tr.lastEvent);
+  const p = tr.phrases.at(-1), s = slice(ideaFrom([p], p));
+  assert.equal(s.notes, 3); assert.equal(s.events[0][0], 0); assert.ok(t > 240 && s.seconds < 1.5);
 });
 
 test("the pedal holds a phrase open, but not for ever", () => {
@@ -87,14 +59,10 @@ test("a cut in the middle keeps the pedal, closes notes and lifts the pedal", ()
   assert.deepEqual(s.events.at(-1)[1], [0xb0, 64, 0]);
 });
 
-test("changing the sound ends the phrase, and ideas don't reach into another sound", () => {
+test("changing the sound ends the phrase", () => {
   const tr = tracker();
-  play(tr, 0, [60]);
-  tr.setSound({ name: "Other", patch: {} }, 1);
-  play(tr, 5, [62]);
-  const { idea } = tr.keep(6);
-  assert.equal(reachBack(idea), false);
-  assert.equal(idea.sound.name, "Other");
+  play(tr, 0, [60]); tr.setSound({ name: "Other", patch: {} }, 1); assert.equal(tr.phrases.length, 1); assert.notEqual(tr.phrases[0].sound.name, "Other");
+  play(tr, 5, [62]); tr.finish(tr.lastEvent); assert.equal(tr.phrases[1].sound.name, "Other");
 });
 
 test("keys", () => {
@@ -116,21 +84,8 @@ test("files are well formed", () => {
   assert.equal(w.length, 56);
   assert.deepEqual([...w.slice(50)], [255, 255, 127, 1, 0, 128]);
 });
-test("what's played over an idea becomes a track on its clock", async () => {
-  const { trackFrom, addTrack, tracksOf } = await import("../web/js/phrases.js");
-  const t = new Tracker({ pause: 1 }); t.setSound({ name: "Felt", patch: {} }, 0);
-  t.midi(1, [0x90, 60, 80]); t.midi(2, [0x80, 60, 0]); t.tick(4);
-  const idea = t.keep(4).idea, over = { idea, at: (s) => (s - 10) / 2 };   // playing back at half speed from 10
-  t.over = () => over;
-  t.midi(11, [0x90, 64, 80]); t.midi(12, [0x80, 64, 0]); t.tick(14); t.midi(15, [0x90, 67, 80]); t.midi(17, [0x80, 67, 0]); t.tick(20); t.over = null;
-  const { track, used } = trackFrom(t.phrases, t.phrases.at(-1));
-  assert.equal(used.length, 2, "both phrases of that time through");
-  assert.deepEqual(track.events.map(([s, b]) => [s, b[1]]), [[0.5, 64], [1, 64], [2.5, 67], [3.5, 67]]);
-  addTrack(idea, track); assert.equal(track.name, "Felt 2"); assert.equal(idea.to, 3.5); assert.equal(tracksOf(idea).length, 2);
-  const cut = { ...idea, layers: [], to: 0.5, length: 1 }; addTrack(cut, { ...track, name: "Felt" }); assert.equal(cut.to, 0.5, "an end that was cut stays"); assert.equal(cut.length, 3.5);
-});
 test("the metronome's bar goes with a phrase, even if it's turned off before the phrase is over", () => {
-  const go = (after) => { const t = tracker({ pause: 1 }); let beat = { bpm: 120, at: 10, meter: 3 }; t.click = () => beat; t.midi(11.5, [0x90, 60, 80]); t.midi(12, [0x80, 60, 0]); beat = after; t.tick(20); return t.ideaOf(t.phrases[0]); };
+  const go = (after) => { const t = tracker({ pause: 1 }); let beat = { bpm: 120, at: 10, meter: 3 }; t.click = () => beat; t.midi(11.5, [0x90, 60, 80]); t.midi(12, [0x80, 60, 0]); beat = after; t.tick(20); return ideaFrom(t.phrases, t.phrases[0]); };
   const i = go(null); assert.equal(i.meter, 3); assert.equal(i.onBar, true); assert.deepEqual(i.given.slice(0, 2), [0, 0.5]);
   assert.ok(go({ bpm: 120, at: 13.01, meter: 3 }).given); assert.equal(go({ bpm: 120, at: 10.5, meter: 3 }).given, undefined, "started again somewhere else"); assert.equal(go({ bpm: 121, at: 10, meter: 3 }).given, undefined);
 });

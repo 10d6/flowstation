@@ -53,7 +53,6 @@ export class Click {
   // The playing has stopped. If it began with that, it waits for the next.
   rest() { if (!this.armed || !this.free) return; this.free = null; this.engine.ticking("click", null); this.changed?.(); }
   stop() { this.armed = null; this.deafen(); this.free = null; this.engine.ticking("click", null); this.changed?.(); }
-  setMode(mode, now) { const on = this.running; if (on) this.stop(); this.mode = mode; if (on) this.start(now); }
   setMeter(m) { this.meter = m; this.ears?.setMeter(m); if (this.free && !this.ears) this.free.meter = m; }
 
   // ---- by listening --------------------------------------------------------

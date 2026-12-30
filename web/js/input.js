@@ -36,7 +36,7 @@ export class Input {
   keyboard(isOpen) {
     addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || !isOpen()) return;
-      if (e.code === "Enter" && (e.target === document.body || e.target.id === "keep")) { e.preventDefault(); if (!e.repeat) this.keep(); return; }
+      if (e.code === "Enter" && e.target === document.body) { e.preventDefault(); if (!e.repeat) this.keep(); return; }
       if (e.code in KEYS) {
         e.preventDefault();
         if (e.repeat || this.down.has(e.code)) return;

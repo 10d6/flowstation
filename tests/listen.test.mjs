@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Listener } from "../web/js/listen.js";
-import { Tracker } from "../web/js/phrases.js";
+import { Tracker, ideaFrom } from "../web/js/phrases.js";
 import { givenTempo } from "../web/js/tempo.js";
 
 const rng = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -33,7 +33,7 @@ test("what's kept knows its beats, from before the metronome came in", () => {
   for (const follow of [false, true]) {
     const { at, notes } = tune((b) => 0.6 * (follow && b > 16 ? 0.9 : 1), 32, { seed: 5, from: 50 }), l = new Listener({ follow }), t = new Tracker(); t.sound = { name: "x", patch: {} }; t.beats = (p, o) => l.beatsFor(p, o);
     let n = 1; for (const [x, p, v] of notes) { t.midi(x, [0x90, p, v]); t.midi(x + 0.1, [0x80, p, 0]); if (l.lock) for (; l.at(n) < x + 0.08; n++) l.sounded(n, l.at(n)); l.note(x, p, v); } t.tick(200);
-    const i = t.ideaOf(t.phrases[0]), T = givenTempo(i.given, i.from, i.to, 1, i.meter); assert.equal(i.onBar, true); const zero = t.phrases[0].start, sure = follow ? T.beats.length : 16;
+    const i = ideaFrom(t.phrases, t.phrases[0]), T = givenTempo(i.given, i.from, i.to, 1, i.meter); assert.equal(i.onBar, true); const zero = t.phrases[0].start, sure = follow ? T.beats.length : 16;
     for (const [k, b] of T.beats.slice(0, sure).entries()) if (k <= 31) assert.ok(Math.abs(b + zero - at[k]) < 0.1, `${follow}: beat ${k} is ${(b + zero - at[k]).toFixed(3)} off`);
   }
 });
