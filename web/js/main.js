@@ -363,6 +363,9 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape") { if (panel) show(null); else if (work.pop) work.float(); else if (work.panel.chosen.size) { ideas.stop(); work.panel.choose(null); } else if (work.piece && work.chords.clear()) { /* let go of a chord */ } else if (work.chosen) work.roll.pick(null); else if (work.piece && work.track) work.choose(null); else if (work.piece) { if (work.wide) work.aim(false); } else ideas.stop(); return; }
   const z = e.key.toLowerCase();
   if (open && (e.ctrlKey || e.metaKey) && !e.altKey && (z === "z" || z === "y") && !e.target.matches?.("input:not([type=range]):not([type=checkbox]), textarea")) { e.preventDefault(); return back(z === "y" || e.shiftKey ? "redo" : "undo"); }
+  if (open && work.piece && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && "cxvd".includes(z) && z.length === 1 && !e.target.matches?.("input:not([type=range]):not([type=checkbox]), textarea") && (z === "d" || z === "v" || !String(getSelection()))) {
+    e.preventDefault(); if (!e.repeat || z === "d" || z === "v") ({ c: () => work.copy(), x: () => work.cut(), v: () => work.paste(), d: () => work.duplicate() })[z](); return;
+  }
   if (!open || e.ctrlKey || e.metaKey || e.altKey || taken(e.target)) return;
   const at = e.target === body, k = e.code;
   if (work.piece) return workKey(e, k, at || e.target.matches?.(".idea, .take, .chord, .sel"));

@@ -276,14 +276,18 @@ Done to a chosen idea. Each does one thing people can predict, can be combined, 
 ## Copies and versions
 
 The step from having an idea to developing one. One action, two outcomes: a copy is **placed somewhere new**, or **kept as an alternative in the same spot**.
-Not in the mockup yet: mock it up first.
+Versions aren't in the mockup yet: mock them up first. Copying is familiar enough to have been built without.
 
-**Copies**
+**Copies** *(built)*
 
-- Copy an idea, or everything in a stretch or section, and put it anywhere, before or after.
-- A copied melody goes alone: the chords under it stay where they are.
+- **An idea or a chord** that's chosen, or else **the bars that loop**: every track, and the chords. A copied melody goes alone: the chords under it stay where they are.
+- **The usual keys.** Ctrl C, X and V, and Ctrl D for another right after it, which can be pressed again. Or drag it with Alt held. There are buttons for Duplicate, and for Copy and Paste where a mouse or a finger needs them.
+- **Paste goes to the playhead**, which then moves on, so pasting again follows. An idea goes on the track it's from, or one that's been chosen since.
+- **It keeps its place in the bar.** Something longer than half a bar follows by whole bars. An idea that's partly in the bars is copied as far as it is, and what's past its ends is still there.
+- **On top of something, ideas merge and chords replace**, as when they're dropped. A last note that only rings on isn't on top of what follows it.
 - **Copies never change when the original does**, nor the other way round. A copy keeps its transformations, which can then be changed on their own.
-- It remembers what it came from. That's for showing where it came from, not for updating it.
+- It remembers what it came from (`from`). That's for showing where it came from, not for updating it.
+- It works from one piece to another.
 
 **Versions** (made by asking for one; dropping an idea on another merges them)
 
@@ -404,12 +408,16 @@ Each is a PR of its own against `main`, playable from its preview.
 2. **Recording, and conducting tracks.** *Built.* With playing and developing kept apart.
 2. **Scratch and sessions.** *Built.* New names, removing, sessions by date. Keep and the looped window are gone.
 3. **Key, chord track and finding chords.** *Built.* Still to come: weighing the chords either side, and pedaled lengths.
-4. **Copies and versions.** Mock up first.
-5. **Transformations.** Transpose, octave, flip, reverse and snap to chords, then change mode and stretch.
-6. **Sections**, and zooming out.
-7. **Recognizing played chords.**
+4. **Copying.** *Built.*
+5. **Transpose, octave and snap to chords.**
+6. **Playing a chord to choose it** on the map. Reading the chords in an idea is harder, and later.
+7. **Change mode, half and double speed, flip and reverse.**
+8. **Versions.** Mock up first. They're worth most once there are changes to compare.
 
-After 4 to 6 the two people above should each be able to finish their job: the songwriter copies a verse, moves it up, gives it new chords and compares two choruses after the same verse;
+Then, smaller than first planned: **names for stretches of bars** (Verse, Chorus) along the bar numbers, since copying bars does most of what sections were for, and Fit zooms out. Ranking chords by those on either side,
+only if the suggestions sound wrong. *(The order was agreed with the owner on 30 December 2026.)*
+
+After these the two people above should each be able to finish their job: the songwriter copies a verse, moves it up, gives it new chords and compares two choruses after the same verse;
 the composer copies a theme, makes one minor, one half speed, and hears the moods in a row. **That's the test of this design.**
 
 ## Answered
