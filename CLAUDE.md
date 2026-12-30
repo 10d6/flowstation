@@ -7,7 +7,7 @@ PRs. README.md says what it does and how it's put together.
 
 **docs/DESIGN.md is where it's going**: the workspace for developing ideas, decided
 and being built step by step. It was revised on 28 December 2026: four ordinary piano roll tracks, a chord track and scratch, familiar unless
-there's a reason. The four tracks, scratch, recording and conducting tracks are there; chords are next. Read it before designing or building anything for pieces, tracks,
+there's a reason. The four tracks, scratch, recording, conducting tracks and chords are there; copies and versions are next. Read it before designing or building anything for pieces, tracks,
 chords or the timeline.
 
 ## What to protect
@@ -68,11 +68,14 @@ chords or the timeline.
 - Save writes a piece's `piece.json` alone; audio and MIDI are Export's.
 - Everything done to a piece goes through `pieces.touch` (to an idea from before scratch, `ideas.touch`), which is what makes it undoable
   (`history.js`). A new field that can be changed goes in its `FIELDS`.
-- Notes come from playing, never from drawing them in. (Chords will be placed by hand.)
+- Notes come from playing, never from drawing them in. (Chords are placed by hand.)
+- **Chords** (`chords.js`, no page code; `chord-panel.js` shows them): only one sounds at once, and none is ever placed unasked. The key never changes a note. While it's not set it's guessed
+  from the notes alone, never the chords, so placing one doesn't move the map it came from. The map stays put: what fits only moves the lines on it. A chord on its own gives the piece a steady tempo.
+  Trying one (`chord` and `until` in `pieces.play`) is heard on the player's piano, borrowed, and leaves the piece and the playhead as they were.
 - A take or an idea starts with the pedals as they stood, even if they went down before it.
 - `piece.json` holds everything needed to open a piece again, notes and all. Add to it; never drop or rename a
   field, and go on reading old ones. Opening never replaces an idea that differs.
-- `phrases.js`, `loop.js`, `timeline.js`, `scratch.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
+- `phrases.js`, `loop.js`, `timeline.js`, `chords.js`, `scratch.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js` have no page code, and have tests.
 - The instrument is used as built: worklet and wasi.js come from the piano's own
   pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 - New scenery goes in at every level of detail (`LEVELS` in lake.js

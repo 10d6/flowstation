@@ -194,28 +194,18 @@ const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29,
 const MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
 export const noteName = (n) => `${NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
 const NAMES = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
-export function guessKey(weights) {
+// Every major and minor key by how well it matches, best first: [{ score, tonic, minor }…]. weights: how much of each of the twelve notes.
+export function rankKeys(weights) {
   const total = weights.reduce((a, b) => a + b, 0);
-  if (total <= 0 || weights.filter((w) => w > 0).length < 3) return null;
-  const mean = (a) => a.reduce((x, y) => x + y, 0) / 12;
+  if (total <= 0 || weights.filter((w) => w > 0).length < 3) return [];
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / 12, mw = mean(weights), out = [];
   const corr = (p, k) => {
-    const mw = mean(weights), mp = mean(p);
+    const mp = mean(p);
     let n = 0, a = 0, b = 0;
     for (let i = 0; i < 12; i++) { const w = weights[(i + k) % 12] - mw, q = p[i] - mp; n += w * q; a += w * w; b += q * q; }
     return a && b ? n / Math.sqrt(a * b) : 0;
   };
-  let best = null;
-  for (let k = 0; k < 12; k++) for (const minor of [false, true]) {
-    const score = corr(minor ? MINOR : MAJOR, k);
-    if (!best || score > best.score) best = { score, tonic: k, minor };
-  }
-  return best.score < 0.5 ? null : { ...best, name: `${NAMES[best.tonic]} ${best.minor ? "minor" : "major"}` };
+  for (let k = 0; k < 12; k++) for (const minor of [false, true]) out.push({ score: corr(minor ? MINOR : MAJOR, k), tonic: k, minor });
+  return out.sort((a, b) => b.score - a.score);
 }
-export function keyOf(idea) {
-  const w = new Array(12).fill(0), down = new Map();
-  for (const [t, b] of slice(idea).events) {
-    if (isOn(b)) down.set(b[1], t);
-    else if (isOff(b) && down.has(b[1])) { w[b[1] % 12] += Math.min(2, t - down.get(b[1])) + 0.1; down.delete(b[1]); }
-  }
-  return guessKey(w);
-}
+export function guessKey(weights) { const [best] = rankKeys(weights); return !best || best.score < 0.5 ? null : { ...best, name: `${NAMES[best.tonic]} ${best.minor ? "minor" : "major"}` }; }

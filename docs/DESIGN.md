@@ -242,7 +242,11 @@ set.
 
 - **Tap a chord to hear it with the selection.** It starts two beats early, so the change into it is heard. Its notes light up in the tracks. With nothing selected it's heard at the
   end of the last chord.
-- **Place** puts it under the selection, for exactly that long; with no selection, after the last chord, for a bar. Or drag it from the map to the lane.
+- **Click the lane** to say where the next one goes, or drag across a stretch of it. The map then goes by what's in that bar, on all the tracks that can be heard. *(Added when it was built.)*
+- **Place** puts it there, or under the selection; with no selection, after the last chord, for a bar. Or drag it from the map to the lane, or double-click it.
+- **Under a chosen idea it goes a bar at a time**, to the first bar that's open, since one chord for all of a long idea is rarely what's wanted. An idea of about a bar gets a chord exactly as long as it is. Placing moves on
+  to the next open bar. *(This was to be one chord for the whole selection.)*
+- With a chord on the lane chosen, tapping another tries it there, and the button changes it.
 - A dragged chord isn't also a tap.
 
 ## Transformations
@@ -377,14 +381,15 @@ From the app before any of this: Keep and the shelf give way to scratch, and goi
 A shape for the data, proposed. Places are in beats from bar 1, and never before it:
 
 ```
-key       { home, scale, chosen }                    chosen: false while it's still a guess
+key       { home, scale } or { none: true }          null while it's still a guess
 conductor { id, version, at, mine, even, bpm }       built, as are parts, placed and aside: see timeline.js
 aside     [ like placed ]                            in the piece but on no track: from before, or with no track to go on
 parts     [{ id, name, sound, volume, muted, solo, color }]      the four tracks
 placed    [{ id, part, at, pick, from?,              from: the id it was copied from
              versions: [{ id, name, events, before, sound, from, to, beats, times, quant?, change? }] }]
 change    { reverse, stretch, mode, flip, steps, exact, octave, snap }
-chords    [{ at, length, root, notes, name }]        in order, never overlapping
+chords    [{ id, at, length, root, notes }]          in order, never overlapping
+chordTrack { sound, volume, muted, solo }
 sections  [{ at, length, name }]
 session   { id, began, piece?, ideas }               in scratch, not in a piece
 ```
@@ -396,7 +401,7 @@ Each is a PR of its own against `main`, playable from its preview.
 1. **Four tracks.** *Built.* They replace the combo track, with a track's instrument, the steady tempo and a piece that begins at bar 1.
 2. **Recording, and conducting tracks.** *Built.* With playing and developing kept apart.
 2. **Scratch and sessions.** *Built.* New names, removing, sessions by date. Keep and the looped window are gone.
-3. **Key, chord track and finding chords.**
+3. **Key, chord track and finding chords.** *Built.* Still to come: weighing the chords either side, and pedaled lengths.
 4. **Copies and versions.** Mock up first.
 5. **Transformations.** Transpose, octave, flip, reverse and snap to chords, then change mode and stretch.
 6. **Sections**, and zooming out.
