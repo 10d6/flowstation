@@ -33,6 +33,7 @@ Four tracks, each a piano roll with one instrument, mute, solo and volume. It sa
   **In a piece, only what you record is kept.**
 - Recording over something on the same track adds to it. Round a loop, each time adds to the last. Ctrl Z takes the last one out.
 - With a track armed, you hear its instrument.
+- **Play and Record begin at bar 1**, or at the start of the loop. Click the bar numbers to begin somewhere else; Home goes back.
 - **Copying**: Ctrl C, X and V for the idea or chord that's chosen, or drag it with Alt held. **Duplicate**, or Ctrl D, puts another right after it. Drag across the bar numbers first, and all of it is for those bars, on every track and with their chords.
 - **Chords** go in a lane above the tracks. Click **Chords** (or press H) for the map: across are the chords of the key, and up is how full they are. The line under each is how much of what's in that bar it holds, and the ones
   that fit best are listed with the reason. Tap one to hear it with the bar, then **Place** it, double-click it, or drag it to the lane. The dashed outline is where the next one goes. It and the chords are dragged to move them, or by their edges to change how long they are; click the lane to send it to another bar. Chords are held, or sound every bar, half bar or quarter note.

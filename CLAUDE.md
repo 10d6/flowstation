@@ -73,6 +73,7 @@ chords or the timeline.
   from the notes alone, never the chords, so placing one doesn't move the map it came from. The map stays put: what fits only moves the lines on it. A chord on its own gives the piece a steady tempo.
   Where the next goes (`spot`) is moved and stretched by the same code as a chord, and only moves by itself when one's placed or deleted, never because something else was chosen (the owner found that unpredictable).
   Trying one (`chord` and `until` in `pieces.play`) is heard on the player's piano, borrowed, and leaves the piece and the playhead as they were.
+- The playhead always shows where Play and Record will begin (`begins` in workspace.js): bar 1 or the loop's start, unless it was put somewhere by hand (`from`). Nothing else may leave it anywhere else once it's stopped.
 - **Copies** (`copying.js`): what's copied is a clip on no piece, and a copy shares nothing that changes with what it's from (`from` only says what that was). Copies merge only where notes are struck over each other (`struck`), so one that's ringing on doesn't swallow the next.
 - A take or an idea starts with the pedals as they stood, even if they went down before it.
 - `piece.json` holds everything needed to open a piece again, notes and all. Add to it; never drop or rename a
