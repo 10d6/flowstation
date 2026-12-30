@@ -106,4 +106,7 @@ export const swapChord = (piece, id, { root, notes }) => { piece.chords = piece.
 export const dropChord = (piece, id) => { piece.chords = piece.chords.filter((c) => c.id !== id); };
 // To be played: [[beat, bytes]…]. Let go a moment before its end, so the same note in the next is struck again.
 export const strikesOf = (c, velocity = 62) => voicing(c).flatMap((n) => [[c.at, [0x90, n, velocity]], [c.at + c.length - 0.04, [0x80, n, 64]]]).sort((a, b) => a[0] - b[0]);
+// A chord's notes sound together for as long as it lasts, on any instrument: a sound's arpeggiator or sequencer is left off.
+export const arps = (sound) => !!sound?.patch?.params?.["arp.on"];
+export const struckTogether = (sound) => (arps(sound) ? { ...sound, patch: { ...sound.patch, params: { ...sound.patch.params, "arp.on": 0 } } } : sound);
 export const goodChord = (c) => c && Number.isFinite(c.at) && c.length > 0 && c.root >= 0 && c.root < 12 && Array.isArray(c.notes) && c.notes.length > 1;

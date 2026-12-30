@@ -1,7 +1,7 @@
 // Chords in a piece's window: their lane above the tracks, and the map for finding them. What a chord is, and how
 // well one fits, is in chords.js; this shows it, and does what's asked. work: the window it's in (workspace.js).
 import { h, store } from "./dom.js";
-import { SCALES, RANGES, ROWS, SHORT, chordAt, chordMap, chordName, chordsEnd, dropChord, fit, guesses, half, holds, homeName, inScale, keyName, moveChord, numeral, putChord, shortlist, sizeChord, swapChord } from "./chords.js";
+import { SCALES, RANGES, ROWS, SHORT, arps, chordAt, chordMap, chordName, chordsEnd, dropChord, fit, guesses, half, holds, homeName, inScale, keyName, moveChord, numeral, putChord, shortlist, sizeChord, swapChord } from "./chords.js";
 import { audible, barName, bpmOf, heard, labelOf, notesIn, spanOf } from "./timeline.js";
 
 const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids), same = (a, b) => !!a && !!b && a.root === b.root && a.notes.join() === b.notes.join(), still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -60,7 +60,7 @@ export class Chords {
 
   // ---- trying and placing --------------------------------------------------------------
   get trying() { const P = this.work.pieces; return (P.playing || P.waiting)?.chord || null; }
-  ready() { const t = this.piece.chordTrack; t.sound ||= this.work.sounds()[0]; }
+  ready() { const t = this.piece.chordTrack; t.sound ||= this.work.plain(); }
   // It's heard with what's there, from two beats before, so the change into it is heard.
   hear(chord) {
     const w = this.work, P = w.pieces, on = same(this.trying, chord); if (w.rec) return P.say("Stop recording first", 3000);
@@ -103,7 +103,7 @@ export class Chords {
   }
   header() {
     const p = this.piece, x = p.chordTrack, S = this.side, a = document.activeElement, had = S.contains(a) ? a.getAttribute("aria-label") : null; if (had && a.matches("input, select")) return;
-    const flip = (k, what) => { if (x[k]) delete x[k]; else x[k] = true; this.work.did(what); }, inst = h("select", { "aria-label": "Instrument of the chords", title: "What the chords are played on" }, this.work.sounds().map((s, k) => h("option", { value: k, selected: x.sound ? s.name === x.sound.name : !k }, s.name)));
+    const flip = (k, what) => { if (x[k]) delete x[k]; else x[k] = true; this.work.did(what); }, inst = h("select", { "aria-label": "Instrument of the chords", title: "What the chords are played on" }, this.work.sounds().map((s, k) => (!arps(s) || s.name === x.sound?.name ? h("option", { value: k, selected: s.name === (x.sound || this.work.plain())?.name }, s.name) : "")));
     inst.addEventListener("change", () => { x.sound = this.work.sounds()[Number(inst.value)]; inst.blur(); this.work.did("the instrument of the chords"); });
     S.replaceChildren(btn({ className: "fold", "aria-expanded": String(this.open), "aria-label": "Chords, and the map for finding them", title: "Find chords (H)", onclick: () => this.show(!this.open) }, h("i"), h("span", {}, "Chords")), ...(p.chords.length ? [inst, btn({ className: "ms", "aria-pressed": String(!!x.muted), "aria-label": "Mute the chords", title: "Mute", onclick: () => flip("muted", x.muted ? "hearing the chords" : "muting the chords") }, "M"), btn({ className: "ms", "aria-pressed": String(!!x.solo), "aria-label": "Solo the chords", title: "Solo", onclick: () => flip("solo", "solo for the chords") }, "S"),
       h("input", { type: "range", min: 0, max: 1, step: 0.01, value: x.volume ?? 0.8, "aria-label": "Volume of the chords", title: "Volume", oninput: (e) => { x.volume = Number(e.target.value); this.work.pieces.touch(p, "the volume of the chords", "v chords"); }, onchange: (e) => e.target.blur() })] : []));
