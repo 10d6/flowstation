@@ -2,7 +2,7 @@
 // idea to hear it; then it can be put on a track, or removed. Several can be
 // chosen with Shift or Ctrl. A row can be dragged straight onto a track.
 import { h } from "./dom.js";
-import { dayName, fullDate, spotIn } from "./scratch.js";
+import { dayName, fullDate } from "./scratch.js";
 import { sketch } from "./roll.js";
 
 const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids);
@@ -15,7 +15,7 @@ export function notes(i) {
 }
 
 export class ScratchPanel {
-  // o: { scratch, ideas, piece(), where(idea): { text, on }, put(idea, place or null), keep(idea), asPiece(idea), onTrack(idea), kept(), putKept(item, place), dropKept(item), aim(event) }
+  // o: { scratch, ideas, piece(), where(idea): { text, on }, put(idea, place or null), asPiece(idea), onTrack(idea), kept(), putKept(item, place), dropKept(item), aim(event) }
   constructor(o) {
     Object.assign(this, o); this.chosen = new Set(); this.last = null; this.open = new Map(); this.pictures = new WeakMap(); this.key = null;
     this.list = h("div", { className: "list" }); this.foot = h("div", { className: "many", hidden: true });
@@ -26,8 +26,8 @@ export class ScratchPanel {
   // Every idea whose row is showing, from the top.
   get rows() { return this.groups().filter((g) => g.on).flatMap((g) => g.list); }
   groups() {
-    const all = this.scratch.sessions, kept = this.kept().map((i) => i.sound ? i : i), out = [];
-    if (kept.length) out.push({ id: "kept", name: `Kept with ${this.piece().name}`, list: kept, on: this.open.get("kept") ?? true, kept: true });
+    const all = this.scratch.sessions, kept = this.kept(), out = [];
+    if (kept.length) out.push({ id: "kept", name: `Also in ${this.piece().name}`, list: kept, on: this.open.get("kept") ?? true, kept: true });
     all.forEach((s, k) => { const id = s.id, name = s.piece && (this.pieceName(s.piece) || s.piece.name); out.push({ id, session: s, name: `${dayName(s.began)}${name ? ` · ${name}` : ""}`, title: fullDate(s.began), list: s.ideas, on: this.open.get(id) ?? (k === 0 || s.visit === this.scratch.visit), due: this.scratch.due(s, all) }); });
     const old = this.older; if (old.length) out.push({ id: "older", name: "Kept before, or opened", list: old, on: this.open.get("older") ?? !all.length });
     return out;
@@ -35,7 +35,7 @@ export class ScratchPanel {
   update() {
     if (!this.piece() || this.lifting) return;
     const g = this.groups(), playing = this.ideas.playing?.idea, known = new Set(g.flatMap((x) => x.list)); for (const i of this.chosen) if (!known.has(i)) this.chosen.delete(i);
-    const key = JSON.stringify(g.map((x) => [x.id, x.name, x.on, x.due, x.list.length, x.on && x.list.map((i) => [i.id, i.name, i.from, i.to, this.onTrack(i), this.chosen.has(i), i === playing, spotIn(i, this.piece())?.at])]));
+    const key = JSON.stringify(g.map((x) => [x.id, x.name, x.on, x.due, x.list.length, x.on && x.list.map((i) => [i.id, i.name, i.from, i.to, this.onTrack(i), this.chosen.has(i), i === playing])]));
     if (key !== this.key) { this.key = key; this.draw(g, playing); }
     this.places();
   }
@@ -53,14 +53,14 @@ export class ScratchPanel {
   }
   picture(i) { const k = `${i.from} ${i.to}`, had = this.pictures.get(i); if (had?.k === k) return had.c; const c = sketch(notes(i), "#cfd8ea", 46, 24); this.pictures.set(i, { k, c }); return c; }
   row(i, g, playing) {
-    const on = this.chosen.has(i), one = on && this.chosen.size === 1, spot = spotIn(i, this.piece()), track = this.onTrack(i), m = this.piece().meter;
-    const about = [long(i), track ? (track === "another piece" ? "in another piece" : `on ${track}`) : spot && `played at bar ${Math.floor(spot.at / m) + 1}`].filter(Boolean).join(" · ");
+    const on = this.chosen.has(i), one = on && this.chosen.size === 1, track = this.onTrack(i);
+    const about = [long(i), track && (track === "another piece" ? "in another piece" : `on ${track}`)].filter(Boolean).join(" · ");
     const main = btn({ className: "take", "aria-pressed": String(on), title: `${i.name}. Click to hear it, double-click to rename it`, ondblclick: () => this.rename(i, g) }, this.picture(i), h("span", {}, h("b", {}, i.name), h("small", {}, about))); main.dataset.id = i.id;
     const el = h("div", { className: `clip${on ? " on" : ""}${i === playing ? " heard" : ""}` }, main, btn({ className: "small quiet away", "aria-label": `Remove ${i.name}`, title: "Remove it (Delete)", onclick: () => this.remove([i]) }, "×"), i === playing ? btn({ className: "stop", "aria-label": `Pause ${i.name}`, title: "Pause (Space)", onclick: () => this.ideas.stop() }, h("i")) : "");
     if (i === playing) this.heardEl = el;
     if (one) {
       const add = btn({ className: "small main", onclick: () => this.placed(i, null) }); this.add = { idea: i, el: add };
-      el.append(h("div", { className: "does" }, add, g.kept ? "" : btn({ className: "small quiet", title: "Keep it with this piece, without putting it on a track", onclick: () => this.keep(i) }, "Keep with piece"), g.kept ? "" : btn({ className: "small quiet", title: "Save it as a piece of its own, for later", onclick: () => this.asPiece(i) }, "Save as piece"), g.kept ? "" : btn({ className: "small quiet", onclick: () => this.rename(i, g) }, "Rename")));
+      el.append(h("div", { className: "does" }, add, g.kept ? "" : btn({ className: "small quiet", title: "Save it as a piece of its own, for later", onclick: () => this.asPiece(i) }, "Save as piece"), g.kept ? "" : btn({ className: "small quiet", onclick: () => this.rename(i, g) }, "Rename")));
     }
     this.liftable(main, i); return el;
   }

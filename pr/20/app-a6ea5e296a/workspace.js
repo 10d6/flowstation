@@ -6,7 +6,6 @@ import { clickControls } from "./click-panel.js";
 import { quantizeControls } from "./quantize-panel.js";
 import { Roll, colorOf } from "./roll.js";
 import { ScratchPanel } from "./scratch-panel.js";
-import { spotIn } from "./scratch.js";
 import { barName, bends, bpmOf, bringBack, conducts, emptyTrack, fromLooped, heard, itemOf, labelOf, layer, lead, leader, letGo, line, move, nameOf, onTrack, pick, place, playedOver, recount, setSound, setTempo, soundOf, spanOf, takeAway, trim, versionOf, versionsOf } from "./timeline.js";
 import { ideaFrom } from "./phrases.js";
 
@@ -30,7 +29,7 @@ export class Workspace {
     this.roll.tall = store.get("trackHeight", 72);
     this.panel = new ScratchPanel({
       scratch, ideas, say: (t) => pieces.say(t, 4000), piece: () => this.piece, pieceName: (p) => pieces.list.find((x) => x.id === p.id)?.name, stopPiece: () => { if (pieces.playing || pieces.waiting) this.toggle(); },
-      where: (i) => this.where(i), put: (i, o) => this.bring(i, o || undefined), keep: (i) => this.bring(i, null), asPiece: (i) => this.asPiece(i), onTrack: (i) => this.isOn(i), aim: (e) => this.roll.aim(e), picked: () => { this.roll.pick(null); },
+      where: (i) => this.where(i), put: (i, o) => this.bring(i, o || undefined), asPiece: (i) => this.asPiece(i), onTrack: (i) => this.isOn(i), aim: (e) => this.roll.aim(e), picked: () => { this.roll.pick(null); },
       kept: () => this.kept(), putKept: (i, o) => this.put((at) => bringBack(this.piece, i.item, at.at, at), o || this.spot(), i.name), dropKept: (i) => { letGo(this.piece, i.item); this.did(`letting go of ${i.name}`); },
     });
   }
@@ -61,7 +60,7 @@ export class Workspace {
   aim(on) { this.wide = on; this.el.classList.toggle("wide", on); this.side.setAttribute("aria-pressed", String(on)); if (!on && this.panel.chosen.size) { this.ideas.stop(); this.panel.choose(null); } }
   // Something was done to the piece.
   did(what, join) {
-    const new2 = !this.pieces.has(this.piece), by = this.pieces.touch(this.piece, what, join); if (new2 && this.pieces.has(this.piece)) this.began?.(this.piece);
+    const by = this.pieces.touch(this.piece, what, join);
     if (by) { this.at += by; this.roll.shift(by); const n = by / this.piece.meter; this.pieces.say(`That's bar 1 now. The rest moved along ${n === 1 ? "a bar" : `${n} bars`}`, 4000); }
     this.refresh();
   }
@@ -144,14 +143,15 @@ export class Workspace {
   }
 
   // ---- what could go in ---------------------------------------------------------------
-  // What's kept with the piece, as ideas that can be heard.
+  // What's in the piece but on no track, as ideas that can be heard. Nothing's put there by hand any more: it's from before,
+  // or takes that had no track to go on.
   kept() { return this.piece.aside.map((x) => { const v = heard(x); let i = this.kepts.get(v); if (!i) this.kepts.set(v, (i = { ...v, id: x.id, item: x.id, layers: undefined, starts: [v.from], given: undefined })); i.from = v.from; i.to = v.to; return i; }); }
   // The track an idea in scratch is on, or another piece's sign that it was used.
   isOn(i) { const p = this.piece, on = p.placed.find((x) => x.versions.some((v) => v.source && v.source === i.id)); return on ? nameOf(p, p.parts.find((x) => x.id === on.part)) : i.used && !p.aside.some((x) => x.versions.some((v) => v.source === i.id)) && this.pieces.list.some((q) => q !== p && [...q.placed, ...q.aside].some((x) => x.versions.some((v) => v.source === i.id))) ? "another piece" : null; }
   spot() { return { at: Math.max(0, Math.round(this.at)), part: this.track }; }
   where(i) {
-    const p = this.piece, own = spotIn(i, p), at = own ? own.at : this.spot().at, m = p.meter, to = p.parts.find((x) => x.id === this.track) || emptyTrack(p), beat = own ? 0 : ((at % m) + m) % m;
-    return { text: `Add${to ? ` to ${nameOf(p, to)}` : ""} at bar ${Math.floor(at / m) + 1}${beat ? `, beat ${beat + 1}` : ""}`, title: own ? "Just where you played it" : "Where the playhead is" };
+    const p = this.piece, { at } = this.spot(), m = p.meter, to = p.parts.find((x) => x.id === this.track) || emptyTrack(p), beat = ((at % m) + m) % m;
+    return { text: `Add${to ? ` to ${nameOf(p, to)}` : ""} at bar ${Math.floor(at / m) + 1}${beat ? `, beat ${beat + 1}` : ""}`, title: "Where the playhead is" };
   }
   // Puts something on a track, and says what became of it. fn is given { at, part, drop }.
   put(fn, o = this.spot(), name = "it") {
@@ -163,11 +163,9 @@ export class Workspace {
   }
   // Said on the idea itself, for a moment: it's heard on another instrument here.
   switched(r) { if (r.sound) this.roll.tell(r.item.id, `Switching to this track's instrument: ${r.sound.name}`); }
-  // From scratch: a copy, with all its tracks if it has some. o: { at, part, drop }, or null to keep it with the piece. Without o it goes where it was played, or to the playhead.
+  // From scratch: a copy, with all its tracks if it has some. o: { at, part, drop }; without it, it goes to the playhead.
   async bring(idea, o) {
-    const p = this.piece, tempo = await this.ideas.tempo(idea), list = versionsOf(idea, tempo, idea.name), own = o === undefined ? spotIn(idea, p) : null; if (this.piece !== p) return null;
-    if (o === null) { for (const v of list.reverse()) p.aside.unshift(itemOf([v])); this.did(`keeping ${idea.name} with it`); this.scratch.use(idea); this.pieces.say(`Kept with ${p.name}, at the top of Ideas`, 4000); return null; }
-    if (own) { const r = playedOver(idea, own, p.meter, idea.name); list[0] = { ...r.version, ...(list[0].quant ? { quant: list[0].quant } : {}) }; o = { at: own.at, part: this.track, count: false }; }
+    const p = this.piece, tempo = await this.ideas.tempo(idea), list = versionsOf(idea, tempo, idea.name); if (this.piece !== p) return null;
     const r = this.put((at) => { let first = null; for (const [k, v] of list.entries()) { const i = itemOf([v]), x = place(p, i, at.at, k ? {} : { lead: !!idea.followed, ...at }); if (!x && !k) return null; if (!x) p.aside.push(i); first ??= x; } return first; }, o, idea.name);
     if (r) this.scratch.use(idea); this.panel.update(); return r;
   }
