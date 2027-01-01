@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { openFiles, clean, together, trackName } from "../web/js/piece.js";
+import { openFiles, clean, together, trackName, ideaFile, onBeat } from "../web/js/piece.js";
 import { Catcher, addTake, filesOf, settle } from "./looped.mjs";
 import { loopOf } from "../web/js/loop.js";
 import * as Pieces from "../web/js/timeline.js";
@@ -68,4 +68,16 @@ test("a looped piece from before comes back from its folder, and goes on tracks"
   go([60, 62, 64]); go([65, 67, 69]); settle(idea);
   const { ideas: [back] } = openFiles(filesOf(idea, tempo).map(([n, b]) => [`Round/${n}`, b]), { patch: {} }); assert.equal(back.piece, true); assert.deepEqual(back.layers[0].takes, idea.layers[0].takes); assert.deepEqual(back.layers[0].events, idea.layers[0].events); assert.deepEqual(back.loop, idea.loop);
   const p = Pieces.fromLooped(back, tempo); assert.deepEqual(p.parts.filter((x) => Pieces.onTrack(p, x.id).length).map((x) => x.sound.name), ["Felt", "Knight"]); const over = Pieces.onTrack(p, p.parts[1].id)[0]; assert.equal(over.versions.length, 2, "its takes are versions"); assert.deepEqual(Pieces.notesIn(over, p).map((n) => n.n), [65, 67, 69]); assert.equal(p.region.on, true);
+});
+test("an idea by itself is saved whole, and opens again as it was", () => {
+  const whole = { ...played(), meter: 3, given: [0, 0.5, 1], onBar: true, followed: true, quant: [{ from: 0, to: 4, grid: 0.5, amount: 1 }], track: "Hook", layers: [{ name: "Over", events: [[1, [0x90, 50, 60]], [2, [0x80, 50, 0]]], before: [], length: 3, sound: { name: "Other", patch: { synth: "flute", a: 1 } }, muted: true }] };
+  for (const idea of [whole, { ...played(), meter: 4 }]) { const { ideas } = openFiles([["a/piece.json", new TextEncoder().encode(JSON.stringify(ideaFile(idea)))]], { patch: {} }); assert.deepEqual(ideas, [idea]); }
+  assert.deepEqual(ideaFile(whole).tracks.map((t) => t.instrument.synth), ["piano", "flute"]);
+  // What only says where it's been isn't its own.
+  assert.ok(!("session" in ideaFile({ ...whole, session: { id: 1 } })));
+});
+test("a MIDI file begins on a beat, and what leads in to the first keeps its timing", () => {
+  const ev = [[0, [0x90, 60, 90]], [0.4, [0x80, 60, 0]], [1, [0x90, 62, 90]], [1.4, [0x80, 62, 0]]], at = (beats) => onBeat({ events: ev, seconds: 1.5, beats });
+  const a = at([-0.2, 0.3, 0.8, 1.3, 1.8]); assert.ok(Math.abs(a.events[0][0] - 0.2) < 1e-9 && a.beats[0] === 0 && Math.abs(a.seconds - 1.7) < 1e-9);
+  const b = at([0.8, 1.3, 1.8]); assert.ok(Math.abs(b.events[0][0] - 0.2) < 1e-9 && Math.abs(b.events[2][0] - b.events[0][0] - 1) < 1e-9); assert.equal(b.beats[0], 0); assert.equal(at([]).beats, undefined); assert.equal(at([]).events, ev);
 });

@@ -7,7 +7,7 @@ const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kid
 const windowed = (id, label, close) => h("dialog", { id, className: "window", "aria-label": label, onclick: (e) => { if (e.target === e.currentTarget) close(); } });
 
 export class Menu {
-  // o: { pieces, ideas, work, blank(), play(), openPiece(p), openLooped(i), onTracks(i), pickFiles(), show(panel) }
+  // o: { pieces, ideas, work, blank(), play(), openPiece(p), openLooped(i), onTracks(i), pickFiles(), show(panel), chosen(): the ideas that Save and Export are for outside a project, ideaFiles, exportIdeas(list) }
   constructor(o) {
     Object.assign(this, o, { open: false });
     this.el = document.getElementById("controls"); this.button = document.getElementById("menu"); this.nav = document.getElementById("menus"); this.list = document.getElementById("files"); this.files = document.getElementById("files-button");
@@ -31,10 +31,11 @@ export class Menu {
   use(p) { if (p && this.pieces.has(p)) store.set("projectsUsed", use(this.used, p.id, Date.now())); }
 
   fill() {
-    const p = this.work.piece, kept = !!p && this.pieces.has(p), then = (fn) => () => { this.turn(false); document.activeElement?.blur(); fn(); };
+    const p = this.work.piece, kept = !!p && this.pieces.has(p), these = p ? [] : this.chosen(), some = these.length > 1 ? `${these.length} ideas` : "idea", then = (fn) => () => { this.turn(false); document.activeElement?.blur(); fn(); };
     const line = (name, fn, more = {}) => btn({ onclick: then(fn), ...more }, name), last = byUse(this.pieces.list, this.used, MOST), now = this.used;
     this.list.replaceChildren(line("Open…", () => this.choose()), line("New project", () => this.blank(), { title: "Four empty tracks, to record on" }), line("New idea", () => this.play(), { title: "Put the project away, and go back to playing" }),
-      line("Save", () => this.pieces.save(p), { disabled: !kept, title: "The project as a file, to open here again" }), line("Export…", () => this.work.exporting(), { disabled: !kept, title: "Audio and MIDI, for use elsewhere" }),
+      ...(p ? [line("Save", () => this.pieces.save(p), { disabled: !kept, title: "The project as a file, to open here again" }), line("Export…", () => this.work.exporting(), { disabled: !kept, title: "Audio and MIDI, for use elsewhere" })]
+        : [line(`Save ${some}`, () => this.ideaFiles.save(these), { disabled: !these.length, title: "As a file, to open here again. It's what's chosen, or else the latest" }), line(`Export ${some}…`, () => this.exportIdeas(these), { disabled: !these.length, title: "Audio and MIDI, for use elsewhere. It's what's chosen, or else the latest" })]),
       ...(last.length ? [h("h3", {}, "Recent projects"), ...last.map((x) => btn({ className: "last", "aria-current": x === p ? "true" : null, onclick: then(() => this.openPiece(x)) }, h("b", {}, x.name), h("span", {}, day(lastUsed(x, now)))))] : []));
   }
   // The projects there are, and ones from files.

@@ -35,10 +35,12 @@ export class Folder {
       return !this.handle.queryPermission || (await this.handle.queryPermission(ask)) === "granted" || (await this.handle.requestPermission(ask)) === "granted";
     } catch (err) { if (err.name === "AbortError") return false; throw err; }
   }
+  // Downloaded, as one zip with a folder for each: [[name, files]…].
+  zip(name, list) { download(zipFile(list.flatMap(([d, files]) => files.map(([n, b]) => [`${d}/${n}`, b]))), "application/zip", `${name}.zip`); }
   // A piece's own folder: files is [[name, bytes]…]. The same piece saved again
   // goes back into its own; another of the same name gets a new one.
   async write(name, id, files) {
-    if (!this.handle) { download(zipFile(files.map(([n, b]) => [`${name}/${n}`, b])), "application/zip", `${name}.zip`); return ""; }
+    if (!this.handle) { this.zip(name, [[name, files]]); return ""; }
     const whose = async (n) => {
       let d; try { d = await this.handle.getDirectoryHandle(n); } catch (err) { if (err.name === "NotFoundError") return null; if (err.name === "TypeMismatchError") return "taken"; throw err; }
       try { return JSON.parse(await (await (await d.getFileHandle("piece.json")).getFile()).text()).id || "taken"; } catch { return "taken"; }

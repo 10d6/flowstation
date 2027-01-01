@@ -163,6 +163,12 @@ Outside a project, ideas are shown as tracks are in one, so the two are learnt o
 - **Then the last three since the app was opened**, so it opens with only what's next. Putting a project away doesn't start that again. Each has play, name, instrument, its notes, *Add to new project* and ×. *Show previous ideas* has all of them, twenty to a page unless another number's chosen; with three showing it's called *Show more*.
 - **An idea's instrument can be changed.** It's a setting of the whole idea, can be undone, and goes along when the idea starts a project. The notes stay as they were played.
 
+**Saving and exporting**, outside a project, are for the ideas that are chosen, or else the latest that's shown; the menu says how many. An idea is chosen by its notes: a click chooses it and plays it, Ctrl adds or takes one away, and Shift chooses all between, both without a sound. Only what's in sight is ever chosen, so nothing is saved or deleted that can't be seen.
+
+- Each idea has a folder of its own, or they're all in one zip. Save writes only what opens it again, with all of its notes; Export adds a WAV on its instrument, a MIDI file with its tempo, or both, as it's heard.
+- One that's opened goes with the ideas, chosen, wherever its date puts it. It doesn't start a project: that's asked for. One that's here already, with the same notes, is only chosen.
+- The same window asks what to export for an idea and for a project.
+
 ## Choosing an instrument
 
 One large window in the middle of the screen, for what's next, an idea, a track or the chords: synths down the side, then one's presets in groups, and a search through all of them.
@@ -274,8 +280,7 @@ In this order. The new layout was agreed on 1 January 2027, and comes first; the
 
 [Mocked up](https://claude.ai/artifact/NYzvkStNcFsuJSpnqKJXPf) on the owner's private canvas. The menu, the background and the two displays are built; these follow, each on its own.
 
-1. **Save and Export for ideas**: the ones chosen, or else the latest, as WAV or MIDI.
-2. **More synths**: String Model, Concert Flute, French Horn and Reed Organ. Each is fetched the first time it's chosen, and brings its own credits. Notes outside an instrument's range are left for later.
+1. **More synths**: String Model, Concert Flute, French Horn and Reed Organ. Each is fetched the first time it's chosen, and brings its own credits. Notes outside an instrument's range are left for later.
 
 ## Playing a chord to choose it
 

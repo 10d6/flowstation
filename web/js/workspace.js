@@ -327,11 +327,8 @@ export class Workspace {
       h("h3", {}, "Quantize what I record"), quantizeControls(this.ideas.input, (q) => this.ideas.setInput(q)), h("p", {}, "It's drawn to the beat as it's caught, and can be changed afterwards.")], this.met);
   }
   exporting() {
-    if (this.floating === "export") return this.float();
-    const what = { mix: true, tracks: false, midi: false, ...store.get("export", {}) }, go = btn({ className: "small main" }, "Export"), any = () => { go.disabled = !what.mix && !what.tracks && !what.midi; };
-    const box = (key, name, about) => h("label", { className: "setting" }, h("div", {}, h("div", {}, name), h("span", {}, about)), h("input", { type: "checkbox", checked: what[key], onchange: (e) => { what[key] = e.target.checked; store.set("export", what); any(); } })); any();
-    go.addEventListener("click", () => { this.pieces.stop(); this.float(); this.pieces.export(this.piece, what); });
-    this.float("export", "Export", box("mix", "The whole project", "One WAV, as you hear it"), box("tracks", "Each track", "A WAV for each, at its volume"), box("midi", "MIDI", "A file for each track"), h("p", {}, "They all start at bar 1, so they line up elsewhere."), go);
+    const p = this.piece; this.float(); this.exporter.open({ what: p.name, key: "export", first: { mix: true, tracks: false, midi: false }, rows: [["mix", "The whole project", "One WAV, as you hear it"], ["tracks", "Each track", "A WAV for each, at its volume"], ["midi", "MIDI", "A file for each track"]], note: "They all start at bar 1, so they line up elsewhere.",
+      go: (what) => { this.pieces.stop(); this.pieces.export(p, what); } });
   }
 }
 // A looped piece as one of these. The looped one stays as it is.

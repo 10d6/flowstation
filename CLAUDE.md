@@ -81,6 +81,7 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 - `piece.json` holds everything needed to open a project again, notes and all. Add to it; never drop or rename a field, and go on reading old ones. Opening never replaces an idea that differs. Save writes it alone; audio and MIDI are Export's.
 - **Kept for projects from before**, and not to be tidied away: `aside` (nothing's put there by hand any more, but it's read, shown in Ideas and saved); following one idea (`conductor.id` with no `lead`); no `tempo`; versions with arrows and Layer (from looped takes).
 - Looped projects are only read (`loop.js`), and opened on tracks as a copy (`openLooped` in main.js, `fromLooped`), which remembers it (`looped`). They stay stored untouched. How they were made is in `tests/looped.mjs`.
+- An idea's file is a `piece.json` too, in the format from before there were tracks (`ideaFile` in piece.js writes it, `ideaOf` reads it): the same rules go for it. `idea-files.js` writes them, for `recent.targets`: what's chosen and in sight, or else the latest.
 
 **The code**
 

@@ -112,9 +112,9 @@ const step = (s) => console.log("·", s);
     const f = window.flowstation, i = f.ideas.list.find((x) => x.name === "Round"), t = (x, n) => ({ name: n, instrument: { synth: "piano", name: x.sound.name, patch: x.sound.patch }, muted: false, from: 0, to: 1.801, starts: [0], length: x.length, before: [], events: x.events, zero: x.zero, cycle: x.cycle, loops: x.loops });
     const json = { flowstation: 1, id: "px", name: "From a file", created: 1, steady: false, times: 1, meter: 4, given: i.given, onBar: true, piece: true, loop: i.loop, tracks: [t(i, "One"), t(i.layers[0], "Two")] }, n = f.ideas.list.length;
     await f.openAll([["x/piece.json", new TextEncoder().encode(JSON.stringify(json))]]); const p = f.work.piece, o = { name: p.name, placed: p.placed.length, shelved: f.ideas.list.length - n }; f.pieces.remove(p); f.work.hide();
-    await f.openAll([["tune.mid", Uint8Array.from(atob(midi), (c) => c.charCodeAt(0))]]); o.midi = f.work.panel.only?.name; o.wide = f.work.wide; f.ideas.stop(); f.ideas.remove(f.work.panel.only); f.work.hide(); return o;
+    await f.openAll([["tune.mid", Uint8Array.from(atob(midi), (c) => c.charCodeAt(0))]]); const tune = f.recent.targets[0]; o.midi = tune?.name; o.alone = f.recent.on && !f.work.piece && f.recent.chosen.has(tune); f.ideas.stop(); f.recent.remove([tune]); return o;
   }, saved[".mid"].toString("base64"));
-  assert.ok(opened.name === "From a file" && opened.placed >= 2 && opened.shelved === 0 && opened.midi && opened.wide, JSON.stringify(opened));
+  assert.ok(opened.name === "From a file" && opened.placed >= 2 && opened.shelved === 0 && opened.midi && opened.alone, JSON.stringify(opened));
   step("a looped piece from before opens on tracks, from here or a file, and is itself left alone");
 
   // One that listens: silent until it's sure, then in time with the playing, and what's kept knows its beats.
