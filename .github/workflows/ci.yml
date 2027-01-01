@@ -26,17 +26,19 @@ jobs:
           node-version: 22
       - name: Phrases, ideas and feel
         run: node --test tests/*.test.mjs
-      - name: Which piano
-        id: piano
-        run: echo "rev=$(git -C instruments/piano rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: The piano, if it was built before
+      - name: Which synths
+        id: synths
+        run: echo "rev=$(git submodule status | awk '{print $1 $2}' | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      # build.sh only builds the ones that have moved, so the last ones built are a start.
+      - name: The synths, if they were built before
         id: cache
         uses: actions/cache@v4
         with:
           path: |
-            build/piano.wasm
-            build/piano.rev
-          key: piano-${{ steps.piano.outputs.rev }}
+            build/*.wasm
+            build/*.rev
+          key: synths-${{ steps.synths.outputs.rev }}
+          restore-keys: synths-
       - name: Install the browser toolchain
         if: steps.cache.outputs.cache-hit != 'true'
         run: instruments/piano/synthkit/tools/ci/deps.sh web
@@ -52,6 +54,8 @@ jobs:
         run: node tests/menu.cjs dist test-out
       - name: Go through the ideas and instruments in Chromium
         run: node tests/ideas.cjs dist test-out
+      - name: Play every synth in Chromium
+        run: node tests/synths.cjs dist test-out
       - name: Put a project on a timeline in Chromium
         run: node tests/timeline.cjs dist test-out
       - name: Copy things about in Chromium

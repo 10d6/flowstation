@@ -112,8 +112,13 @@ export class Ideas {
     const s = steadyBeats(tempo), move = between(tempo.beats, s), off = between(s, tempo.beats), zero = move(z);
     return { ...part, events: part.events.map(([t, b, w]) => [Math.max(0, move(z + t) - zero), b, w]), seconds: move(z + part.seconds) - zero, beats: s.map((t) => t - zero), back: (t) => idea.from + off(zero + t) };
   }
+  // On an instrument that isn't here yet, it begins as soon as that is, unless something else was asked for.
   play(idea, from) {
     this.stop(true);
+    if (!this.engine.has(idea.sound.patch)) {
+      const w = (this.waiting = { idea }); this.engine.bring(idea.sound.patch).then(() => { if (this.waiting === w) this.play(idea, from); }, (err) => { console.error(err); if (this.waiting === w) { this.waiting = null; this.say(`${idea.name} can't be heard. ${err.message}`, 6000); } });
+      return;
+    }
     from ??= idea.from;
     const to = from < idea.to - 0.02 ? idea.to : idea.length; if (from >= to - 0.02) from = idea.from;
     const h = this.heard(idea, from, to); this.engine.borrow(idea.sound.patch);
@@ -130,7 +135,7 @@ export class Ideas {
     if (t >= p.seconds) this.stop();
   }
   stop(quiet = false) {
-    const p = this.playing; if (!p) return;
+    this.waiting = null; const p = this.playing; if (!p) return;
     this.playing = null; this.engine.ticking("ideas", null); p.voice.quiet();
     this.stopNotes(); this.engine.giveBack();
     if (!quiet) this.changed();

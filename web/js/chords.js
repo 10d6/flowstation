@@ -113,7 +113,12 @@ export function strikesOf(c, step = 0, velocity = 62) {
   const end = c.at + c.length, at = [c.at], notes = voicing(c); if (step) for (let k = Math.floor(c.at / step + 0.001) + 1; k * step < end - 0.001; k++) at.push(k * step);
   return at.flatMap((q, i) => notes.flatMap((n) => [[q, [0x90, n, velocity]], [(at[i + 1] ?? end) - 0.04, [0x80, n, 64]]])).sort((a, b) => a[0] - b[0]);
 }
-// A chord's notes sound together for as long as it lasts, on any instrument: a sound's arpeggiator or sequencer is left off.
+// A chord's notes sound together for as long as it lasts, on any instrument: a sound's arpeggiator or sequencer is left off,
+// and one that plays a note at a time has a player for each.
 export const arps = (sound) => !!sound?.patch?.params?.["arp.on"];
-export const struckTogether = (sound) => (arps(sound) ? { ...sound, patch: { ...sound.patch, params: { ...sound.patch.params, "arp.on": 0 } } } : sound);
+const ALONE = new Set(["concert-flute", "french-horn"]), POLY = 2;   // synths that play one note at a time unless they're told (voiceMode)
+export function struckTogether(sound) {
+  const alone = ALONE.has(sound?.patch?.synth) && sound.patch.params?.voiceMode !== POLY; if (!arps(sound) && !alone) return sound;
+  return { ...sound, patch: { ...sound.patch, params: { ...sound.patch.params, ...(arps(sound) ? { "arp.on": 0 } : {}), ...(alone ? { voiceMode: POLY } : {}) } } };
+}
 export const goodChord = (c) => c && Number.isFinite(c.at) && c.length > 0 && c.root >= 0 && c.root < 12 && Array.isArray(c.notes) && c.notes.length > 1;

@@ -36,7 +36,7 @@ function render({ events, seconds, patch, sampleRate }) {
 
 onmessage = async ({ data }) => {
   try {
-    module ??= new WebAssembly.Module(await (await fetch("piano.wasm")).arrayBuffer());
+    module ??= new WebAssembly.Module(await (await fetch("synth.wasm")).arrayBuffer());
     const out = render(data);
     postMessage({ id: data.id, ...out }, [out.left.buffer, out.right.buffer]);
   } catch (err) { postMessage({ id: data.id, error: `${err.message}${log ? `: ${log.trim()}` : ""}` }); }

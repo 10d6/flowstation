@@ -111,6 +111,8 @@ export class Pieces {
   begin() {
     const w = this.waiting; if (!w || this.playing) return;
     if (!this.ready(w.from) && !this.failed) return;
+    const on = w.chord && this.work.chordTrack.sound?.patch;   // what it's tried on
+    if (on && !this.engine.has(on)) { if (!w.asked) { w.asked = true; this.engine.bring(on).then(() => this.begin(), (err) => { console.error(err); if (this.waiting === w) { this.waiting = null; this.say(`That chord can't be heard. ${err.message}`, 6000); this.changed(); } }); } return; }
     this.waiting = null;
     const c = this.engine.ctx, piece = this.work, clock = this.plan.clock, base = c.currentTime + 0.06 - clock.at(w.from - (w.count || 0)), p = (this.playing = { piece, record: w.record, open: !this.plan.clips.length, count: w.count || 0, started: w.from, until: w.until, chord: w.chord, base, region: piece.region?.on && w.until === null ? piece.region : null, passes: [{ base, from: w.from, on: new Map() }], trail: [], off: page() - c.currentTime });
     this.mark(p, base, w.from); this.pointers(p, w.from); if (w.count) p.click = Math.ceil(w.from - w.count - 0.02); this.sound(); if (w.record) this.begun?.(p);

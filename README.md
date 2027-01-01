@@ -22,6 +22,7 @@ A click or a key begins: a browser allows no sound before that, and a MIDI keybo
 - **Play one** with its button, or press Space for the latest; ↑ and ↓ go through them. Type over a name to change it. × removes it, and Ctrl Z brings it back.
 - **Show previous ideas** has all of them, from before too (it says **Show more** once there are three), twenty to a page.
 - **The instrument** beside *Next idea* is what you play on. Each idea has one too, and can be heard on another; the notes stay as you played them.
+  There are a Piano, String Model (violin, viola, cello and double bass), a Concert Flute, a French Horn and a Reed Organ. Each but the piano is fetched the first time you choose it. The flute and the horn play one note at a time, as their players do; their *Chords* presets play several.
   Choosing one opens all there are, with a search. Whatever you play while it's open is heard on what you've chosen.
 - **Add to new project** puts it on track 1 of a new one. Enter, or a key or pedal you've chosen in Setup, does that with the latest.
 - **Start blank project** gives you four empty tracks, the first ready to record on with what you're playing on.
@@ -108,7 +109,7 @@ Setup can also make the pedals stay down until they're pressed again.
 | `menu.js`, `recents.js`, `credits.js` | the menu, opening a project and About; which were used last; and what licences ask to be said |
 | `dom.js` | small helpers for the page, and settings |
 
-(All in `web/js/`.) `instruments/piano` is [10d6/piano](https://github.com/10d6/piano), pinned; its own synthkit supplies the build and the worklet.
+(All in `web/js/`.) `instruments/` has the synths, pinned: [piano](https://github.com/10d6/piano), [string-model](https://github.com/10d6/string-model), [flute](https://github.com/10d6/flute), [horn](https://github.com/10d6/horn) and [reedorgan](https://github.com/10d6/reedorgan). Each one's own synthkit supplies its build and its worklet. `tools/synths.mjs` lists them.
 
 Only notes are recorded, never audio: an idea is played again through the same
 piano, and a project's tracks are rendered in the background so four need no more than one. Notes act at once, wind and light over seconds, the time of night
@@ -161,18 +162,19 @@ the new one.
 ```
 git clone --recursive https://github.com/10d6/flowstation && cd flowstation
 instruments/piano/synthkit/tools/ci/deps.sh web   # once (Ubuntu)
-tools/build.sh                                    # → dist/ ("page" skips the piano)
+tools/build.sh                                    # → dist/ ("page" skips the synths)
 python3 -m http.server -d dist                    # needs a server, not file://
 node --test tests/*.test.mjs                      # the musical logic
 node tests/browser.cjs                            # the whole thing, in Chromium
 node tests/ideas.cjs                              # the ideas' window and choosing instruments, in Chromium
+node tests/synths.cjs                             # every synth, in Chromium
 node tests/menu.cjs                               # the menu, in Chromium
 node tests/timeline.cjs                           # pieces and their tracks, in Chromium
 node tests/copying.cjs                            # copying, in Chromium
 node tests/change.cjs                             # transposing and snapping, in Chromium
 ```
 
-To move to a newer Piano: `git -C instruments/piano checkout <commit>`, then
+To move to a newer synth, such as the Piano: `git -C instruments/piano checkout <commit>`, then
 `git submodule update --init --recursive`, and commit.
 
 ## Credits
@@ -186,6 +188,12 @@ bitKlavier Grand by Daniel Trueman and others
 samples by Kurt James Werner (CC BY 3.0), the University of Iowa Musical
 Instrument Samples and the Versilian Community Sample Library. What was changed,
 and the details: [Piano's README](https://github.com/10d6/piano#measurement-data).
+
+String Model uses room responses from [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) (Versilian Studios, CC0) and the starts of notes from the
+[Karoryfer x bigcat cello](https://github.com/sfzinstruments/karoryfer-bigcat.cello) (CC0, played by Kamila Borowiak), and was fitted to Good-sounds
+(Music Technology Group, Universitat Pompeu Fabra, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), to two sets of bowed-string measurements by A. Lampis, V. Chatziioannou and A. Mayer
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and to the Iowa samples. [Its README](https://github.com/10d6/string-model#credits) has the details.
+The flute and the horn were fitted to measurements of the Iowa samples. They and the reed organ have no recordings in them.
 
 The stars are from [d3-celestial](https://github.com/ofrohn/d3-celestial) (Olaf Frohn, BSD 3-Clause). Parts of the piano's sound follow Chromium's Web Audio
 (Google and Apple, BSD 3-Clause), and it's built with the musl C library (Rich Felker and others, MIT).
