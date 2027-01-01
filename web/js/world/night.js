@@ -1,6 +1,14 @@
-// The night sky, for any world that has one: the stars, and how they turn.
-import { hash } from "./noise.js";
+// The night sky: the stars, and how they turn.
 import { STARS } from "./stars.js";
+// A number for a place, always the same one.
+const M = 1664525, A = 1013904223;
+function hash(x, y) {
+  let a = (Math.imul(x | 0, M) + A) >>> 0, b = (Math.imul(y | 0, M) + A) >>> 0;
+  a = (a + Math.imul(b, M)) >>> 0; b = (b + Math.imul(a, M)) >>> 0;
+  a = (a ^ (a >>> 16)) >>> 0; b = (b ^ (b >>> 16)) >>> 0;
+  a = (a + Math.imul(b, M)) >>> 0; b = (b + Math.imul(a, M)) >>> 0;
+  return ((a ^ (b >>> 16)) >>> 8) / 16777216;
+}
 const rad = Math.PI / 180, clamp = (v) => Math.max(0, Math.min(1, v));
 
 // Which way the night sky is turned: a matrix from directions here to galactic

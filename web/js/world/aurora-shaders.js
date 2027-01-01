@@ -5,7 +5,7 @@
 //   cloud     thin low cloud, lit from above by the aurora
 //   sky       the dusk that's left, the Milky Way, and then the stars one by one
 //   develop   glow and film
-import { FILM, TOP } from "./photo-shaders.js";
+import { FILM, TOP } from "./sky-shaders.js";
 
 const EYE = TOP + `
 // Looking up a little, so nothing is in view but sky.
@@ -69,7 +69,7 @@ layout(location = 0) in vec2 aAt; layout(location = 1) in vec2 aLook; uniform ma
 void main(){ float l = aAt.x * 2. * PI, b = (aAt.y - .5) * PI; vec3 d = vec3(cos(l) * cos(b), sin(l) * cos(b), sin(b)) * uSky; gl_Position = vec4(2., 2., 0., 1.); gl_PointSize = 1.; vC = vec3(0.); vR = 1.;
   vec2 uv = seen(d); if (d.y < .01 || uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) return; float open = 1. - textureLod(uVeil, uv, 0.).a; if (open < .02) return;
   float m = aLook.x * 10.2 - 2., bv = aLook.y * 3.1875 - .5, px = uTall / 1080.;
-  // About a third of them twinkle, each in its own uneven time, as over the lake.
+  // About a third of them twinkle, each in its own uneven time.
   float who = fract(aAt.x * 7919. + aAt.y * 3571.), own = fract(who * 57.), lead = smoothstep(6., 3., m), some = smoothstep(.0, .08, who - mix(.64, .4, lead)), t = uTime * (1.6 + own * 2.6) + who * 600., low = smoothstep(.5, .06, d.y);
   float wave = sin(t) * .5 + sin(t * 1.73 + 2.) * .3 + sin(t * 2.91 + 5.) * .2, tw = mix(1. + wave * .16 * low, exp((wave - .25) * mix(1., 2.2, lead) * (1. + .3 * low)), some), F = pow(10., -.4 * m * .93), r = max(.75, (.62 + .55 * pow(F * tw, .35)) * px);
   vec3 c = mix(mix(vec3(.62, .75, 1.), vec3(1., .97, .93), smoothstep(-.25, .55, bv)), vec3(1., .68, .42), smoothstep(.6, 1.8, bv)); c *= 1. + vec3(.16, 0., -.16) * sin(t * 1.3 + 1.) * some;

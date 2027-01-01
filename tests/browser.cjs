@@ -1,5 +1,5 @@
 // Plays the built page in headless Chromium: sound comes out, ideas are kept, pieces from before open,
-// files are good, and every world paints. (A piece and its tracks: timeline.cjs.)
+// files are good, and the sky paints, or there's a picture of it. (A piece and its tracks: timeline.cjs.)
 //   node tests/browser.cjs [dist] [test-out]
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert/strict");
 let pw; try { pw = require("playwright"); } catch { pw = require("/opt/npm-tools/node_modules/playwright"); }
@@ -28,8 +28,8 @@ const step = (s) => console.log("·", s);
   page.on("console", (m) => { if (m.type() === "error" && !/favicon/.test(m.text())) errors.push(m.text()); });
   // A MIDI keyboard to play.
   await page.addInitScript(() => {
-    if (!localStorage.getItem("flowstation:detail")) localStorage.setItem("flowstation:detail", '"light"');   // no graphics card here
-    if (!localStorage.getItem("flowstation:look")) localStorage.setItem("flowstation:look", '"painted"');   // the quicker one
+    if (!localStorage.getItem("flowstation:detail-aurora")) localStorage.setItem("flowstation:detail-aurora", '"light"');   // no graphics card here
+    localStorage.setItem("flowstation:look", '"painted"'); localStorage.setItem("flowstation:mood", '"stormy"');   // from when there were other scenes: of no account now
     const port = { id: "test", name: "Test keyboard", state: "connected", onmidimessage: null };
     window.sendMidi = (...d) => port.onmidimessage({ data: new Uint8Array(d), timeStamp: performance.now() });
     window.midiReady = () => !!port.onmidimessage;
@@ -39,10 +39,13 @@ const step = (s) => console.log("·", s);
   const under = async (name) => { await page.getByRole("button", { name: "Menu", exact: true }).click(); await page.getByRole("button", { name: "Files", exact: true }).click(); if (name) await page.locator("#files").getByRole("button", { name, exact: true }).click(); };
   await page.goto(url);
   await page.waitForFunction(() => /ready/.test(document.getElementById("load").textContent), null, { timeout: 60000 });
-  await page.screenshot({ path: path.join(out, "1-welcome.png") });
-  await page.getByRole("button", { name: /Soothing/ }).click();
+  await page.waitForFunction(() => document.querySelector("#world canvas.up"), null, { timeout: 200000 }); await page.waitForTimeout(1700); await page.screenshot({ path: path.join(out, "1-welcome.png") });
+  assert.equal(await page.evaluate(() => window.flowstation.world.settings.day), 1, "it opens on Still");
+  // Keys a browser doesn't count leave it waiting; any other begins.
+  await page.keyboard.press("Escape"); await page.keyboard.press("Shift"); await page.keyboard.press("Tab"); assert.equal(await page.evaluate(() => document.getElementById("welcome").className), "");
+  await page.keyboard.press("g");
   await page.waitForFunction(() => document.getElementById("welcome").classList.contains("gone") && window.midiReady(), null, { timeout: 60000 });
-  step("the piano starts from the first click");
+  step("it opens on the sky, and the piano starts from the first key");
 
   await page.evaluate(() => { const f = window.flowstation, a = (window.meter = f.engine.ctx.createAnalyser()); a.fftSize = 8192; f.engine.out.connect(a);
     window.peak = () => { const d = new Float32Array(8192); a.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); };
@@ -166,29 +169,9 @@ const step = (s) => console.log("·", s);
   for (const l of ["medium", "high", "ultra", "light"]) await page.evaluate(async (l) => { const f = window.flowstation; f.detail.choose(l); f.world.draw(); if (f.world.gl.getError()) throw new Error(`WebGL error at ${l}`); }, l);
   assert.equal(errors.length, errorsBefore);
   step("every level of detail paints");
-  // The photograph, and back. (Slow here: there's no graphics card.)
-  await page.evaluate(() => window.flowstation.setLook("photo"));
-  await page.waitForFunction(() => window.flowstation.world.ready && document.querySelectorAll("#world canvas").length === 1, null, { timeout: 280000 });
-  await page.evaluate(() => { const f = window.flowstation; if (f.world.constructor.name !== "Photo") throw new Error("not the photograph"); f.world.note(60, 90, null, 1); if (f.world.ripples.some((r) => r.level > 0)) throw new Error("a splash with no rain");
-    f.world.setMood("still"); f.world.now.day = 1; const was = f.world.sky; f.feel.pace = 1; for (let i = 0; i < 30; i++) f.world.step(0.1, f.feel); const fast = f.world.sky - was; if (!(fast > 0.02 && fast < 0.1)) throw new Error(`the sky turned ${fast}`); });
-  await page.waitForTimeout(1500);
-  await page.screenshot({ path: path.join(out, "5-photo.png") });
-  assert.equal(await page.evaluate(() => window.flowstation.world.gl.getError()), 0);
-  await page.evaluate(() => window.flowstation.setLook("painted"));
-  await page.waitForFunction(() => document.querySelectorAll("#world canvas").length === 1 && window.flowstation.world.ready, null, { timeout: 120000 });
-  assert.deepEqual(errors, []);
-  step("the photograph develops, and gives way to the painting again");
-  // A note leaves dry water alone, in either look; a click, or a note in the rain, doesn't.
-  await page.evaluate(() => {
-    const w = window.flowstation.world, hit = (at, storm) => { for (const r of w.ripples) r.level = 0; w.now.storm = storm; w.note(60, 90, at, 1); return w.ripples.some((r) => r.level > 0); };
-    if (hit(null, 0) || !hit({ x: 0.5, y: 0.2 }, 0) || !hit(null, 0.85)) throw new Error("the water answers the wrong things");
-    w.now.storm = 0; for (const r of w.ripples) r.level = 0;
-  });
-  // The light can be put to the side, behind, or behind cloud, in either look.
-  await page.evaluate(() => { const f = window.flowstation; for (const l of ["behind", "cloud", "ahead", "side"]) { f.world.settings.light = l; f.world.step(5, f.feel); f.world.draw(); } if (Math.abs(f.world.now.turn - 1) > 0.1) throw new Error("the light didn't move"); });
-  // The aurora: played anywhere on the sky, and a note lights it where its pitch is.
-  await page.evaluate(() => window.flowstation.setLook("aurora"));
-  await page.waitForFunction(() => window.flowstation.world.ready && document.querySelectorAll("#world canvas").length === 1, null, { timeout: 200000 });
+  // A note lights it where its pitch is, and it turns faster as you play.
+  await page.waitForFunction(() => window.flowstation.world.ready, null, { timeout: 200000 });
+  await page.evaluate(() => { const f = window.flowstation, w = f.world, was = w.sky; f.feel.pace = 1; for (let i = 0; i < 30; i++) w.step(0.1, f.feel); const fast = w.sky - was; if (!(fast > 0.02 && fast < 0.1)) throw new Error(`the sky turned ${fast}`); });
   const lit = await page.evaluate(() => {
     const f = window.flowstation, w = f.world, where = () => w.lit.indexOf(Math.max(...w.lit)) / 128, clear = () => { w.lit.fill(0); w.warm.fill(0); for (const r of w.ripples) r.level = 0; };
     clear(); w.note(36, 90, null, 1); w.step(0.03, f.feel); const low = where(), first = Math.max(...w.lit); w.step(0.03, f.feel); const next = Math.max(...w.lit);
@@ -199,26 +182,14 @@ const step = (s) => console.log("·", s);
   assert.ok(lit.name === "Aurora" && lit.reach === 1 && lit.err === 0 && lit.low < 0.35 && lit.high > 0.75 && lit.first > 0.1 && lit.next > lit.first && lit.next < 1 && lit.most < 1.4, JSON.stringify(lit));
   await page.waitForTimeout(800);
   await page.screenshot({ path: path.join(out, "10-aurora.png") });
-  await page.evaluate(() => window.flowstation.setLook("painted"));
-  await page.waitForFunction(() => document.querySelectorAll("#world canvas").length === 1 && window.flowstation.world.ready, null, { timeout: 120000 });
   assert.deepEqual(errors, []);
   step("the aurora lights where the notes are");
-  // Changing your mind before it's ready, and a card that can't do it, both leave the painting up.
-  await page.evaluate(() => { const f = window.flowstation; f.was = f.world; f.setLook("photo"); f.setLook("painted"); if (f.world !== f.was) throw new Error("the painting was lost"); });
-  await page.evaluate(() => {
-    const f = window.flowstation, get = WebGL2RenderingContext.prototype.getExtension;
-    WebGL2RenderingContext.prototype.getExtension = function (n) { return n === "EXT_color_buffer_float" ? null : get.call(this, n); };
-    f.setLook("photo"); WebGL2RenderingContext.prototype.getExtension = get;
-    if (f.world !== f.was || document.querySelectorAll("#world canvas").length !== 1) throw new Error("the painting was lost");
-  });
-  assert.equal(errors.filter((e) => !/can't draw the photograph/.test(e)).length, 0); errors.length = 0;
-  step("the painting stays if the photograph can't be drawn");
-  await page.getByRole("button", { name: /Still/ }).click();
+  await page.locator("#begin").click();
   await page.waitForFunction(() => document.getElementById("welcome").classList.contains("gone"), null, { timeout: 60000 });
   await page.evaluate(() => { const f = window.flowstation; return f.openLooped(f.ideas.list.find((i) => i.name === "Round")); });
   await page.waitForTimeout(1800);
   await page.screenshot({ path: path.join(out, "7-phone-kept.png") });
-  // The lake gives way when the sound drops out.
+  // The picture gives way when the sound drops out.
   const gave = await page.evaluate(async () => {
     await new Promise((r) => setTimeout(r, 5000));
     const f = window.flowstation, c = f.engine.ctx, n = f.engine.dropouts?.count;
@@ -229,8 +200,25 @@ const step = (s) => console.log("·", s);
     await new Promise((r) => setTimeout(r, 3500));
     return { more: f.engine.dropouts.count - n, lighter: f.world.level < 2 };
   });
-  if (gave) { assert.ok(gave.more > 0 && gave.lighter, JSON.stringify(gave)); step("a dropout is noticed, and the lake paints less"); }
+  if (gave) { assert.ok(gave.more > 0 && gave.lighter, JSON.stringify(gave)); step("a dropout is noticed, and the sky paints less"); }
+  // Background is as it was left, sliders and all, and can be put back.
+  await page.setViewportSize({ width: 960, height: 760 });
+  const background = async () => { await page.getByRole("button", { name: "Menu", exact: true }).click(); await page.getByRole("button", { name: "Background", exact: true }).click(); }, set = (name, v) => page.getByLabel(name).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, v), now = () => page.evaluate(() => { const { day, cover, wind, mist, storm, hold } = window.flowstation.world.settings; return { day, cover, wind, mist, storm, hold }; });
+  await background(); await page.getByRole("button", { name: "Stormy", exact: true }).click(); await set("Wind", 0.25); await set("Time of night", 0.4); await page.getByLabel("The night passes as you play").uncheck(); const left = await now(); assert.deepEqual(left, { day: 0.4, cover: 0.86, wind: 0.25, mist: 0.3, storm: 0.85, hold: true });
+  await page.screenshot({ path: path.join(out, "5-background.png") }); await page.reload(); assert.deepEqual(await now(), left); assert.deepEqual(await page.evaluate(() => { const n = window.flowstation.world.now; return [n.wind, n.storm]; }), [0.25, 0.85], "from the first frame");
+  await page.waitForFunction(() => /ready/.test(document.getElementById("load").textContent), null, { timeout: 60000 }); await page.locator("#begin").click(); await page.waitForFunction(() => document.getElementById("welcome").classList.contains("gone"), null, { timeout: 60000 });
+  await background(); await page.getByRole("button", { name: "Back to Still" }).click(); assert.deepEqual(await now(), { day: 1, cover: 0.3, wind: 0.07, mist: 0.75, storm: 0, hold: false }); assert.equal(await page.getByRole("button", { name: "Still", exact: true }).getAttribute("aria-pressed"), "true"); step("the background is as it was left");
   assert.deepEqual(errors, []);
   step("no errors on the page");
+  // Without WebGL 2, or with a card that can't do it, there's a picture, and everything else works.
+  for (const [what, spoil] of [["no WebGL 2", () => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return k === "webgl2" ? null : get.call(this, k, ...a); }; }], ["a shader that won't compile", () => { const src = WebGL2RenderingContext.prototype.shaderSource; WebGL2RenderingContext.prototype.shaderSource = function (s, t) { return src.call(this, s, t.replace("void main", "nonsense main")); }; }]]) {
+    const other = await (await browser.newContext({ viewport: { width: 960, height: 560 } })).newPage(), broke = []; other.on("pageerror", (e) => broke.push(e.message)); await other.addInitScript(spoil); await other.goto(url);
+    await other.waitForFunction(() => document.getElementById("world").classList.contains("still") && /ready/.test(document.getElementById("load").textContent), null, { timeout: 200000 }); assert.equal(await other.evaluate(() => document.querySelectorAll("#world canvas").length), 0);
+    assert.ok(await other.evaluate(async () => { const u = getComputedStyle(document.getElementById("world")).backgroundImage.slice(5, -2), i = new Image(); i.src = u; await i.decode(); return i.naturalWidth > 1000; }), "the picture is there");
+    await other.keyboard.press("Enter"); await other.waitForFunction(() => document.getElementById("welcome").classList.contains("gone"), null, { timeout: 60000 }); await other.keyboard.down("a"); await other.waitForTimeout(200); await other.keyboard.up("a"); await other.waitForFunction(() => window.flowstation.scratch.list.length === 1, null, { timeout: 15000 });
+    await other.evaluate(() => document.querySelector('[data-panel="world"]').click()); assert.match(await other.locator("#panel").textContent(), /a picture of it/); await other.evaluate(() => document.querySelector('[data-panel="setup"]').click()); assert.equal(await other.getByRole("group", { name: "Detail" }).count(), 0); await other.keyboard.press("Escape");
+    await other.waitForTimeout(1500); await other.screenshot({ path: path.join(out, "8-still.png") }); assert.deepEqual(broke, [], what); await other.close();
+  }
+  step("where the sky can't be drawn there's a picture of it, and the rest works");
   await browser.close(); server.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -29,8 +29,8 @@ const engine = `engine-${hash(wasm, worklet, render, tick, piano)}`;
 fs.mkdirSync(path.join(dist, engine), { recursive: true });
 for (const [name, data] of Object.entries({ "piano.wasm": wasm, "wasi.js": wasi, "worklet.js": worklet, "render.js": render, "tick.js": tick, "piano.json": piano })) fs.writeFileSync(path.join(dist, engine, name), data);
 
-const app = `app-${hash(...walk(at("web/js")).map((f) => fs.readFileSync(f)), fs.readFileSync(at("web/style.css")))}`;
+const app = `app-${hash(...walk(at("web/js")).map((f) => fs.readFileSync(f)), fs.readFileSync(at("web/style.css")), fs.readFileSync(at("web/still.jpg")))}`;
 fs.cpSync(at("web/js"), path.join(dist, app), { recursive: true });
-fs.copyFileSync(at("web/style.css"), path.join(dist, app, "style.css"));
+for (const f of ["style.css", "still.jpg"]) fs.copyFileSync(at("web", f), path.join(dist, app, f));
 fs.writeFileSync(path.join(dist, "index.html"), fs.readFileSync(at("web/index.html"), "utf8").replaceAll("{{APP}}", app).replaceAll("{{ENGINE}}", engine).replaceAll("{{WASM_SIZE}}", String(wasm.length)));
 console.log(`dist: ${app}, ${engine} (${(wasm.length / 1e6).toFixed(1)} MB piano, ${JSON.parse(piano).presets.length} sounds)`);

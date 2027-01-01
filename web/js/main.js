@@ -18,9 +18,7 @@ import { quantizeControls } from "./quantize-panel.js";
 import { Tracker } from "./phrases.js";
 import { Sleep } from "./sleep.js";
 import { Aurora } from "./world/aurora.js";
-import { Lake } from "./world/lake.js";
-import { LIGHTS, MOODS } from "./world/moods.js";
-import { Photo } from "./world/photo.js";
+import { FIRST, MOODS, settingsFrom, toKeep } from "./world/moods.js";
 
 const $ = (id) => document.getElementById(id), body = document.body;
 const now = () => performance.now() / 1000;
@@ -31,7 +29,7 @@ engine.steady = store.get("steady", false);
 const click = new Click(engine, { sound: store.get("clickSound", "wood"), volume: store.get("clickVolume", 0.6), bpm: store.get("clickBpm", 90), meter: store.get("clickMeter", 4), mode: store.get("clickMode", "set"), starts: store.get("clickStarts", "play") });
 tracker.click = () => click.beat;
 tracker.beats = (phrase, onsets) => click.beatsFor(phrase, onsets);
-let open = false, panel = null, mood = store.get("mood", "soothing"), lastSeen = 0;
+let open = false, panel = null, lastSeen = 0;
 
 // ---- is anyone there ---------------------------------------------------------
 const sleep = new Sleep(store.get("sleep", 5) * 60, now());
@@ -49,61 +47,31 @@ function say(text, ms = 2600) { $("toast").textContent = text; $("toast").classL
 let detail = null;
 
 // ---- the world --------------------------------------------------------------
-// The lake, drawn two ways, and the night sky. While one gives way to another
-// both are played to, so no note goes missing.
-const LOOKS = { painted: { name: "Painted", make: Lake }, photo: { name: "Photograph", make: Photo }, aurora: { name: "Aurora", make: Aurora, night: true } };
-let world = null, leaving = null, look = null;
-// Each look keeps its own detail: the photograph is much the heavier.
-const chosen = (id) => store.get(`detail-${id}`, id === "painted" ? store.get("detail", "auto") : "auto");
-const drop = (w) => { if (w) { w.end(); w.canvas.remove(); } };
-function setLook(id, { keep = true } = {}) {
-  if (id === look) return;
-  // One that hasn't come up yet gives way at once, and what's showing stays.
-  if (world && leaving && !world.canvas.classList.contains("up")) { drop(world); world = leaving; leaving = null; }
-  else if (leaving) { drop(leaving); leaving = null; }
-  if (world?.look !== id) {
-    const canvas = h("canvas"), was = world;
-    $("world").append(canvas);
-    let next;
-    try { next = new LOOKS[id].make(canvas, { reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches }); }
-    catch (err) { canvas.remove(); look = was?.look ?? null; return failed(err, id); }
-    next.look = id;
-    if (was) { Object.assign(next.settings, was.settings); Object.assign(next.now, was.now); next.wind = was.wind; next.pedal = was.pedal; }
-    canvas.addEventListener("webglcontextlost", () => { if (world === next) detail.less("the graphics card"); });
-    world = next; leaving = was;
-  }
-  look = id;
-  if (keep) store.set("look", id);
-  detail.choose(chosen(id), store.get(`autoLevel-${id}`, 1));
-  world.setDetail(detail.level);
+// The night sky, with an aurora that's played to. Where it can't be drawn there's a picture of it, which keeps still.
+let world = null, { mood, settings } = settingsFrom(store.get("background", null));
+const keepBackground = () => store.set("background", toKeep(mood, settings));
+function startWorld() {
+  const canvas = h("canvas"); $("world").append(canvas);
+  try { world = new Aurora(canvas, { reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches }); }
+  catch (err) { canvas.remove(); return failed(err); }
+  world.settings = settings; world.now = { ...settings };
+  canvas.addEventListener("webglcontextlost", () => { if (world) detail.less("the graphics card"); });
+  detail.choose(store.get("detail-aurora", "auto"), store.get("autoLevel-aurora", 1)); world.setDetail(detail.level);
 }
-// Back to the painting if it was one of the heavier looks that wouldn't start.
-function failed(err, id) {
-  console.error(err);
-  if (id !== "painted") {
-    if (world?.look === id) { drop(world); world = leaving; leaving = null; look = world?.look ?? null; }
-    store.set("look", "painted");
-    if (!world) setLook("painted");
-    showLooks();
-    return say(`This computer can't draw the ${id === "photo" ? "photograph" : "aurora"}, so it's the painting for now.`, 6000);
-  }
-  drop(world); world = null;
-  $("lead").textContent = "This browser can't draw the scene (it needs WebGL 2), but you can still play and keep ideas.";
+function failed(err) {
+  console.error(err); const was = world; world = null;
+  if (was) { was.end(); was.canvas.remove(); }
+  $("world").classList.add("still"); if (panel === "world" || panel === "setup") show(panel);
 }
-// The new picture comes up once it's ready; then the old one goes.
-function handOver() {
-  if (!world?.ready || world.canvas.classList.contains("up")) return;
-  world.canvas.classList.add("up");
-  const old = leaving;
-  if (old) setTimeout(() => { if (leaving === old) { leaving = null; drop(old); } }, 1700);
-}
+// It comes up once it's ready.
+const comeUp = () => { if (world.ready) world.canvas.classList.add("up"); };
 
 function visit(b, at, source = 0) {   // a MIDI message, as the world and its weather feel it
   stir();
   const st = b[0] & 0xf0, key = (source << 12) | ((b[0] & 15) << 7) | b[1];
-  if (st === 0x90 && b[2] > 0) { for (const w of [world, leaving]) w?.note(b[1], b[2], at, key); feel.note(b[1], b[2]); }
-  else if (st === 0x80 || st === 0x90) { for (const w of [world, leaving]) w?.release(key); feel.off(b[1]); }
-  else if (st === 0xb0 && b[1] === 64) for (const w of [world, leaving]) w?.setPedal(b[2] >= 40);
+  if (st === 0x90 && b[2] > 0) { world?.note(b[1], b[2], at, key); feel.note(b[1], b[2]); }
+  else if (st === 0x80 || st === 0x90) { world?.release(key); feel.off(b[1]); }
+  else if (st === 0xb0 && b[1] === 64) world?.setPedal(b[2] >= 40);
 }
 
 // ---- playing ----------------------------------------------------------------
@@ -159,7 +127,7 @@ const ideas = new Ideas({
   engine, click, say,
   changed: () => { work.update(); recent.update(); menu.update(); },
   playNote: (b) => visit(b, undefined, 1),
-  stopNotes: () => { if (world) { for (const w of [world, leaving]) if (w) { for (const r of w.ripples) if (r.key >> 12 === 1) r.held = false; w.setPedal(false); } } feel.held.clear(); },
+  stopNotes: () => { if (world) { for (const r of world.ripples) if (r.key >> 12 === 1) r.held = false; world.setPedal(false); } feel.held.clear(); },
 });
 
 const pieces = new Pieces({ engine, click, ideas, say, playNote: (b) => visit(b, undefined, 1), stopNotes: ideas.stopNotes, changed: () => { work.update(); menu.update(); } });
@@ -191,7 +159,7 @@ tracker.over = () => (pieces.playing ? { play: pieces.playing } : null);
 // ---- opening things -----------------------------------------------------------
 async function openAll(files) {
   if (!files.length) return;
-  if (!open) return say("Choose a mood first, then drop it again.");
+  if (!open) return say("Click to begin first, then drop it again.");
   const p = engine.info.presets.find((x) => x.id === store.get("sound", "init")) || engine.info.presets[0], got = await ideas.open(files, { sound: { name: soundName(p), patch: p.patch } }); if (!got) return;
   show(null); body.classList.remove("playing");
   for (const x of got.pieces) { pieces.history.settle(x); pieces.add(x); pieces.store(x); }
@@ -236,22 +204,16 @@ const SHORTCUTS = [["Space", "In a project: play, or stop. Otherwise: hear what 
   ["On tracks", "← → move the chosen idea a beat (Shift: a bar), ↑ ↓ to another track. Shift ↑ ↓ transposes it. Dragged with Alt, it's a copy. Delete or Backspace removes it"], ["In Ideas", "↑ ↓ hear the next idea, Delete removes it, Shift or Ctrl chooses several"]];
 const PANELS = {
   world: () => {
-    const s = world?.settings || { ...MOODS[mood] };
-    const sky = LOOKS[look]?.night, day = (v) => sky ? (v < 0.2 ? "Dusk" : v < 0.5 ? "Nightfall" : v < 0.8 ? "Night" : "Deep night") : (v < 0.2 ? "Morning" : v < 0.5 ? "Gold" : v < 0.8 ? "Dusk" : "Night");
+    if (!world) return [h("h2", {}, "Background"), h("p", {}, "This computer can't draw the moving sky (it needs WebGL 2), so this is a picture of it. Everything else works as it should.")];
+    const s = settings, set = (k) => (v) => { s[k] = v; keepBackground(); };
     return [h("h2", {}, "Background"),
-      h("div", { className: "levels", role: "group", "aria-label": "Look" }, Object.entries(LOOKS).map(([id, l]) => h("button", { type: "button", "aria-pressed": String(id === look), onclick: () => { setLook(id); show("world"); } }, l.name))),
-      h("h3", {}, "Mood"),
-      h("div", { className: "choices" }, Object.entries(MOODS).map(([id, m]) => h("button", { type: "button", "aria-pressed": String(id === mood), onclick: () => { setMood(id); show("world"); } }, m.name))),
-      sky ? null : h("h3", {}, "Sun and moon"),
-      sky ? null : h("div", { className: "levels", role: "group", "aria-label": "Sun and moon" }, Object.entries(LIGHTS).map(([id, l]) => h("button", { type: "button", "aria-pressed": String(id === (s.light || "side")), onclick: () => { s.light = id; store.set("light", id); show("world"); } }, l.name))),
-      h("h3", {}, "Shape it"),
-      slider("Time of day", s.day, 0, 1, 0.01, day, (v) => { s.day = v; feel.played = 0; }),
-      slider("Cloud", s.cover, 0, 1, 0.01, pct, (v) => { s.cover = v; if (!sky) s.storm = Math.max(0, (v - 0.7) * 2.8); }),
-      slider("Wind", s.wind, 0, 1, 0.01, pct, (v) => { s.wind = v; }),
-      slider("Mist", s.mist, 0, 1, 0.01, pct, (v) => { s.mist = v; }),
+      h("div", { className: "choices" }, Object.entries(MOODS).map(([id, m]) => h("button", { type: "button", "aria-label": m.name, "aria-pressed": String(id === mood), onclick: () => { setMood(id); show("world"); } }, m.name, h("span", {}, m.about)))),
+      slider("Time of night", s.day, 0, 1, 0.01, (v) => (v < 0.2 ? "Dusk" : v < 0.5 ? "Nightfall" : v < 0.8 ? "Night" : "Deep night"), (v) => { set("day")(v); feel.played = 0; }),
+      slider("Cloud", s.cover, 0, 1, 0.01, pct, set("cover")), slider("Wind", s.wind, 0, 1, 0.01, pct, set("wind")), slider("Mist", s.mist, 0, 1, 0.01, pct, set("mist")),
       slider("Response", feel.response, 0, 2, 0.05, (v) => (v < 0.2 ? "Faint" : v < 0.75 ? "Gentle" : v < 1.3 ? "Natural" : v < 1.75 ? "Lively" : "Wild"), (v) => { feel.response = v; store.set("response", v); demo(); }),
-      h("p", {}, sky ? "How strongly the sky answers your playing: the light each note puts in the curtains, and how fast they move. Move it to see." : "How strongly the lake answers your playing: the wind, the clouds and the turning stars, which all quicken with the notes. Move it to see."),
-      h("label", { className: "setting" }, h("span", {}, "The day passes as you play"), h("input", { type: "checkbox", checked: !s.hold, onchange: (e) => { s.hold = !e.target.checked; } }))];
+      h("p", {}, "How strongly the sky answers your playing: the light each note puts in the curtains, and how fast they move. Move it to see."),
+      h("label", { className: "setting" }, h("span", {}, "The night passes as you play"), h("input", { type: "checkbox", checked: !s.hold, onchange: (e) => { s.hold = !e.target.checked; keepBackground(); } })),
+      h("div", { className: "setting" }, h("span", {}, "It opens as you leave it"), h("button", { type: "button", className: "small", onclick: () => { s.hold = false; feel.response = 1; store.set("response", 1); setMood(FIRST); show("world"); } }, "Back to Still"))];
   },
   sound: () => {
     const own = !!work.piece, id = store.get("sound", "init"), all = engine.info?.presets || [], pick = (p) => h("button", { type: "button", "aria-pressed": String(p.id === id), onclick: () => { setSound(p); show("sound"); } }, soundName(p));
@@ -281,9 +243,9 @@ const PANELS = {
       h("h3", {}, "Phrases"),
       slider("Pause", tracker.pause, 0.6, 6, 0.1, (v) => `${v.toFixed(1)} s`, (v) => { tracker.pause = v; store.set("pause", v); }),
       h("p", {}, "How long you stop before an idea ends, while you're playing outside a project. Longer suits slow playing."),
-      h("h3", {}, "Picture"),
-      h("div", { className: "levels", role: "group", "aria-label": "Detail" }, ["auto", ...LEVELS].map((l) => h("button", { type: "button", "aria-pressed": String(detail.choice === l), onclick: () => { store.set(`detail-${look}`, l); detail.choose(l, store.get(`autoLevel-${look}`, 1)); show("setup"); } }, l[0].toUpperCase() + l.slice(1)))),
-      h("p", {}, detail.choice === "auto" ? `Auto paints as richly as this computer can without troubling the sound. Now: ${LEVELS[detail.level]}.` : "This stays as you set it. If the picture stutters or the sound crackles, choose a lower one, or Auto."),
+      ...(world ? [h("h3", {}, "Picture"),
+      h("div", { className: "levels", role: "group", "aria-label": "Detail" }, ["auto", ...LEVELS].map((l) => h("button", { type: "button", "aria-pressed": String(detail.choice === l), onclick: () => { store.set("detail-aurora", l); detail.choose(l, store.get("autoLevel-aurora", 1)); show("setup"); } }, l[0].toUpperCase() + l.slice(1)))),
+      h("p", {}, detail.choice === "auto" ? `Auto paints as richly as this computer can without troubling the sound. Now: ${LEVELS[detail.level]}.` : "This stays as you set it. If the picture stutters or the sound crackles, choose a lower one, or Auto.")] : []),
       h("h3", {}, "When you're away"),
       h("div", { className: "levels", role: "group", "aria-label": "Sleep after" }, [[2, "2 min"], [5, "5 min"], [15, "15 min"], [0, "Never"]].map(([m, name]) => h("button", { type: "button", "aria-pressed": String(sleep.after === m * 60), onclick: () => { sleep.after = m * 60; store.set("sleep", m); show("setup"); } }, name))),
       h("p", {}, "The scene goes dark and stops, to rest the computer. A note, a key or the mouse brings it back, and that first note is heard and kept like any other."),
@@ -368,7 +330,7 @@ addEventListener("keydown", (e) => {
 });
 for (const t of ["pointermove", "pointerdown"]) addEventListener(t, (e) => { if (e.pointerType === "mouse" && (e.movementX || e.movementY || t === "pointerdown") && !input.touches.size) body.classList.remove("playing"); });
 
-function setMood(id) { mood = id; store.set("mood", id); world?.setMood(id); feel.played = 0; }
+function setMood(id) { mood = id; Object.assign(settings, MOODS[id]); keepBackground(); feel.played = 0; }
 function setSound(p) {
   // With a track armed it's the track's: an empty one takes it, and one that has something on it keeps its own.
   const part = work.piece?.parts.find((x) => x.id === work.armed);
@@ -380,12 +342,10 @@ function setSound(p) {
 }
 
 // ---- coming in --------------------------------------------------------------
-for (const [id, m] of Object.entries(MOODS)) {
-  const b = h("button", { type: "button", className: "mood", onclick: () => enter(id), onpointerenter: () => { if (!open) world?.setMood(id); }, onfocus: () => { if (!open) world?.setMood(id); } }, h("b", {}, m.name), h("span", {}, m.about));
-  b.mood = m;
-  $("moods").append(b);
-}
-const showLooks = () => { for (const b of $("moods").children) b.lastChild.textContent = LOOKS[look]?.night ? b.mood.night : b.mood.about; $("looks").replaceChildren(...Object.entries(LOOKS).map(([id, l]) => h("button", { type: "button", "aria-pressed": String(id === look), onclick: () => { setLook(id); showLooks(); } }, l.name))); };
+// A browser allows no sound until there's been a click or a key, and a MIDI keyboard's don't count. Nor do Esc, Tab and the like.
+if (matchMedia("(pointer: coarse)").matches) $("lead").textContent = "Tap to begin";
+$("begin").addEventListener("click", () => enter());
+addEventListener("keydown", (e) => { if (!open && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && (e.key.length === 1 || e.key === "Enter" || e.key.startsWith("Arrow"))) { e.preventDefault(); enter(); } });
 
 engine.volume = store.get("volume", 0.9);
 engine.onError = (m) => say(m, 9000);
@@ -393,12 +353,11 @@ const loaded = engine.load((p) => { $("load").textContent = `Bringing in the pia
 loaded.catch((err) => { console.error(err); $("load").textContent = "The piano couldn't be loaded. Check the connection and reload the page."; });
 
 let entering = false;
-async function enter(id) {
-  setMood(id);
-  for (const [i, b] of [...$("moods").children].entries()) b.setAttribute("aria-pressed", String(Object.keys(MOODS)[i] === id));
+async function enter() {
+  if (open) return;
   engine.wake();   // inside the click, while the piano may still be on its way
   if (entering) return;
-  entering = true;
+  entering = true; $("welcome").classList.add("going");
   try {
     await loaded;
     const p = engine.info.presets.find((x) => x.id === store.get("sound", "init")) || engine.info.presets[0];
@@ -408,9 +367,9 @@ async function enter(id) {
     open = true;
     $("welcome").classList.add("gone"); $("controls").hidden = false; document.activeElement?.blur();
     if (click.starts === "now") ideas.setClicking(false);   // it never begins by itself
-    home(); say("Play. What you play is kept as you go", 5000);
+    home(); say("Play a MIDI keyboard, or the A–K keys", 6000);
     input.connect();
-  } catch (err) { console.error(err); entering = false; $("load").textContent = `The piano couldn't start. ${err.message}`; }
+  } catch (err) { console.error(err); entering = false; $("welcome").classList.remove("going"); $("load").textContent = `The piano couldn't start. ${err.message}`; }
 }
 
 // ---- time passing ------------------------------------------------------------
@@ -430,12 +389,10 @@ let holding;
 detail = new Detail((level) => {
   world?.setDetail(level);
   clearTimeout(holding);
-  if (chosen(look) === "auto") { const key = `autoLevel-${look}`; holding = setTimeout(() => store.set(key, level), level > store.get(key, 1) ? 12000 : 0); }
+  if (detail?.choice === "auto") { const key = "autoLevel-aurora"; holding = setTimeout(() => store.set(key, level), level > store.get(key, 1) ? 12000 : 0); }
   if (panel === "setup") show("setup");
 }, { choice: "auto", start: 1 });
-setLook(LOOKS[store.get("look", "photo")] ? store.get("look", "photo") : "photo", { keep: false });
-if (world) { world.settings.light = store.get("light", "side"); world.setMood(mood); Object.assign(world.now, MOODS[mood]); }
-showLooks();
+startWorld();
 engine.onDropout = (s) => { console.info(`The sound dropped out for ${(s * 1000).toFixed(0)} ms`); detail.dropout(); };
 function frame(t) {
   // Asleep and still: paint nothing. The canvas keeps its last picture.
@@ -450,13 +407,12 @@ function frame(t) {
   feel.step(dt);
   if (!world) return;
   try {
-    for (const w of [leaving, world]) if (w) { w.step(dt, feel); w.draw(); }
-    handOver();
-  } catch (err) { return failed(err, look); }
-  if (gaps.length === 40 && world.ready && !leaving && !world.jobs?.length) detail.frame(raw, gaps[20] * every, world.takeGpu());
+    world.step(dt, feel); world.draw(); comeUp();
+  } catch (err) { return failed(err); }
+  if (gaps.length === 40 && world.ready && !world.jobs?.length) detail.frame(raw, gaps[20] * every, world.takeGpu());
 }
 requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { detail.frames = detail.late = detail.calm = 0; });
 
 // For the browser test, and for poking at from the console.
-window.flowstation = { menu, engine, tracker, ideas, pieces, work, recent, begin, get world() { return world; }, setLook, feel, input, click, openAll, detail, sleep, get painting() { return painting; }, play, press, openLooped, scratch, enter };
+window.flowstation = { menu, engine, tracker, ideas, pieces, work, recent, begin, get world() { return world; }, feel, input, click, openAll, detail, sleep, get painting() { return painting; }, play, press, openLooped, scratch, enter };

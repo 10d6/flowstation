@@ -22,8 +22,7 @@ chords or the timeline, and keep it true: when something's built or changed, mov
    ends; the notes around it stay. Changes are settings beside the notes. Scratch is only
    cleared by hand.
 4. **Motion is the quality bar**, more than detail. Nothing jumps: values ease
-   (feel.js), things have weight (springs in lake.js), strokes are fixed to what
-   they paint. A note shows on the next frame.
+   (feel.js), light spreads and lingers. A note shows on the next frame.
 5. **Sound comes first.** Nothing the page does may disturb the audio thread.
    Thirty steady frames a second are enough for the owner; richness comes before sixty.
    On Auto the scene drops detail by itself when frames are slow or the sound
@@ -71,7 +70,7 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 
 **The metronome and tempo**
 
-- There's one metronome with one switch. In a project it goes only with the tracks (and the count-in); Play works with nothing on them (`open` in projects.js), until it's stopped. Outside one it goes by itself (`keepTime` in workspace.js): from the first note, which is beat one, or right away. On and silent has to say why (`timing`).
+- There's one metronome with one switch. In a project it goes only with the tracks (and the count-in); Play works with nothing on them (`open` in pieces.js), until it's stopped. Outside one it goes by itself (`keepTime` in workspace.js): from the first note, which is beat one, or right away. On and silent has to say why (`timing`).
 - Its accent is beat one. What's played to it keeps its bar (`onBar`: the first beat given begins one), and a first note a little early still belongs to the bar it was meant for.
 - It can find its tempo by listening (`listen.js`): silent until it's sure, since a wrong start is worse than a late one. It only has the past to go by; `tempo.js` reads a whole idea afterwards. Tune one without the other.
   Following (`readings.js`) weighs many readings of the notes. Judge changes on uneven, amateur playing and on ritards, not only on even tunes: what suits a machine's timing does worst for a person's.
@@ -85,19 +84,21 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 
 **The code**
 
-- These have no page code, and have tests: `phrases.js`, `loop.js`, `timeline.js`, `chords.js`, `copying.js`, `change.js`, `scratch.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js` and `feel.js`.
+- These have no page code, and have tests: `phrases.js`, `loop.js`, `timeline.js`, `chords.js`, `copying.js`, `change.js`, `scratch.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js`, `feel.js`, `recents.js` and `world/moods.js`.
 - The instrument is used as built: worklet and wasi.js come from the piano's own pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 
 **The scene**
 
-- Controls are the same in every world. Scenery is never something to click; it may react (`kept`). No counts or badges on the menu.
+- Scenery is never something to click; it may react (`kept`). No counts or badges on the menu.
 - **The menu** (`menu.js`) is one button; files, settings and About go under it, not in the window. What was used last is kept with the settings (`recents.js`), never written into a project.
   Esc puts things away but never leaves a project: a full-screen browser uses it too.
 - Anything from somebody else (recordings, data, code) is credited in `credits.js` and README.md, in the words its licence asks for.
-- A world gets `note`, `release`, `setPedal`, `kept` and a `Feel`. It knows nothing of sound or phrases, so a new world touches only `web/js/world/`.
-  It's also `step`, `draw`, `setDetail`, `takeGpu`, `ready` and `end`. `main.js` fades from one to the next once it's `ready`, playing to both. Slow setting-up goes in `jobs`, a piece a frame. (`reach`, how far up its view a click plays, waits with `input.water`.)
-- New scenery goes in at every level of detail (`LEVELS` in lake.js and photo.js), and should answer the playing somehow: weather, wind, the turning sky. Notes don't touch the water unless it's raining (the owner's choice).
-- The night sky's stars and how they turn are shared (`night.js`). `noise.js` has the same noise in JavaScript and GLSL. Change both or neither.
+- There's one world, the aurora; the owner had the painted lake and the photograph taken out (1 January 2027). It gets `note`, `release`, `setPedal`, `kept` and a `Feel`. It knows nothing of sound or phrases, and nothing outside `web/js/world/` knows how it's drawn.
+  It's also `step`, `draw`, `setDetail`, `takeGpu`, `ready` and `end`. `main.js` fades it in once it's `ready`. Slow setting-up goes in `jobs`, a piece a frame. (`reach`, how far up its view a click plays, waits with `input.water`.)
+- If it can't be drawn, `failed` puts `still.jpg` there and `world` is null, for good: nothing may take it for granted. If the sky's look at Still changes, make the picture again.
+- New scenery goes in at every level of detail (`LEVELS` in aurora.js), and should answer the playing somehow: weather, wind, the turning sky.
+- Background is kept as `background` (`moods.js`). The `look`, `mood` and `light` settings are from before, and the live page may still read them: leave them be.
+- The first page waits for a click or a key, since no browser allows sound before one. Nothing else goes there.
 
 ## Checking
 
