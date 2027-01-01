@@ -25,12 +25,12 @@ export class Pieces {
     this.parts = new Map();   // part → its volume
     this.loaded = loadPieces().then((l) => { for (const p of l) { ready(p); this.history.settle(p); } this.list = [...this.list, ...l]; this.changed(); }).catch((err) => { console.error(err); this.lost(); });
   }
-  lost() { this.say("This browser isn't storing pieces. Save the ones you want before you close the page.", 8000); }
+  lost() { this.say("This browser isn't storing projects. Save the ones you want before you close the page.", 8000); }
   has(piece) { return this.list.includes(piece); }
 
   // ---- keeping them ----------------------------------------------------------
   // An empty one that nothing was put in is used again.
-  fresh(name) { if (!name && this.blank && !this.has(this.blank) && !this.blank.placed.length && !this.blank.aside.length && !this.blank.chords.length) return this.blank; if (!name) { const p = this.blank = newPiece(`Piece ${store.get("pieceCount", 0) + 1}`, this.click.bpm, this.click.meter); this.history.settle(p); return p; } const p = newPiece(name, this.click.bpm, this.click.meter); this.history.settle(p); return p; }
+  fresh(name) { if (!name && this.blank && !this.has(this.blank) && !this.blank.placed.length && !this.blank.aside.length && !this.blank.chords.length) return this.blank; if (!name) { const p = this.blank = newPiece(`Project ${store.get("pieceCount", 0) + 1}`, this.click.bpm, this.click.meter); this.history.settle(p); return p; } const p = newPiece(name, this.click.bpm, this.click.meter); this.history.settle(p); return p; }
   // It's kept from the first thing that's in it.
   add(piece) {
     if (this.has(piece)) return;
@@ -51,7 +51,7 @@ export class Pieces {
   remove(piece) {
     const at = this.list.indexOf(piece); if (at < 0) return;
     const drop = () => { this.list = this.list.filter((p) => p !== piece); dropPiece(piece.id).catch(console.error); this.changed(); };
-    drop(); this.history.push({ what: `letting go of ${piece.name}`, back: () => { this.list.splice(Math.min(at, this.list.length), 0, piece); this.store(piece); }, again: drop });
+    drop(); this.history.push({ what: `deleting ${piece.name}`, back: () => { this.list.splice(Math.min(at, this.list.length), 0, piece); this.store(piece); }, again: drop });
   }
   open(piece) { if (this.work === piece) return; this.close(); this.work = piece; this.renew(); }
   close() { this.stop(); this.quiet(); this.work = null; this.plan = null; this.clips.clear(); for (const g of this.parts.values()) g.disconnect(); this.parts.clear(); }

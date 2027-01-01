@@ -360,7 +360,7 @@ export const fileOf = (piece) => ({ flowstation: 2, ...piece });
 const good = (i) => i && Number.isFinite(i.at) && Array.isArray(i.versions) && i.versions.length > 0 && i.versions.every((v) => Array.isArray(v.events) && Number.isFinite(v.from) && Number.isFinite(v.to));
 export const isTimeline = (p) => !!p && p.timeline >= 1 && Array.isArray(p.placed) && Array.isArray(p.parts);
 export function opened(p) {
-  const { flowstation, ...rest } = p, piece = { ...newPiece(p.name || "Piece", p.bpm > 0 ? p.bpm : 90, p.meter || 4), steady: false, ...rest };
+  const { flowstation, ...rest } = p, piece = { ...newPiece(p.name || "Project", p.bpm > 0 ? p.bpm : 90, p.meter || 4), steady: false, ...rest };
   piece.placed = piece.placed.filter(good); piece.aside = (Array.isArray(p.aside) ? p.aside : []).filter(good);
   for (const i of piece.placed) if (!piece.parts.some((x) => x.id === i.part)) piece.parts.push({ id: i.part ??= newId("t"), volume: 0.8 });
   if (!(piece.conductor?.mine?.length && piece.conductor.even?.length && piece.conductor.bpm > 0)) piece.conductor = null;

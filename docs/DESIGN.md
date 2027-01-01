@@ -1,7 +1,7 @@
 # Developing ideas: the design
 
 flowStation began as a place to **find** ideas. This is the design for making it a place to
-**develop** them too: from one phrase you like to a longer, fuller piece worth taking elsewhere.
+**develop** them too: from one phrase you like to a longer, fuller project worth taking elsewhere.
 
 README.md describes the app as it is, for someone using it. This says what was decided and why, and what comes
 next. It's meant to be enough for someone new to design and build from.
@@ -12,15 +12,15 @@ How to read it:
 - **Next** and **Later** are decided by the owner but not built, unless a point says *Proposed*: a default suggested while designing, to be tested.
 - How it got here is [at the end](#how-it-got-here), and so are the [owner's answers](#answered).
 
-**Where it stands** (30 December 2026)
+**Where it stands** (1 January 2027)
 
 | | |
 |---|---|
-| Built | [Two ways of being there](#two-ways-of-being-there) · [Tracks](#tracks) · [Recording](#recording) · [Ideas](#ideas) · [Time](#time) · [Key](#key) · [Chords](#chords) · [Copying](#copying) · [Changing an idea](#changing-an-idea): transpose, octave, snap to chords |
-| Next, in order | [Playing a chord to choose it](#playing-a-chord-to-choose-it) · [More changes](#more-changes) · [Versions](#versions) · [Names for stretches of bars](#names-for-stretches-of-bars) |
+| Built | [The menu](#the-menu) · [Two ways of being there](#two-ways-of-being-there) · [Tracks](#tracks) · [Recording](#recording) · [Ideas](#ideas) · [Time](#time) · [Key](#key) · [Chords](#chords) · [Copying](#copying) · [Changing an idea](#changing-an-idea): transpose, octave, snap to chords |
+| Next, in order | [The new layout](#the-new-layout), then [Playing a chord to choose it](#playing-a-chord-to-choose-it) · [More changes](#more-changes) · [Versions](#versions) · [Names for stretches of bars](#names-for-stretches-of-bars) |
 | Later, or not here | [Not now](#not-now) |
 
-![A piece: the chord lane and its map above the tracks](design/piece.jpg)
+![A project: the chord lane and its map above the tracks](design/piece.jpg)
 
 ## Purpose
 
@@ -28,15 +28,15 @@ Making music has at least three phases:
 
 | Phase | What happens | Where |
 |---|---|---|
-| **Generating** | Playing until something is worth keeping | flowStation, outside a piece |
-| **Developing** | Trying harmonies, variations and structure; listening, comparing, revising | flowStation, in a piece |
+| **Generating** | Playing until something is worth keeping | flowStation, outside a project |
+| **Developing** | Trying harmonies, variations and structure; listening, comparing, revising | flowStation, in a project |
 | **Polishing** | Mixing, automation, detailed editing | Another DAW, from an export |
 
 Most tools are strongest at polishing, and pull people towards it too early. flowStation is where you
 **decide**, before the DAW where you produce. Developing has to be as engaging as playing: the person works
 directly on what matters at that stage, makes variations quickly, and can organize and hear them painlessly.
 
-**The way through** is to start a piece from an idea you like, on track 1, and develop it from there.
+**The way through** is to start a project from an idea you like, on track 1, and develop it from there.
 
 ### Who it's for
 
@@ -63,11 +63,11 @@ compares two choruses after the same verse. The composer copies a theme, makes o
    it's been touched. Genre, key and fit put choices in order; they never hide them for good.
 3. **Hearing is the test.** Any choice can be heard with the idea at once, in context, and compared with another.
 4. **Nothing is chosen for you.** Chords aren't added and melodies aren't changed unless asked for.
-5. **Deciding can wait.** Gaps in the chord lane, an unset key and an unnamed piece are all fine.
+5. **Deciding can wait.** Gaps in the chord lane, an unset key and an unnamed project are all fine.
 6. **What was played is never rewritten.** Every change is a setting kept beside the notes, and *As played* takes them off.
    (Merging two ideas is the exception: they're written as they were heard. Undo parts them.)
 7. **Work horizontally.** A few parts at most, and looping is for a purpose, such as comparing, rather than for piling up layers.
-8. **Playing still comes first.** Outside a piece, playing puts the interface away. In one, the tracks stay.
+8. **Playing still comes first.** Outside a project, playing puts the interface away. In one, the tracks stay.
 9. **Familiar unless there's a reason.** Someone who has used any other music software should know what the tracks, the tempo and the bars do without being told.
    Anything unusual has to be worth learning. Keeping everything that's played is; it's where the app is different on purpose.
 10. **Nothing moves by itself.** What's been put somewhere (the playhead, the outline for the next chord, an idea) stays until it's moved, or until something the person did plainly moves it on.
@@ -77,25 +77,34 @@ compares two choruses after the same verse. The composer copies a theme, makes o
 | Word | Meaning |
 |---|---|
 | **Idea** | A stretch of playing, bounded by pauses, or by Record and Stop. It stays one object wherever it's put |
-| **Ideas**, or scratch | Everything that's been played outside a piece. *Ideas* in the app, scratch in the code |
-| **Session** | A stretch of playing in scratch, from opening the app or closing a piece |
-| **Piece** | What's on the four tracks and the chord lane |
-| **Track** | One of four rows in a piece, each a piano roll with one instrument |
+| **Ideas**, or scratch | Everything that's been played outside a project. *Ideas* in the app, scratch in the code |
+| **Session** | A stretch of playing in scratch, from opening the app or closing a project |
+| **Project** | What's on the four tracks and the chord lane. It was called a piece, and still is in the code and in files |
+| **Track** | One of four rows in a project, each a piano roll with one instrument |
 | **Copy** | An idea, a chord or some bars placed somewhere else. Independent of what it's from |
 | **Change** | What's been asked of an idea's notes: transposed, snapped to the chords. A setting beside them |
 | **Version** | An alternative to an idea, in the same place. One is heard at a time |
 
 # Built
 
+## The menu
+
+One button at the top left, and nothing else up there. Under it: **Files**, **Background**, **Sound** (until the new layout gives each of its settings a place), **Setup** and **About**.
+
+- **Files**: Open, New project, New idea, Save, Export, and the last ten projects, by when they were last opened, closed or saved.
+- **New idea** is how a project is put away. There's no button for it in the window, and Esc doesn't do it: in a full-screen browser that leaves full screen.
+- **Open** lists every project, where they're also deleted, the looped ones from before, and opens files from the computer.
+- **About** has the credits and licences.
+
 ## Two ways of being there
 
 - **Playing** is how the app opens. There are no tracks. Everything is kept, and the last three ideas are in the corner, small. They fade while playing.
-- **A piece** is four tracks. Only what's recorded is kept. **Done** closes it and goes back to playing.
+- **A project** is four tracks. Only what's recorded is kept. **New idea**, in the menu, puts it away and goes back to playing.
 
-A piece is started from an idea, which goes on track 1, or blank, with the first track chosen, armed, and on the piano that was being played.
+A project is started from an idea, which goes on track 1, or blank, with the first track chosen, armed, and on the piano that was being played.
 It saves itself from the first thing that's put in it, and names itself; renaming is easy and never asked for.
 
-The window, from top to bottom: the piece's name, tempo and key; the bar numbers; the chord lane, with its map under it when that's open; four tracks; and what can be done with whatever's chosen.
+The window, from top to bottom: the project's name, tempo and key; the bar numbers; the chord lane, with its map under it when that's open; four tracks; and what can be done with whatever's chosen.
 Tracks are made taller together, by one slider. One with nothing on it is only a line.
 
 ## Tracks
@@ -116,7 +125,7 @@ Four, each a horizontal piano roll with its own range of notes.
 ## Recording
 
 - **Arm a track, press Record.** One track at a time. The armed track's instrument is what's heard while playing.
-- A bar is counted in, which can be turned off. On an empty piece with the metronome off there's none: it begins at once, in the player's own time.
+- A bar is counted in, which can be turned off. On an empty project with the metronome off there's none: it begins at once, in the player's own time.
 - **Playing and recording begin at bar 1, or at the start of the loop**, unless the playhead's been put somewhere by clicking the bar numbers. It goes back there when it stops, so it always shows where the next will begin. Home, the loop and pasting put it back to the beginning.
 - The metronome goes only with the tracks, when they play or are recorded to.
 - From Record to Stop is one idea, whatever pauses are in it.
@@ -125,11 +134,11 @@ Four, each a horizontal piano roll with its own range of notes.
 
 ## Ideas
 
-Everything that's played outside a piece lands here by itself. It's the part of the app people won't have met before, so it gets the most care: it should be obvious
+Everything that's played outside a project lands here by itself. It's the part of the app people won't have met before, so it gets the most care: it should be obvious
 what's in it, quick to hear and quick to tidy.
 
-- **It's always recording** while no piece is open. Pauses make the boundaries between ideas. There's no Keep: it's there already.
-- **It's a list by session**, newest first, headed by date and time: **Dec 28, 3:41pm**. In a piece it's put away, behind a button, and opens down the right. Sessions since the app was opened are open; earlier ones are closed up.
+- **It's always recording** while no project is open. Pauses make the boundaries between ideas. There's no Keep: it's there already.
+- **It's a list by session**, newest first, headed by date and time: **Dec 28, 3:41pm**. In a project it's put away, behind a button, and opens down the right. Sessions since the app was opened are open; earlier ones are closed up.
 - **Names** are the instrument and when it began: **Yamaha C5 12/28 3:45pm**, with a number if there are two. It can be renamed. In a file's name it's `Yamaha C5 12-28 3.45pm`.
 - **Hear it**: click it. While it sounds, a button on it shows that, and stops it. The arrow keys go to the next, so a session can be gone through quickly.
 - **Put it on a track**: drag it there, or use the button under it, which says where: the chosen track, or the first empty one, at the playhead. If something's there already, the first empty track; if none is, it asks. That button never covers anything.
@@ -142,17 +151,17 @@ what's in it, quick to hear and quick to tidy.
 - **One steady tempo, or a track that conducts.** The first idea with a clear beat sets it, and a number can be typed instead. If its beat isn't clear, the metronome's tempo is used, and the app says so.
 - Every idea lines up with it beat for beat, and keeps how it leans between beats. One plainly read at half or twice the speed is counted again; both are easily changed.
 - **Any track can conduct.** The tempo then bends as everything on it was played, and the other tracks go with it, beat for beat. There's only ever one: making another the conductor takes over. Between two ideas on it, and after the last, the beat is even.
-- An idea that starts a piece conducts only if it was played to a metronome that followed (*Follow me*). Any other is steady until it's asked to conduct.
+- An idea that starts a project conducts only if it was played to a metronome that followed (*Follow me*). Any other is steady until it's asked to conduct.
 - What's recorded on the conducting track goes on setting the tempo when there was nothing to keep to: the metronome off, and nothing else sounding there. Played along to other tracks, it was played to their beat.
-- **A piece begins at bar 1.** Something put before bar 1 becomes bar 1, and everything else, chords and loop included, moves along by whole bars. So there's always room to drag to the left of it.
+- **A project begins at bar 1.** Something put before bar 1 becomes bar 1, and everything else, chords and loop included, moves along by whole bars. So there's always room to drag to the left of it.
 - Play goes through once. A loop is something you choose, for a stretch, along the bar numbers.
 
 ## Key
 
-One setting for the piece: a home note and a scale, or **Not decided**. It starts as a guess, marked with a question mark, with what else it could be.
+One setting for the project: a home note and a scale, or **Not decided**. It starts as a guess, marked with a question mark, with what else it could be.
 
 - **Setting the key never changes a note.** It changes what's lit, how chords are named and offered, and what "in the key" means for what's asked next. To make a tune minor, there'll be *Change mode*.
-- **The guess is from the notes alone, over the whole piece.** Chords don't count, or placing one could change the key, and with it the map it came from. Only major and minor are guessed; any of twelve scales can be chosen.
+- **The guess is from the notes alone, over the whole project.** Chords don't count, or placing one could change the key, and with it the map it came from. Only major and minor are guessed; any of twelve scales can be chosen.
 
 ## Chords
 
@@ -164,7 +173,7 @@ Chords and nothing else. It's empty to begin with, and doesn't record.
 - Drag its middle to move it and its edges to change its length. One put over another trims it, or covers it. By keyboard: arrows, and Delete.
 - It shows the chord's name and Roman numeral. With no key there's no numeral. Numerals are upper case for a major third and lower for a minor one, with ° for diminished, written against the scale in minor keys (III, VI, VII) and with flats in major ones (♭III, ♭VI, ♭VII).
 - **Its notes are struck together and held**, the root low and the rest close together round middle C, on a Yamaha C5 unless another's chosen. A sound's arpeggiator is left off.
-- **How often it sounds** is one choice for the lane: held, every bar, every half bar or every quarter note. It's always struck where it starts, then on the piece's own bars and beats.
+- **How often it sounds** is one choice for the lane: held, every bar, every half bar or every quarter note. It's always struck where it starts, then on the project's own bars and beats.
 - Mute, solo, volume and instrument, as a track has.
 - **Its notes light up** in all four tracks, for as long as it lasts, and while the map is open the scale shows as lighter rows.
 
@@ -215,7 +224,7 @@ Chords are the scale's own notes stacked in thirds, so the 9th on iii is a ♭9.
 - **It keeps its place in the bar.** Something longer than half a bar follows by whole bars. An idea that's partly in the bars is copied as far as it is, and what's past its ends is still there.
 - **On top of something, ideas merge and chords replace**, as when they're dropped. A last note that only rings on isn't on top of what follows it.
 - **Copies never change when the original does**, nor the other way round. A copy keeps its changes, which can then be altered on their own. It remembers what it came from, for showing that, not for updating it.
-- It works from one piece to another.
+- It works from one project to another.
 
 ## Changing an idea
 
@@ -228,14 +237,28 @@ Done to the idea that's chosen, under **Change**. Each does one thing people can
 | **Snap to chords** | Notes that aren't in the chord above them move to the nearest that is |
 
 - With no key it's by semitones. A note outside the scale stays as far above the step below it.
-- **A change remembers the key it was made in**, so setting the piece's key later changes no note. While the key is only a guess, an idea goes on in the one it was first moved in, since moving it can change the guess.
+- **A change remembers the key it was made in**, so setting the project's key later changes no note. While the key is only a guess, an idea goes on in the one it was first moved in, since moving it can change the guess.
 - **Snap to chords** is *Off*, *Long notes* or *All notes*. Long means about a beat or more, so passing notes are left alone. **It stays on**: swap a chord and the melody follows. Notes
   with no chord are left as they are. Between two as near, it's the lower. A dashed outline shows where a moved note was, and the app says how many moved.
 - They're applied in this order, after quantizing: transpose, octave, snap. Snap comes last, or its notes wouldn't stay in the chord.
 
 # Next
 
-In this order, agreed with the owner on 30 December 2026. Each is a PR of its own against `main`, playable from its preview.
+In this order. The new layout was agreed on 1 January 2027, and comes first; the rest on 30 December 2026. Each is a PR of its own against `main`, playable from its preview.
+
+## The new layout
+
+[Mocked up](https://claude.ai/artifact/NYzvkStNcFsuJSpnqKJXPf) on the owner's private canvas. The menu was the first part; these follow, each on its own.
+
+1. **Only the aurora.** Painted and Photograph are deleted (the aurora uses some of the photograph's shaders). It opens on Aurora and Still, or as Background was last left, sliders too.
+   A still picture of it stands in where it can't be drawn. The first page is only *Click, or press any key, to begin*: browsers allow no sound before that, and a MIDI note doesn't count.
+2. **The two displays.** In a project the top row is its name, Play, Record, Metronome and its switch, BPM, key and the overall volume; Loop, Ideas, Height and zoom go along the bottom. Each track has a name, an instrument, arm, mute, solo, volume and conductor.
+   While playing, the ideas get the same kind of window: Metronome, BPM, volume and *Start blank project* on top, then a row for the *next idea*, whose instrument is the one being played, and the last three, each with play, name, instrument, *Add to new project* and ×.
+   *Show more* opens all of them, twenty to a page. **Sound** goes from the menu: finding the tempo and quantizing move under Metronome.
+   - **Choosing an instrument**: a large window in the middle of the screen: synths down the left, then the presets in their groups, and a search.
+   - **Names** leave the instrument out, since it can be changed: an idea is called by its date and time, and a track is *Track 3*, or after the idea that started it.
+3. **Save and Export for ideas**: the ones chosen, or else the latest, as WAV or MIDI.
+4. **More synths**: String Model, Concert Flute, French Horn and Reed Organ. Each is fetched the first time it's chosen, and brings its own credits. Notes outside an instrument's range are left for later.
 
 ## Playing a chord to choose it
 
@@ -263,7 +286,7 @@ It only ever offers. To settle, by testing on real playing:
 
 Mode and speed matter most, for hearing one theme in several moods.
 
-- **Change mode**: a note outside the old scale keeps its distance from the degree below it. *Proposed:* it acts on the idea alone; then offer to change the piece's key to match. Start with the seven-note scales, which line up degree for degree.
+- **Change mode**: a note outside the old scale keeps its distance from the degree below it. *Proposed:* it acts on the idea alone; then offer to change the project's key to match. Start with the seven-note scales, which line up degree for degree.
 - **Stretch** can make an idea run into what follows it. *Proposed:* let it overlap and show it, rather than moving other things.
 - *Proposed* order when several are on: quantize, reverse, stretch, change mode, flip, transpose, octave, snap.
 
@@ -277,14 +300,14 @@ A copy **placed somewhere new** is built. This is the other outcome: one **kept 
 - Each can have a name, or a word for how it feels.
 - Choosing one never deletes the others. The ones that aren't heard don't show.
 
-They already exist in the data (`versions`, `pick`), with arrows to go between them, for the takes of looped pieces from before. Build on that.
+They already exist in the data (`versions`, `pick`), with arrows to go between them, for the takes of looped projects from before. Build on that.
 
 ## Names for stretches of bars
 
 Smaller than the sections first planned, since copying bars does most of what those were for, and Fit zooms out.
 
 - Name a stretch along the bar numbers: Verse, Chorus, Hopeful. The name can be anything.
-- *Proposed:* they cover all tracks, don't overlap, and parts of a piece needn't be in one. Clicking a name chooses those bars, to loop or copy.
+- *Proposed:* they cover all tracks, don't overlap, and parts of a project needn't be in one. Clicking a name chooses those bars, to loop or copy.
 
 # Not now
 
@@ -294,7 +317,7 @@ Smaller than the sections first planned, since copying bars does most of what th
 2. *Refit it.* A 4/4 tune becomes 3/4, so every bar must lose a beat, or squeeze four into three. Each way gives a different tune, so the person would have to choose, probably bar by bar.
 3. *Change the feel.* 4/4 to 6/8: the beats stay but divide in three rather than two. This is the most mechanical, and close to what swing in `quantize.js` does.
 
-If it's taken up, start with 3. A piece that changes meter part-way also needs the timeline, the metronome and the MIDI to follow.
+If it's taken up, start with 3. A project that changes meter part-way also needs the timeline, the metronome and the MIDI to follow.
 
 **Suggesting what comes before or after.** Mocked up and set aside: help when stuck, but too easy a way out. See the first principle.
 
@@ -316,7 +339,7 @@ What to know before building the rest. CLAUDE.md has the rules for the code.
 - **Undo** covers a field only if it's in `FIELDS` (`history.js`). `piece.json` gains fields and never loses them.
 - **Storage is shared** by every preview and the live page. Never change what's in someone's databases from a preview.
 
-A piece, in short; `timeline.js`, `chords.js` and `change.js` say what each field means. Places are in beats from bar 1.
+A project, in short; `timeline.js`, `chords.js` and `change.js` say what each field means. Places are in beats from bar 1.
 
 ```
 name, created, saved, meter
@@ -336,8 +359,9 @@ aside       [ like placed ]                          only in older pieces: kept,
 
 - **27 December.** Designed, after a mockup on the owner's private [design canvas](https://claude.ai/artifact/PXT2QotnQ6zYNqZPSpPZfC), with up to four parts in one roll, bars before bar 1, a rhythm track, and the first idea conducting.
 - **28 December: fewer inventions.** After playing with the first two steps, the owner found it ignored too many conventions. It became four ordinary piano roll tracks and a chord track at one steady tempo, always beginning at bar 1. The rhythm track went.
-- **29 December: recording is asked for.** Always recording, inside a piece too, was too extreme: it kept forcing the app to assume what each recording was for. So playing and developing were kept apart. The looping window from before was taken out; looped pieces open on four tracks as a copy, takes as versions.
+- **29 December: recording is asked for.** Always recording, inside a project too, was too extreme: it kept forcing the app to assume what each recording was for. So playing and developing were kept apart. The looping window from before was taken out; looped projects open on four tracks as a copy, takes as versions.
 - **30 December.** Chords, copying and the first changes were built. The outline for the next chord stopped moving by itself, and playing begins at bar 1 or the loop.
+- **1 January 2027.** Pieces became projects, as in other DAWs, and the row of menus became one button.
 
 ## Answered
 
@@ -345,12 +369,12 @@ aside       [ like placed ]                          only in older pieces: kept,
 |---|---|
 | Does Keep stay? | No. Ideas are organized by session, and sessions by date |
 | Are old sessions cleared? | No, only by hand |
-| How does tempo work? | Steady, unless the idea that starts the piece was played to *Follow me*. Any track can be made the conductor, at any time, and it takes over from whichever did |
+| How does tempo work? | Steady, unless the idea that starts the project was played to *Follow me*. Any track can be made the conductor, at any time, and it takes over from whichever did |
 | Where does playing along go? | On the armed track, if it's recorded. Otherwise it isn't kept |
 | Does a track have one instrument? | Yes, the first idea sets it, and an idea from another goes by the track's and says so |
-| What if something goes before bar 1? | The bars are counted again, so the piece still begins at bar 1 |
+| What if something goes before bar 1? | The bars are counted again, so the project still begins at bar 1 |
 | Where do playing and recording begin? | Bar 1, or the start of the loop |
-| Does playing still hide the window? | Outside a piece. In one, recording needs it in sight |
+| Does playing still hide the window? | Outside a project. In one, recording needs it in sight |
 | What happens when an idea is dropped on another? | They merge, keeping all the notes. Once on a track, ideas needn't stay separate or linked to scratch |
 | Can one wrong note be fixed? | Not for now |
 | Where does the chord map go? | Right next to the chord lane |

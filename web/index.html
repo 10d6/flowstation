@@ -22,16 +22,20 @@
 </main>
 
 <div id="controls" hidden>
-  <span class="mark">flowStation</span>
-  <nav aria-label="Settings">
-    <button type="button" data-panel="world" aria-expanded="false">Weather</button>
-    <button type="button" data-panel="sound" aria-expanded="false">Sound</button>
-    <button type="button" data-panel="pieces" aria-expanded="false">Pieces</button>
-    <button type="button" data-panel="setup" aria-expanded="false">Setup</button>
+  <button type="button" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="menus"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg></button>
+  <nav id="menus" aria-label="Menu" hidden>
+    <div class="sheet">
+      <button type="button" id="files-button" aria-expanded="false" aria-controls="files">Files</button>
+      <button type="button" data-panel="world" aria-expanded="false">Background</button>
+      <button type="button" data-panel="sound" aria-expanded="false">Sound</button>
+      <button type="button" data-panel="setup" aria-expanded="false">Setup</button>
+      <button type="button" id="about-button">About</button>
+    </div>
+    <div id="files" class="sheet" role="group" aria-label="Files" hidden></div>
   </nav>
 </div>
 <section id="recent" aria-label="Your last ideas" hidden></section>
-<section id="work" aria-label="Piece" hidden></section>
+<section id="work" aria-label="Project" hidden></section>
 <div id="panel" role="dialog" hidden></div>
 <div id="drop" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>

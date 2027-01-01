@@ -1,7 +1,7 @@
 # flowStation
 
 A place to play. You choose the weather, a painted lake opens, and what you play
-moves it. Everything is caught as you go; when you like something, you start a piece with it,
+moves it. Everything is caught as you go; when you like something, you start a project with it,
 and it's yours as audio, MIDI and the piano's preset.
 
 It's for the first two parts of making music: **finding ideas**, and **developing** them
@@ -20,29 +20,29 @@ What was decided, why, and what comes next: **[docs/DESIGN.md](docs/DESIGN.md)**
 It opens for playing. **Everything you play is kept by itself**, an idea each time you pause, and your last three are in the corner. They fade while you play.
 
 - **Click one to hear it**, or press Space for the latest. × removes it, and Ctrl Z brings it back.
-- **Start a piece** puts it on track 1 of a new one. Enter, or a key or pedal you've chosen in Setup, does that with the latest.
-- **Blank piece** gives you four empty tracks, the first ready to record on with the piano you've chosen.
+- **Start a project** puts it on track 1 of a new one. Enter, or a key or pedal you've chosen in Setup, does that with the latest.
+- **Blank project** gives you four empty tracks, the first ready to record on with the piano you've chosen.
 
-## A piece
+## A project
 
-Four tracks, each a piano roll with one instrument, mute, solo and volume. It saves itself, under **Pieces**. **Done** goes back to playing.
+Four tracks, each a piano roll with one instrument, mute, solo and volume. It saves itself. Everything about files is in the menu at the top left, under **Files**; **New idea** there puts the project away and goes back to playing.
 
 **Recording**
 
 - As in any DAW: arm a track with its red dot, which chooses it too, then press Record (or Enter). A bar's counted in first, unless you turn that off under **Metronome**. Stop with Record, Enter or Space.
-  **In a piece, only what you record is kept.**
+  **In a project, only what you record is kept.**
 - With a track armed, you hear its instrument.
 - Recording over something on the same track adds to it. Round a loop, each time adds to the last. Ctrl Z takes the last one out.
 - **Play and Record begin at bar 1**, or at the start of the loop. Click the bar numbers to begin somewhere else; Home goes back. Drag along them to choose a stretch to loop.
 
 **Ideas on the tracks**
 
-- **Ideas** opens everything you've played outside a piece, by session, newest first. Drag one to a track, or use the button under it. Double-click one to rename it. Nothing is cleared unless you clear it.
+- **Ideas** opens everything you've played outside a project, by session, newest first. Drag one to a track, or use the button under it. Double-click one to rename it. Nothing is cleared unless you clear it.
 - **Click an idea** to choose it. Drag it along or to another track, or use the arrow keys. Dropped on another, they **merge**. Drag its edge to trim it. Delete or Backspace removes it, and Ctrl Z brings it back. An idea you brought in is still in Ideas; a take is gone.
 - **Copy** it with Ctrl C, X and V, or drag it with Alt held. **Duplicate**, or Ctrl D, puts another right after it. Drag across the bar numbers first, and all of that is for those bars, on every track and with their chords.
 - **Change** it: transpose it in the key or exactly (Shift with ↑ or ↓ is a step), by octaves, or snap its notes to the chords, so the melody follows when a chord changes. **As played** takes it all off. **Quantize** draws it to the beat. The notes you played are never changed.
 - One played on another instrument goes by the track's, and says so. The list under a track's name changes its instrument.
-- **A piece begins at bar 1.** Put something before it and that becomes bar 1; everything else moves along.
+- **A project begins at bar 1.** Put something before it and that becomes bar 1; everything else moves along.
 
 **Chords and the key**
 
@@ -56,14 +56,15 @@ Four tracks, each a piano roll with one instrument, mute, solo and volume. It sa
 
 - The first idea with a clear beat sets one steady tempo, or type one.
 - **C makes a track the conductor**: the tempo bends as that track was played, and the others go along, beat for beat. Only one conducts, so pressing it on another takes over. Press it again, or type a tempo, for one steady tempo.
-  An idea that starts a piece conducts if you played it to the metronome's **Follow me**. What you record on that track later goes on setting the tempo, if the metronome's off and nothing else is sounding there.
+  An idea that starts a project conducts if you played it to the metronome's **Follow me**. What you record on that track later goes on setting the tempo, if the metronome's off and nothing else is sounding there.
 
-**Files**
+**Files** (in the menu)
 
+- **Open** lists every project, to open or delete, and opens ones from this computer. **Recent projects** are the last ten you used.
 - **Save** makes a file of it in a folder you choose once (or a zip in Downloads), and **Export** makes WAV and MIDI.
-- A saved piece is a folder: `piece.json`, which opens it here again just as it was, and the WAV and MIDI if they were exported. Drop the folder, its zip or any MIDI file on the picture, or use Open under Pieces.
+- A saved project is a folder: `piece.json`, which opens it here again just as it was, and the WAV and MIDI if they were exported. Drop the folder, its zip or any MIDI file on the picture, or use **Open**.
 
-**Looped pieces from before there were tracks** are at the bottom of **Pieces**. One opens on four tracks as a piece of its own, going round as it did, with its takes as versions.
+**Looped projects from before there were tracks** are at the bottom of **Open**. One opens on four tracks as a project of its own, going round as it did, with its takes as versions.
 The looped one stays stored as it was.
 
 If a pedal was already down when an idea or a recording began, its MIDI starts with the pedal down.
@@ -81,15 +82,15 @@ Setup can also make the pedals stay down until they're pressed again.
 | `engine.js`, `web/engine/` | the instrument: live, in synthkit's AudioWorklet, and rendered to audio in a worker |
 | `click.js`, `listen.js`, `readings.js`, `click-panel.js` | the metronome, and finding or following the player's tempo |
 | `tempo.js`, `tempo-worker.js` | the beat in free playing, and holding it steady |
-| **A piece** | |
-| `timeline.js`, `pieces.js` | what a piece is; and playing, storing and exporting it |
+| **A project** | |
+| `timeline.js`, `pieces.js` | what a project is; and playing, storing and exporting it |
 | `workspace.js`, `roll.js` | its window, and its tracks |
 | `chords.js`, `chord-panel.js` | keys and chords: naming them and how well they fit, and their lane and map |
 | `change.js` | what's been asked of an idea: transposed, by octaves, to the chords |
 | `quantize.js`, `quantize-panel.js` | drawing notes to the beat |
 | `copying.js` | copies of ideas, chords and bars |
 | `history.js` | undo |
-| `loop.js` | reading looped pieces from before |
+| `loop.js` | reading looped projects from before |
 | **Files** | |
 | `shelf.js`, `folder.js` | the browser's databases, and the folder that's saved to |
 | `files.js`, `piece.js` | WAV, MIDI and zip; and opening what was saved |
@@ -97,12 +98,13 @@ Setup can also make the pedals stay down until they're pressed again.
 | `feel.js` | playing into weather: how busy, how open, how warm |
 | `world/` | the lake, painted (`lake.js`, `shaders.js`) and as a photograph (`photo.js`, `photo-shaders.js`), and the night sky (`aurora.js`, `aurora-shaders.js`). They share the weather (`moods.js`), the plants (`plants.js`), the stars (`night.js`) and the noise (`noise.js`) |
 | `detail.js`, `sleep.js` | how richly to paint: four levels, or Auto; and resting when nobody's there |
+| `menu.js`, `recents.js`, `credits.js` | the menu, opening a project and About; which were used last; and what licences ask to be said |
 | `dom.js` | small helpers for the page, and settings |
 
 (All in `web/js/`.) `instruments/piano` is [10d6/piano](https://github.com/10d6/piano), pinned; its own synthkit supplies the build and the worklet.
 
 Only notes are recorded, never audio: an idea is played again through the same
-piano, and a piece's tracks are rendered in the background so four need no more than one. The lake is brush strokes, each fixed to
+piano, and a project's tracks are rendered in the background so four need no more than one. The lake is brush strokes, each fixed to
 something in the scene (a cloud, a fir, a patch of water, a ring), so
 they travel with it, and each leaves its thickness for the light to catch. Notes act at once, wind and light over seconds, the time of day
 over minutes.
@@ -117,19 +119,19 @@ The third look is only the night sky, with an aurora (`aurora.js`, `aurora-shade
 folded curtains of light from 95 to 320 km up, green low and red high. They're the
 instrument laid out across the view, so each note lights them at its pitch. Moods still work: Stormy is a solar storm.
 
-Looks are chosen on the first page or under Weather, and each keeps its own detail.
+Looks are chosen on the first page or under Background, and each keeps its own detail.
 
-The sun and moon can be to the side, behind you, behind cloud or ahead (Weather).
+The sun and moon can be to the side, behind you, behind cloud or ahead (Background).
 Notes a second set the pace of the weather: play fast and the wind gets up and the
 clouds race.
 
-**Tempo** is worked out when an idea goes in a piece: where each beat fell, which changes of
+**Tempo** is worked out when an idea goes in a project: where each beat fell, which changes of
 tempo were meant (far enough, one way, and fast enough) and which were drift. On a track
-it's held to the piece's tempo, or conducts it. The feel between beats is
+it's held to the project's tempo, or conducts it. The feel between beats is
 kept either way, and the notes themselves are never changed. An exported MIDI file carries the tempo,
 so notes land on the bar lines.
 
-**The metronome** goes with the tracks in a piece, and is silent when they are. With nothing on them, Play still goes along with it. Outside a piece it goes by itself: it starts with
+**The metronome** goes with the tracks in a project, and is silent when they are. With nothing on them, Play still goes along with it. Outside a project it goes by itself: it starts with
 the first note you play, which is beat one, and rests when you do. Under **Sound** it can start right away instead.
 What's played to it knows its tempo. It never goes through the piano or into a file.
 
@@ -165,6 +167,7 @@ tools/build.sh                                    # → dist/ ("page" skips the 
 python3 -m http.server -d dist                    # needs a server, not file://
 node --test tests/*.test.mjs                      # the musical logic
 node tests/browser.cjs                            # the whole thing, in Chromium
+node tests/menu.cjs                               # the menu, in Chromium
 node tests/timeline.cjs                           # pieces and their tracks, in Chromium
 node tests/copying.cjs                            # copying, in Chromium
 node tests/change.cjs                             # transposing and snapping, in Chromium
@@ -175,6 +178,8 @@ To move to a newer Piano: `git -C instruments/piano checkout <commit>`, then
 
 ## Credits
 
+They're in the app under **About**, with the licences in full (`credits.js`).
+
 The pianos are modelled from recordings: the Salamander Grand Piano V3 by
 Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), The
 bitKlavier Grand by Daniel Trueman and others
@@ -182,3 +187,6 @@ bitKlavier Grand by Daniel Trueman and others
 samples by Kurt James Werner (CC BY 3.0), the University of Iowa Musical
 Instrument Samples and the Versilian Community Sample Library. What was changed,
 and the details: [Piano's README](https://github.com/10d6/piano#measurement-data).
+
+The stars are from [d3-celestial](https://github.com/ofrohn/d3-celestial) (Olaf Frohn, BSD 3-Clause). Parts of the piano's sound follow Chromium's Web Audio
+(Google and Apple, BSD 3-Clause), and it's built with the musl C library (Rich Felker and others, MIT).

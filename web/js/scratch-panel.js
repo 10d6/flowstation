@@ -47,14 +47,14 @@ export class ScratchPanel {
       const fold = btn({ className: "fold", "aria-expanded": String(g.on), title: g.title || "", onclick: () => { this.open.set(g.id, !g.on); this.update(); } }, h("i"), h("span", {}, g.name));
       const clear = btn({ className: "small quiet", "aria-label": `Clear ${g.name}`, title: "Remove everything in this session", onclick: () => { if (!clear.dataset.sure) { clear.dataset.sure = 1; clear.textContent = "Really?"; return; } this.scratch.remove(g.list, `clearing ${g.name}`); this.say(`Cleared. Ctrl Z brings it back`); } }, "Clear");
       return [h("div", { className: "session" }, fold, g.on ? "" : h("em", {}, String(g.list.length)), g.session && g.on ? clear : ""), ...(g.on ? g.list.map((i) => this.row(i, g, playing)) : [])];
-    }), groups.some((g) => g.session) ? "" : h("p", {}, "What you play outside a piece is kept here. Click an idea to hear it."));
+    }), groups.some((g) => g.session) ? "" : h("p", {}, "What you play outside a project is kept here. Click an idea to hear it."));
     const n = this.chosen.size; this.foot.hidden = n < 2; if (n > 1) this.foot.replaceChildren(h("span", {}, `${n} chosen`), btn({ className: "small", onclick: () => this.remove() }, "Remove them"), btn({ className: "small quiet", onclick: () => this.choose(null) }, "None"));
     this.list.scrollTop = top; if (had) this.list.querySelector(`[data-id="${had}"]`)?.focus({ preventScroll: true });
   }
   picture(i) { const k = `${i.from} ${i.to}`, had = this.pictures.get(i); if (had?.k === k) return had.c; const c = sketch(notes(i), "#cfd8ea", 46, 24); this.pictures.set(i, { k, c }); return c; }
   row(i, g, playing) {
     const on = this.chosen.has(i), one = on && this.chosen.size === 1, track = this.onTrack(i);
-    const about = [long(i), track && (track === "another piece" ? "in another piece" : `on ${track}`)].filter(Boolean).join(" · ");
+    const about = [long(i), track && (track === "another project" ? "in another project" : `on ${track}`)].filter(Boolean).join(" · ");
     const main = btn({ className: "take", "aria-pressed": String(on), title: `${i.name}. Click to hear it, double-click to rename it`, ondblclick: () => this.rename(i, g) }, this.picture(i), h("span", {}, h("b", {}, i.name), h("small", {}, about))); main.dataset.id = i.id;
     const el = h("div", { className: `clip${on ? " on" : ""}${i === playing ? " heard" : ""}` }, main, btn({ className: "small quiet away", "aria-label": `Remove ${i.name}`, title: "Remove it (Delete)", onclick: () => this.remove([i]) }, "×"), i === playing ? btn({ className: "stop", "aria-label": `Pause ${i.name}`, title: "Pause (Space)", onclick: () => this.ideas.stop() }, h("i")) : "");
     if (i === playing) this.heardEl = el;
