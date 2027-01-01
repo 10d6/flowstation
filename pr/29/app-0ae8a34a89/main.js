@@ -90,14 +90,14 @@ function press() {
   if (work.piece) return work.wide && work.panel.only ? void work.panel.placed(work.panel.only, null) : work.record();
   const p = tracker.current;
   if (p) { p.begins = true; if (tracker.held.size || tracker.controls.pedal) return say("Starting a project with it when you let go"); return void tracker.finish(tracker.lastEvent); }
-  begin(recent.next);
+  begin(recent.first);
 }
 // A piece from an idea: it goes on track 1.
 async function begin(i) { if (!i) return say("Play something first"); const p = pieces.fresh(); for (const x of p.parts) if (x.picked) { delete x.picked; delete x.sound; } openPiece(p); await work.bring(i, { at: 0, part: work.piece.parts[0].id }); }
 // Four empty tracks, the first ready to record on with the piano that's chosen.
 function blank() { openPiece(pieces.fresh()); work.prepare({ ...tracker.sound }); }
 // With nothing open it's for playing: everything is kept, and the last few ideas are in the corner.
-function home() { queueMicrotask(() => { recent.show(open && !work.piece); work.keepTime(); }); }
+function home() { queueMicrotask(() => { recent.show(!work.piece, !open); work.keepTime(); }); }
 function openPiece(piece) { show(null); body.classList.remove("playing"); ideas.stop(); if (work.piece !== piece) work.show(piece); menu.use(piece); home(); }
 // One from before there were tracks: the same music on four of them, takes as versions. The looped one stays stored as it
 // is. Opened again, it's the same piece that comes up, unless that was let go of.
@@ -136,7 +136,7 @@ let warned = false;
 function unstored(err) { console.error(err); if (!warned) { warned = true; say("This browser isn't storing what you play. Save the projects you want before you close the page.", 8000); } }
 const work = new Workspace($("work"), pieces, click, ideas, scratch);
 // What there is to play on, once it's here; and what's chosen for playing, outside a project.
-let all = null; const synths = () => (all ??= engine.info ? [synthFrom(engine.info)] : []);
+let all = null; const synths = () => (engine.info ? (all ??= [synthFrom(engine.info)]) : []);
 const live = () => { const l = synths().flatMap(presetsOf), id = store.get("sound", "init"); return (l.find((p) => p.id === id) || l[0])?.sound; };
 function setLive(s) { const p = synths().flatMap(presetsOf).find((x) => same(x.sound, s)); if (p) store.set("sound", p.id); recent.update(); }
 const chooser = work.chooser = new Chooser({ synths, listen: (s) => { if (!work.rec) work.sounding(s); } });
@@ -326,7 +326,8 @@ addEventListener("keydown", (e) => { if (!open && !e.ctrlKey && !e.metaKey && !e
 
 engine.volume = store.get("volume", 0.9);
 engine.onError = (m) => say(m, 9000);
-const loaded = engine.load((p) => { $("load").textContent = `Bringing in the piano… ${Math.round(p * 100)}%`; }).then(() => { $("load").textContent = "The piano is ready."; });
+const loaded = engine.load((p) => { $("load").textContent = `Bringing in the piano… ${Math.round(p * 100)}%`; }).then(() => { $("load").textContent = "The piano is ready."; recent.update(); });
+home();   // it's there from the start, waiting
 loaded.catch((err) => { console.error(err); $("load").textContent = "The piano couldn't be loaded. Check the connection and reload the page."; });
 
 let entering = false;
@@ -392,4 +393,4 @@ requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { detail.frames = detail.late = detail.calm = 0; });
 
 // For the browser test, and for poking at from the console.
-window.flowstation = { menu, chooser, engine, tracker, ideas, pieces, work, recent, begin, get world() { return world; }, feel, input, click, openAll, detail, sleep, get painting() { return painting; }, play, press, blank, openLooped, scratch, enter };
+window.flowstation = { menu, chooser, engine, tracker, ideas, pieces, work, recent, begin, get world() { return world; }, feel, input, click, openAll, detail, sleep, get painting() { return painting; }, play, press, blank, setLive, openLooped, scratch, enter };
