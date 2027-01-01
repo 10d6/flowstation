@@ -14,6 +14,10 @@ test("another synth's are by their own groups, and as it is it has its own name"
   assert.deepEqual(horn.groups.map((g) => [g.name, names(g.presets)]), [["Solo", ["French Horn", "Close"]], ["Hand", ["Echo Horn"]]]);
   assert.deepEqual(synthFrom({ id: "x", name: "X", presets: [P("x", "a", "A")] }).groups.map((g) => g.name), ["Presets"]);
 });
+test("its groups are in its own order, and as it is it comes first, called what its preset is if that has a name", () => {
+  const s = synthFrom({ id: "strings", name: "Strings", categories: ["Violin", "Cello"], presets: [P("strings", "strings/cello", "Cello Arco", "Cello"), P("strings", "strings/a", "Pizzicato", "Violin"), P("strings", "strings/init", "Violin Arco", "Violin")] }); assert.deepEqual(s.groups.map((g) => [g.name, names(g.presets)]), [["Violin", ["Violin Arco", "Pizzicato"]], ["Cello", ["Cello Arco"]]]);
+  const f = synthFrom({ id: "f", name: "Flute", categories: ["Solo", "Players"], presets: [P("f", "f/Players/chords", "Chords", "Players"), P("f", "f/init", "Init"), P("f", "f/Solo/close", "Close", "Solo")] }); assert.deepEqual(f.groups.map((g) => [g.name, names(g.presets)]), [["Solo", ["Flute", "Close"]], ["Players", ["Chords"]]]);
+});
 test("a sound knows its synth, and one from before is a piano's", () => {
   const all = [piano, horn]; assert.equal(synthOf(all, presetsOf(horn)[0].sound), horn); assert.equal(synthOf(all, { name: "Old", patch: {} }), piano); assert.equal(synthOf(all, { name: "?", patch: { synth: "gone" } }), null);
   assert.ok(same({ name: "a", patch: { x: 1 } }, { name: "b", patch: { x: 1 } })); assert.ok(!same(null, null));

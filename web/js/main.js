@@ -1,7 +1,7 @@
 // flowStation: puts the instrument, the capture and the world together.
 import { h, time, store } from "./dom.js";
 import { Detail, LEVELS } from "./detail.js";
-import { Engine } from "./engine.js";
+import { Engine, synthIn } from "./engine.js";
 import { Feel } from "./feel.js";
 import { Ideas, NOT_THERE } from "./ideas.js";
 import { Input, keepName } from "./input.js";
@@ -25,7 +25,6 @@ import { FIRST, MOODS, settingsFrom, toKeep } from "./world/moods.js";
 const $ = (id) => document.getElementById(id), body = document.body;
 const now = () => performance.now() / 1000;
 const engine = new Engine(body.dataset.engine), feel = new Feel(), tracker = new Tracker({ pause: store.get("pause", 2) });
-engine.wasmSize = Number(body.dataset.wasmSize) || 0;
 feel.response = store.get("response", 1);
 engine.steady = store.get("steady", false);
 const click = new Click(engine, { sound: store.get("clickSound", "wood"), volume: store.get("clickVolume", 0.6), bpm: store.get("clickBpm", 90), meter: store.get("clickMeter", 4), mode: store.get("clickMode", "set"), starts: store.get("clickStarts", "play") });
@@ -138,10 +137,12 @@ let warned = false;
 function unstored(err) { console.error(err); if (!warned) { warned = true; say("This browser isn't storing what you play. Save the projects you want before you close the page.", 8000); } }
 const work = new Workspace($("work"), pieces, click, ideas, scratch);
 // What there is to play on, once it's here; and what's chosen for playing, outside a project.
-let all = null; const synths = () => (engine.info ? (all ??= [synthFrom(engine.info)]) : []);
+let all = null; const synths = () => (engine.info ? (all ??= engine.synths.map(synthFrom)) : []);
 const live = () => { const l = synths().flatMap(presetsOf), id = store.get("sound", "init"); return (l.find((p) => p.id === id) || l[0])?.sound; };
 function setLive(s) { const p = synths().flatMap(presetsOf).find((x) => same(x.sound, s)); if (p) store.set("sound", p.id); recent.update(); }
-const chooser = work.chooser = new Chooser({ synths, listen: (s) => { if (!work.rec) work.sounding(s); } });
+const chooser = work.chooser = new Chooser({ synths, listen: (s) => { if (!work.rec) work.sounding(s); }, near: (id) => engine.fetch(id).catch(() => {}) });
+// One that's on its way for the first time is said to be: in the window, or else above everything.
+engine.onBring = (s, on) => { chooser.coming(on ? s.name : null); if (on && !chooser.for) say(`Bringing in the ${s.name}…`, 20000); else if (!on && $("toast").textContent === `Bringing in the ${s.name}…`) say(`The ${s.name} is ready`, 1500); };
 const list = new IdeaList(scratch, ideas), ideaFiles = new IdeaFiles({ ideas, engine, say }), exporter = work.exporter = new ExportWindow();
 const recent = new Recent({ el: $("recent"), list, ideas, click, engine, synths, live, setLive, choose: (f) => chooser.open(f), tick: () => work.tick(), keepTime: () => work.keepTime(), say, start: begin, blank });
 work.synths = synths;
@@ -149,7 +150,12 @@ work.loose = () => open; work.current = () => tracker.current;
 work.taking = (on) => { if (on) { tracker.finish(now()); tracker.hold = true; } else { tracker.finish(now()); tracker.hold = false; } };
 // What's heard: what's being chosen, or an armed track's instrument, or else the one that's for playing.
 let lent = null;
-work.sounding = (s) => { const key = s && JSON.stringify(s.patch); if (key === lent || !open) return; lent = key; s ||= live(); if (JSON.stringify(tracker.sound?.patch) === JSON.stringify(s.patch)) return; tracker.setSound(s, now()); engine.setPatch(s.patch); };
+work.sounding = (s) => {
+  const key = s && JSON.stringify(s.patch); if (key === lent || !open) return; lent = key; s ||= live(); if (JSON.stringify(tracker.sound?.patch) === JSON.stringify(s.patch)) return;
+  const on = () => { tracker.setSound(s, now()); engine.setPatch(s.patch); }; if (engine.has(s.patch)) return on();
+  // Until it's here what's played is heard, and kept, on the one before.
+  engine.bring(s.patch).then(() => { if (lent === key) on(); }, (err) => { console.error(err); if (lent === key) say(`${s.name} couldn't be brought in. ${err.message}`, 7000); });
+};
 const exportIdeas = (l) => exporter.open({ what: l.length > 1 ? `${l.length} ideas` : l[0].name, key: "exportIdeas", first: { audio: true, midi: false }, rows: [["audio", "Audio", l.length > 1 ? "A WAV for each, on its instrument" : "A WAV, on its instrument"], ["midi", "MIDI", l.length > 1 ? "A file for each, with its tempo" : "The notes, pedals and tempo"]], go: (what) => { ideas.stop(); ideaFiles.export(l, what); } });
 const menu = new Menu({ chosen: () => recent.targets, ideaFiles, exportIdeas, pieces, ideas, work, blank, openPiece, openLooped, onTracks, pickFiles: () => picker.click(), show: (what) => show(what),
   play: () => { show(null); ideas.stop(); const p = work.piece; work.hide(); say(p && pieces.has(p) ? `${p.name} is under Files. What you play now is kept as an idea` : "Play. What you play is kept as you go", 4000); } });
@@ -343,9 +349,11 @@ async function enter() {
   entering = true; $("welcome").classList.add("going");
   try {
     await loaded;
-    const s = live();
-    $("load").textContent = "Opening the lid…";
-    await engine.start(s.patch);
+    let s = live();
+    $("load").textContent = "Opening the lid…"; const own = engine.synth(synthIn(s.patch)), plain = work.plain();
+    await engine.start(own.id === "piano" ? s.patch : plain.patch);
+    // The piano's always there; what was played on last time may be something else.
+    if (own.id !== "piano") try { $("load").textContent = `Bringing in the ${own.name}…`; await engine.bring(s.patch); engine.setPatch(s.patch); } catch (err) { console.error(err); setLive(plain); s = plain; setTimeout(() => say(`The ${own.name} couldn't be brought in, so this is the piano. ${err.message}`, 8000)); }
     tracker.setSound(s, now());
     open = true;
     $("welcome").classList.add("gone"); $("controls").hidden = false; document.activeElement?.blur();

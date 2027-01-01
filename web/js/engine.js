@@ -1,92 +1,119 @@
-// The instrument. Live playing runs in synthkit's own AudioWorklet, unchanged.
-// Only notes are kept. An idea outside a piece is played back through the same piano; a piece's
+// The instruments. Each synth plays live in its own synthkit's AudioWorklet, unchanged, in an audio context of its own, so
+// bringing one in never interrupts another. The piano's is the page's: the tracks and the metronome sound there too.
+// Only notes are kept. An idea outside a piece is played back through the same synths; a piece's
 // tracks are rendered to audio in a worker (engine/render.js), to be played and exported.
+
+const MOST = 3, LINGER = 15000;   // synths kept running, the piano among them; and how long (ms) one goes on sounding after it's left
+export const synthIn = (patch) => patch?.synth || "piano";   // ones from before there was more than one don't always say
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export class Engine {
   constructor(base) {
-    this.base = base;
-    this.ctx = this.node = null;
-    this.onError = this.onDropout = null;
+    this.base = base;   // where the list of synths is; each has a folder of its own beside it
+    this.synths = [];   // [{ id, name, base, size, presets, categories }]
+    this.ctx = null;    // the piano's, and the tracks'
+    this.onError = this.onDropout = this.onBring = null;
     this.steady = false;   // a bigger buffer: safer sound, a little more delay
     this.patch = this.lent = null;
     this.dropouts = null;
-    this.jobs = new Map();
-    this.nextJob = 1;
+    this.live = new Map();      // id → one that's running: { id, ctx, node, out, ready, at }
+    this.bytes = new Map();     // id → its WebAssembly, fetched or on its way
+    this.coming = new Map();    // id → one that's being brought in
+    this.on = null;             // the one that's heard
+    this.held = new Map();      // pedals and wheels as they stand, for the next one
+    this.workers = new Map(); this.jobs = new Map(); this.nextJob = 1;
     this.volume = 0.9;
   }
+  get info() { return this.synths.find((s) => s.id === "piano"); }
+  get worker() { return this.workers.values().next().value || null; }
+  synth(id) { const s = this.synths.find((x) => x.id === id); if (!s) throw new Error("It's for an instrument that isn't here"); return s; }
 
-  // Fetches the instrument; progress(0..1) as it arrives.
+  // Fetches the list, and the piano; progress(0..1) as it arrives.
   load(progress = () => {}) {
     return (this.loading ??= (async () => {
-      const [info, bytes] = await Promise.all([
-        fetch(`${this.base}/piano.json`).then((r) => { if (!r.ok) throw new Error(`piano.json: ${r.status}`); return r.json(); }),
-        this.fetchWasm(progress),
-      ]);
-      this.info = info;
-      this.wasm = bytes;
+      const r = await fetch(`${this.base}/synths.json`); if (!r.ok) throw new Error(`synths.json: ${r.status}`);
+      this.synths = await r.json(); await this.fetch("piano", progress);
     })());
   }
-  async fetchWasm(progress) {
-    const r = await fetch(`${this.base}/piano.wasm`);
-    if (!r.ok) throw new Error(`piano.wasm: ${r.status}`);
-    const total = this.wasmSize || 17.8e6, parts = [];
-    let n = 0;
-    for (const reader = r.body.getReader(); ; ) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value); n += value.length; progress(Math.min(1, n / total));
-    }
-    const out = new Uint8Array(n);
-    let at = 0;
-    for (const p of parts) { out.set(p, at); at += p.length; }
-    return out;
+  // A synth's WebAssembly, fetched once. It's tried again if it failed.
+  fetch(id, progress = () => {}) {
+    if (!this.bytes.has(id)) { const p = this.download(this.synth(id), progress); this.bytes.set(id, p); p.catch(() => this.bytes.delete(id)); }
+    return this.bytes.get(id);
+  }
+  async download({ base, size }, progress) {
+    const r = await fetch(`${base}/synth.wasm`); if (!r.ok) throw new Error(`synth.wasm: ${r.status}`);
+    const parts = []; let n = 0;
+    for (const reader = r.body.getReader(); ; ) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; progress(Math.min(1, n / size)); }
+    const out = new Uint8Array(n); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out;
   }
 
   // Call (first) from a click or key press: browsers don't start sound otherwise.
-  // The context is made at once, inside the gesture; the instrument may still be loading.
-  wake() {
-    this.ctx ??= new AudioContext({ latencyHint: this.steady ? 0.04 : "interactive" });
-    if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
-  }
+  // The context is made at once, inside the gesture; the piano may still be loading.
+  wake() { this.ctx ??= this.context(); if (this.ctx.state !== "running") this.ctx.resume().catch(() => {}); }
+  context() { return new AudioContext({ latencyHint: this.steady ? 0.04 : "interactive" }); }
+  // The piano, as it is or with a patch of its own.
   start(patch) {
-    this.patch = patch;
-    this.wake();
-    return (this.starting ??= (async () => {
-      await this.load();
-      await this.ctx.audioWorklet.addModule(`${this.base}/worklet.js`);
-      const wasm = this.wasm;
-      this.wasm = null;
-      this.node = new AudioWorkletNode(this.ctx, "synthkit", {
+    this.patch = patch; this.wake();
+    return (this.starting ??= (async () => { await this.load(); this.on = await this.run("piano", patch, this.ctx); this.out = this.on.out; })());
+  }
+  // Is this patch's synth there to be played now?
+  has(patch) { return this.live.has(synthIn(patch)); }
+  // Brings in the synth that a patch is for, if it isn't there. One at a time for each.
+  bring(patch) {
+    const id = synthIn(patch); if (this.live.has(id)) return Promise.resolve(this.live.get(id));
+    if (!this.coming.has(id)) {
+      const p = (async () => { const s = this.synth(id); this.onBring?.(s, true); try { return await this.run(id, patch, this.context()); } finally { this.onBring?.(s, false); } })();
+      this.coming.set(id, p); p.catch(() => {}).then(() => this.coming.delete(id));
+    }
+    return this.coming.get(id);
+  }
+  async run(id, patch, ctx) {
+    const s = this.synth(id), one = { id, ctx, patch, at: performance.now(), stop: () => {} };
+    try {
+      if (ctx.state !== "running") ctx.resume().catch(() => {});
+      const [wasm] = await Promise.all([this.fetch(id), ctx.audioWorklet.addModule(`${s.base}/worklet.js`)]);
+      one.node = new AudioWorkletNode(ctx, "synthkit", {
         numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
         processorOptions: { wasm: wasm.buffer, patch: JSON.stringify(patch), transport: { bpm: 120, playing: false } },
       });
-      // The audio thread prepares the piano before it plays anything, which can
+      if (id === "piano") this.bytes.delete(id);   // never let go of, so there's no need of them again
+      // The audio thread prepares it before it plays anything, which for the piano can
       // take a second or two. Its first meter reading says it's really running.
-      let running;
-      const ready = new Promise((r) => { running = r; });
-      this.node.port.onmessage = (e) => {
-        if (e.data.t === "meter") running();
-        else if (e.data.t === "log") { console.error("[piano]", e.data.msg); this.onError?.(e.data.msg); }
-      };
-      this.node.onprocessorerror = () => this.onError?.("The piano stopped. Reload the page to restart it; kept ideas are safe.");
-      this.out = new GainNode(this.ctx, { gain: this.volume });
-      this.node.connect(this.out).connect(this.ctx.destination);
-      let timer;
-      await Promise.race([ready, new Promise((_, no) => { timer = setTimeout(() => no(new Error("No sound from this device. Check its audio output, then reload.")), 25000); })]);
-      clearTimeout(timer);
-      this.watch();
-    })());
+      let running, fail; const ready = new Promise((r, no) => { running = r; fail = no; });
+      one.node.port.onmessage = (e) => { if (e.data.t === "meter") running(); else if (e.data.t === "log") { console.error(`[${id}]`, e.data.msg); this.onError?.(e.data.msg); } };
+      one.node.onprocessorerror = () => { if (!this.live.has(id)) return fail(new Error(`The ${s.name} didn't start.`)); this.onError?.(`The ${s.name} stopped. Reload the page to restart it; kept ideas are safe.`); };
+      one.out = new GainNode(ctx, { gain: this.volume }); one.node.connect(one.out).connect(ctx.destination);
+      let timer; try { await Promise.race([ready, new Promise((_, no) => { timer = setTimeout(() => no(new Error("No sound from this device. Check its audio output, then reload.")), 25000); })]); } finally { clearTimeout(timer); }
+    } catch (err) { if (ctx !== this.ctx) ctx.close().catch(() => {}); throw err; }
+    this.live.set(id, one); this.watch(one); if (id !== "piano") this.leave(one); this.spare(one);
+    return one;
   }
-  get running() { return !!this.node && this.ctx.state === "running"; }
-  midi(b) { this.node?.port.postMessage({ t: "midi", d: b }); }
-  setVolume(v) { this.volume = v; if (this.out) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03); }
+  // No more of them than MOST: the one that was heard longest ago goes. Never the piano, or one that's wanted.
+  spare(but) {
+    for (const x of [...this.live.values()].filter((o) => o.id !== "piano" && o !== but && o !== this.on && o.id !== synthIn(this.patch)).sort((a, b) => a.at - b.at)) { if (this.live.size <= MOST) return; this.live.delete(x.id); clearTimeout(x.rest); x.stop(); x.ctx.close().catch(() => {}); }
+  }
+  get running() { return !!this.on && this.ctx.state === "running"; }
+  midi(b) { const s = b[0] & 0xf0; if (s === 0xb0 || s === 0xd0 || s === 0xe0) this.held.set(s === 0xb0 ? `${b[0]} ${b[1]}` : b[0], b); this.on?.node.port.postMessage({ t: "midi", d: b }); }
+  setVolume(v) { this.volume = v; for (const { ctx, out } of this.live.values()) out.gain.setTargetAtTime(v, ctx.currentTime, 0.03); }
 
   // An idea may have been played with another sound. It's borrowed for as long
-  // as the idea plays, then the player's own comes back.
+  // as the idea plays, then the player's own comes back. Both are for a synth that's there already (has, bring).
   setPatch(patch) { this.patch = patch; this.lent = null; this.sendPatch(patch); }
-  sendPatch(patch) { this.node?.port.postMessage({ t: "patch", json: JSON.stringify(patch) }); }
-  borrow(patch) { const same = (a, b) => JSON.stringify(a) === JSON.stringify(b); if (!same(patch, this.lent || this.patch)) this.sendPatch(patch); this.lent = same(patch, this.patch) ? null : patch; }
+  sendPatch(patch) {
+    const to = this.live.get(synthIn(patch)); if (!to) return;
+    if (to !== this.on) this.turn(to);
+    if (!same(to.patch, patch)) { to.patch = patch; to.node.port.postMessage({ t: "patch", json: JSON.stringify(patch) }); }
+  }
+  borrow(patch) { if (!same(patch, this.lent || this.patch)) this.sendPatch(patch); this.lent = same(patch, this.patch) ? null : patch; }
   giveBack() { if (this.lent) { this.lent = null; this.sendPatch(this.patch); } }
+  // From one synth to another: the first lets go of what it holds and rings out, and the next takes the pedals as they are.
+  turn(to) {
+    const was = this.on, send = (x, d) => x.node.port.postMessage({ t: "midi", d }); this.on = to; to.at = performance.now(); clearTimeout(to.rest); if (to.ctx.state !== "running") to.ctx.resume().catch(() => {});
+    for (const b of this.held.values()) send(to, b);
+    if (was) { send(was, [0xb0, 64, 0]); was.node.port.postMessage({ t: "allOff" }); this.leave(was); }
+  }
+  // One that isn't heard stops working once it has rung out: some cost as much silent as played. The piano's context has the tracks in it.
+  leave(one) { clearTimeout(one.rest); if (one.id !== "piano") one.rest = setTimeout(() => { if (this.on !== one) one.ctx.suspend().catch(() => {}); }, LINGER); }
 
   // Calls fn every few milliseconds, whatever the page is busy painting; null stops. who: each has one.
   ticking(who, fn) {
@@ -97,37 +124,38 @@ export class Engine {
   }
 
   // { events, seconds } played with a patch → { left, right, sampleRate }.
-  // The renderer is a second piano, with all its memory, so it's only there
+  // A renderer is another of the synth, with all its memory, so it's only there
   // while something is being made ready to play or export.
-  render(part, patch) {
-    const id = this.nextJob++;
-    if (!this.worker) {
-      const w = (this.worker = new Worker(`${this.base}/render.js`));
+  async render(part, patch) {
+    const who = synthIn(patch), { base } = this.synth(who), id = this.nextJob++;
+    if (!this.workers.has(who)) {
+      const w = new Worker(`${base}/render.js`), mine = () => [...this.jobs].filter(([, j]) => j.who === who); this.workers.set(who, w);
       w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); this.rest(); if (j) e.data.error ? j.reject(new Error(e.data.error)) : j.resolve(e.data); };
-      w.onerror = (e) => { for (const j of this.jobs.values()) j.reject(new Error(e.message || "The renderer stopped")); this.jobs.clear(); this.rest(); };
+      w.onerror = (e) => { for (const [k, j] of mine()) { this.jobs.delete(k); j.reject(new Error(e.message || "The renderer stopped")); } this.rest(); };
     }
     return new Promise((resolve, reject) => {
-      this.jobs.set(id, { resolve, reject });
-      this.worker.postMessage({ id, events: part.events, seconds: part.seconds, patch: JSON.stringify(patch), sampleRate: this.ctx?.sampleRate || 48000 });
+      this.jobs.set(id, { who, resolve, reject });
+      this.workers.get(who).postMessage({ id, events: part.events, seconds: part.seconds, patch: JSON.stringify(patch), sampleRate: this.ctx?.sampleRate || 48000 });
     });
   }
   // hold: more is coming, one after another, so it's worth keeping until that's done.
-  hold(on) { this.held = on; if (!on) this.rest(); }
-  rest() { if (!this.jobs.size && !this.held) { this.worker?.terminate(); this.worker = null; } }
+  hold(on) { this.holding = on; if (!on) this.rest(); }
+  rest() { if (!this.jobs.size && !this.holding) { for (const w of this.workers.values()) w.terminate(); this.workers.clear(); } }
 
   // Dropouts, as Chrome counts them (AudioContext.playbackStats): the moments
-  // the piano was late and the speakers got silence. null where there's no count.
-  watch() {
-    const stats = this.ctx.playbackStats;
+  // a synth was late and the speakers got silence. null where there's no count.
+  watch(one) {
+    const stats = one.ctx.playbackStats;
     if (!stats) return;
-    let from = null, wait = 4;   // starting up always stumbles, and doesn't count
-    this.dropouts = { count: 0, seconds: 0 };
-    setInterval(() => {
+    let was = null, wait = 4;   // starting up always stumbles, and doesn't count; nor does starting again after a rest
+    this.dropouts ??= { count: 0, seconds: 0 };
+    const timer = setInterval(() => {
+      if (one.ctx.state !== "running") { wait = 4; was = null; return; }
       if (wait-- > 0) return;
-      from ??= { n: stats.underrunEvents - this.dropouts.count, s: stats.underrunDuration - this.dropouts.seconds };
-      const count = stats.underrunEvents - from.n, seconds = stats.underrunDuration - from.s, more = seconds - this.dropouts.seconds;
-      this.dropouts = { count, seconds };
-      if (more > 0.001) this.onDropout?.(more);
+      const is = { n: stats.underrunEvents, s: stats.underrunDuration }, more = was ? is.s - was.s : 0;
+      if (was) this.dropouts = { count: this.dropouts.count + is.n - was.n, seconds: this.dropouts.seconds + more };
+      was = is; if (more > 0.001) this.onDropout?.(more);
     }, 1000);
+    one.stop = () => clearInterval(timer);
   }
 }

@@ -1,3 +1,15 @@
 [submodule "instruments/piano"]
 	path = instruments/piano
 	url = https://github.com/10d6/piano
+[submodule "instruments/string-model"]
+	path = instruments/string-model
+	url = https://github.com/10d6/string-model
+[submodule "instruments/flute"]
+	path = instruments/flute
+	url = https://github.com/10d6/flute
+[submodule "instruments/horn"]
+	path = instruments/horn
+	url = https://github.com/10d6/horn
+[submodule "instruments/reedorgan"]
+	path = instruments/reedorgan
+	url = https://github.com/10d6/reedorgan

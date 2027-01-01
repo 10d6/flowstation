@@ -171,6 +171,8 @@ Outside a project, ideas are shown as tracks are in one, so the two are learnt o
 
 ## Choosing an instrument
 
+The Piano is there from the start. String Model, Concert Flute, French Horn and Reed Organ are each fetched the first time they're chosen, or the first time something played on them is heard; until then what was there before goes on sounding. The app opens on what was played last. A chord has all its notes on any of them, though the flute and the horn play one at a time otherwise.
+
 One large window in the middle of the screen, for what's next, an idea, a track or the chords: synths down the side, then one's presets in groups, and a search through all of them.
 
 - **It's chosen by ear.** An idea is heard as soon as another's picked, and so is what's on a track, unless the tracks are playing. What's played on the keyboard meanwhile is heard on it too.
@@ -278,9 +280,13 @@ In this order. The new layout was agreed on 1 January 2027, and comes first; the
 
 ## The new layout
 
-[Mocked up](https://claude.ai/artifact/NYzvkStNcFsuJSpnqKJXPf) on the owner's private canvas. The menu, the background and the two displays are built; these follow, each on its own.
+[Mocked up](https://claude.ai/artifact/NYzvkStNcFsuJSpnqKJXPf) on the owner's private canvas. It's all built: the menu, the background, the two displays, Save and Export for ideas, and the first four synths beside the piano.
 
-1. **More synths**: String Model, Concert Flute, French Horn and Reed Organ. Each is fetched the first time it's chosen, and brings its own credits. Notes outside an instrument's range are left for later.
+Nothing on that list is left. What's known to be wanted later:
+
+- **Notes outside an instrument's range** make no sound: with each as it is, the flute goes from B3 to C♯7, the horn from B1 to F♯5, the reed organ from F1 to F6, and String Model from C1 up. Nothing says so yet.
+- **How loud they are beside each other.** The flute and the horn are well above the piano for the same touch. A track's volume evens it out in a project; outside one there's only the overall volume.
+- **More synths**, as they're ready.
 
 ## Playing a chord to choose it
 
