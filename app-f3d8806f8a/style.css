@@ -26,11 +26,18 @@ h1 { font-weight: 400; font-size: clamp(2.6rem, 8vw, 5rem); letter-spacing: -.02
 #looks button { background: #1a233899; }
 #load { font-size: .95rem; min-height: 1.5em; font-variant-numeric: tabular-nums; }
 .hint { font-size: .95rem; color: var(--soft); }
-#controls { position: fixed; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: max(.75rem, env(safe-area-inset-top)) 1.25rem 2.5rem; background: linear-gradient(#131c30a6, transparent); transition: opacity .7s; pointer-events: none; }
-#controls > * { pointer-events: auto; }
-.mark { font-size: 1.15rem; }
-nav { display: flex; gap: .15rem; }
-nav button:hover, nav button[aria-expanded="true"] { background: #1a233899; border-color: var(--line); }
+#controls { position: fixed; inset: 0 auto auto 0; display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; padding: max(.75rem, env(safe-area-inset-top)) 1.25rem 0 max(1.25rem, env(safe-area-inset-left)); transition: opacity .7s; pointer-events: none; }
+#controls > * { pointer-events: auto; } #controls.open { z-index: 4; }
+#menu { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; border-color: var(--line); background: #1a233899; } #menu:hover, #menu[aria-expanded="true"] { background: var(--glass); } #menu[aria-expanded="true"] { border-color: var(--lamp); }
+#menus { display: flex; align-items: flex-start; gap: .5rem; max-width: calc(100vw - 2.5rem); animation: rise .18s ease-out; }
+.sheet { display: flex; flex-direction: column; width: 12rem; padding: .4rem; background: #1a2338; border: 1px solid var(--line); border-radius: 14px; max-height: calc(100dvh - 5.5rem); overflow: hidden auto; scrollbar-width: thin; } #files { width: 18.5rem; max-width: 100%; }
+.sheet button { flex: none; border-radius: 9px; padding: .3rem .8rem; text-align: left; } .sheet button:hover, .sheet button[aria-expanded="true"] { background: #f8f1e417; } .sheet button:disabled { opacity: .45; cursor: default; background: none; }
+#files-button { display: flex; justify-content: space-between; align-items: center; } #files-button::after { content: ""; width: 7px; height: 7px; border: solid var(--soft); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.sheet h3 { font-weight: 400; font-size: .85rem; color: var(--soft); margin: .4rem .8rem .2rem; padding-top: .6rem; border-top: 1px solid var(--line); } .sheet .last { display: flex; justify-content: space-between; align-items: center; gap: .8rem; min-height: 34px; } .last b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .last span { flex: none; font-size: .85rem; color: var(--soft); } .last[aria-current] b { color: var(--lamp); }
+/* Windows of their own: a project to open, and About. */
+.window { width: min(40rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; scrollbar-width: thin; padding: 0 1.6rem 1.5rem; color: var(--ink); background: #1a2338; border: 1px solid var(--line); border-radius: 20px; } .window::backdrop { background: #04060ca8; } .window[open] { animation: rise .2s ease-out; }
+.window .head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; margin: 0 -1.6rem; padding: 1.1rem 1rem .5rem 1.6rem; background: #1a2338; } .window h2 { font-weight: 400; font-size: 1.6rem; margin: 0; } .window .shut { width: 40px; padding: 0; font-size: 1.3rem; } .window .shut:hover { background: #f8f1e417; }
+.window h3 { font-weight: 400; font-size: 1.1rem; color: var(--lamp); margin: 1.1rem 0 .3rem; } .window p { margin: .3rem 0 .6rem; } .window ul { margin: 0; padding-left: 1.1rem; } .window li { margin: .35rem 0; } .window a { color: var(--lamp); white-space: nowrap; } .window details p { color: var(--soft); font-size: .85rem; overflow-wrap: anywhere; } .window .from { display: flex; align-items: center; gap: .9rem; margin: .2rem 0 .7rem; } .from .small { flex: none; } .from p { margin: 0; color: var(--soft); font-size: .9rem; }
 /* While you play, the page gets out of the way. */
 /* Out of sight, Keep lets a touch through to the water. Asked for from the piano, it shows until the keys are up. */
 body.playing #controls { opacity: 0; }
@@ -51,7 +58,7 @@ body.asleep { cursor: none; }
 body.dropping #drop { opacity: 1; visibility: visible; }
 .keys { display: grid; grid-template-columns: 7rem 1fr; gap: .3rem .6rem; margin: .3rem 0 .8rem; font-size: .95rem; } .keys dt { color: var(--ink); } .keys dd { margin: 0; color: var(--soft); }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
-#panel { position: fixed; right: 1.25rem; top: 4.25rem; width: min(25rem, calc(100vw - 2rem)); max-height: calc(100dvh - 9.5rem); overflow: auto; background: var(--glass); border: 1px solid var(--line); border-radius: 18px; padding: 1.1rem 1.25rem 1.25rem; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+#panel { position: fixed; left: max(1.25rem, env(safe-area-inset-left)); top: max(4.25rem, calc(env(safe-area-inset-top) + 3.5rem)); width: min(25rem, calc(100vw - 2rem)); max-height: calc(100dvh - 5.5rem); overflow: auto; background: var(--glass); border: 1px solid var(--line); border-radius: 18px; padding: 1.1rem 1.25rem 1.25rem; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 #panel h2 { font-weight: 400; font-size: 1.3rem; margin: 0 0 .6rem; }
 #panel h3 { font-weight: 400; font-size: 1rem; color: var(--soft); margin: 1rem 0 .35rem; }
 #panel p { margin: .3rem 0 .7rem; color: var(--soft); font-size: .95rem; }
@@ -83,9 +90,9 @@ summary { cursor: pointer; color: var(--soft); font-size: .95rem; padding: .4rem
 #toast.on { opacity: 1; }
 @media (max-width: 640px) {
   #moods { grid-template-columns: 1fr 1fr; }
-  .mark { display: none; } #controls { justify-content: center; padding-inline: .5rem; } nav button { padding-inline: .8rem; }
+  #controls { padding-left: 1rem; } #menus { flex-direction: column; max-height: calc(100dvh - 5rem); overflow: auto; } #menus .sheet { flex: none; max-height: none; } .window .from { flex-direction: column; align-items: flex-start; }
   #toast { bottom: 6rem; max-width: calc(100vw - 2rem); border-radius: 16px; }
-  #panel { right: 1rem; top: 3.9rem; }
+  #panel { left: 1rem; }
 }
 @media (max-height: 520px) { #moods { margin: .8rem 0 .6rem; } h1 { font-size: 2.2rem; } .mood { padding: .5rem .8rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; animation-duration: .01s !important; } }

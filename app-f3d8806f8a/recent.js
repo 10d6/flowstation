@@ -21,10 +21,10 @@ export class Recent {
       const el = h("div", { className: `clip${i === playing ? " heard" : ""}${i === this.chosen ? " on" : ""}` },
         btn({ className: "take", "aria-label": `Hear ${i.name}`, title: "Click to hear it", onclick: () => this.hear(i) }, sketch(notes(i), "#cfd8ea", 46, 24), h("span", {}, h("b", {}, i.name), h("small", {}, long(i)))),
         btn({ className: "small quiet away", "aria-label": `Remove ${i.name}`, title: "Remove it", onclick: () => { if (i === playing) this.ideas.stop(); this.scratch.remove([i]); this.say(`${i.name} removed. Ctrl Z brings it back`); } }, "×"),
-        btn({ className: "small begin", "aria-label": `Start a piece with ${i.name}`, title: "Put it on track 1 of a new piece", onclick: () => this.start(i) }, "Start a piece"),
+        btn({ className: "small begin", "aria-label": `Start a project with ${i.name}`, title: "Put it on track 1 of a new project", onclick: () => this.start(i) }, "Start a project"),
         i === playing ? btn({ className: "stop", "aria-label": `Pause ${i.name}`, title: "Pause (Space)", onclick: () => this.ideas.stop() }, h("i")) : "");
       if (i === playing) this.heardEl = el; return el;
-    }), h("div", { className: "none" }, h("p", {}, l.length ? "" : "What you play is kept here."), btn({ className: "small quiet", title: "Four empty tracks, to record on", onclick: () => this.blank() }, "Blank piece")));
+    }), h("div", { className: "none" }, h("p", {}, l.length ? "" : "What you play is kept here."), btn({ className: "small quiet", title: "Four empty tracks, to record on", onclick: () => this.blank() }, "Blank project")));
     if (had) [...this.el.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === had)?.focus({ preventScroll: true });
   }
   hear(i = this.next) { if (!i) return this.say("Play something first"); if (this.ideas.playing?.idea === i) return this.ideas.stop(); this.chosen = i; this.ideas.play(i, i.from); this.update(); }
