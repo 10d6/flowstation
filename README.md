@@ -17,10 +17,10 @@ What was decided, why, and what comes next: **[docs/DESIGN.md](docs/DESIGN.md)**
 
 ## Playing
 
-A click or a key begins: a browser allows no sound before that, and a MIDI keyboard doesn't count. It opens for playing. **Everything you play is kept by itself**, an idea each time you pause, and your last three are shown, under what you're playing on. It all fades while you play.
+A click or a key begins: a browser allows no sound before that, and a MIDI keyboard doesn't count. It opens for playing. **Everything you play is kept by itself**, an idea each time you pause, and the last three since you opened it are shown, under what you're playing on. It all fades while you play.
 
 - **Play one** with its button, or press Space for the latest; ↑ and ↓ go through them. Type over a name to change it. × removes it, and Ctrl Z brings it back.
-- **Show more** has all of them, twenty to a page.
+- **Show previous ideas** has all of them, from before too (it says **Show more** once there are three), twenty to a page.
 - **The instrument** beside *Next idea* is what you play on. Each idea has one too, and can be heard on another; the notes stay as you played them.
   Choosing one opens all there are, with a search. Whatever you play while it's open is heard on what you've chosen.
 - **Add to new project** puts it on track 1 of a new one. Enter, or a key or pedal you've chosen in Setup, does that with the latest.

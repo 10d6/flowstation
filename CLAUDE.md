@@ -33,7 +33,7 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 
 **Playing, and a project**
 
-- **Playing** (no project open, how it starts): everything's kept in scratch, and `recent.js` shows what's next and the last three, or all by pages (`idea-list.js`). **A project**: arm a track and record; what's played without Record is not kept, on purpose
+- **Playing** (no project open, how it starts): everything's kept in scratch, and `recent.js` shows what's next and the last three of this visit (`lately`), or all by pages (`idea-list.js`). **A project**: arm a track and record; what's played without Record is not kept, on purpose
   (the owner found always recording too extreme: it meant guessing what each recording was for). The window stays put in a project; playing fades the interface only outside one.
 - Everything played outside a project goes to scratch (`scratch.js`) as each phrase ends, stored once. On a track it's a copy. Names are `nameFor`'s. Nothing is cleared by itself.
 - A recording is one phrase from Record to Stop (`tracker.hold`), or one for each time round a loop, and goes on the armed track (`take` in workspace.js). On top of something it merges.
@@ -99,7 +99,7 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 - If it can't be drawn, `failed` puts `still.jpg` there and `world` is null, for good: nothing may take it for granted. If the sky's look at Still changes, make the picture again.
 - New scenery goes in at every level of detail (`LEVELS` in aurora.js), and should answer the playing somehow: weather, wind, the turning sky.
 - Background is kept as `background` (`moods.js`). The `look`, `mood` and `light` settings are from before, and the live page may still read them: leave them be.
-- The first page waits for a click or a key, since no browser allows sound before one. Nothing else goes there.
+- The first page waits for a click or a key, since no browser allows sound before one. The ideas' window is there too, faint and `inert`, and comes up with that click. Nothing else goes there.
 
 ## Checking
 

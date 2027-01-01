@@ -10,6 +10,10 @@ const make = () => {
   return { history, put, touched, scratch, ideas, l: new IdeaList(scratch, ideas) };
 };
 test("all of them, newest first, wherever they're kept; looped ones are projects", () => { const { l } = make(); assert.deepEqual(l.all.map((i) => i.id), ["new", "file", "old"]); });
+test("lately is since the app was opened, whatever session it was in", () => {
+  const { l, scratch } = make(), play = () => scratch.take({ start: 0, end: 1, before: [], sound: { name: "A", patch: {} }, events: [[0, [0x90, 60, 80]], [0.5, [0x80, 60, 0]]] }); assert.deepEqual(l.lately(3), []);
+  const a = play(); scratch.begin(); const b = play(); assert.deepEqual(l.lately(3), [b, a]); const c = play(), d = play(); assert.deepEqual(l.lately(3), [d, c, b]); assert.equal(l.all.length, 7);
+});
 test("another instrument is stored, and undone", () => {
   const { l, history, put, touched } = make(), i = l.all[0], B = { name: "B", patch: { b: 1 } }, was = i.sound; l.revoice(i, B); assert.equal(i.sound, B); assert.deepEqual(put, ["new"]); history.undo(); assert.equal(i.sound, was); history.redo(); assert.equal(i.sound, B);
   l.revoice(l.all[1], B); assert.equal(l.all[1].sound, B); assert.deepEqual(touched, [["file", "the instrument"]]);

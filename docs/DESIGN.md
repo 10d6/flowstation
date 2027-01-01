@@ -101,7 +101,7 @@ One button at the top left, and nothing else up there. Under it: **Files**, **Ba
 Only the night sky, with its aurora. There were two more, a painted lake and a photograph of one; they were taken out, so there's nothing to choose before playing.
 
 - **It opens on Still** the first time, and then as it was left, sliders and all. *Back to Still* undoes everything there.
-- **The first page** is the name and *Click, or press any key, to begin*. It can't go altogether: browsers allow no sound before that, and a MIDI note doesn't count.
+- **The first page** is the name and *Click, or press any key, to begin*, with the ideas' window under it, faint: it can't be used yet, and comes up with that first click. It can't go altogether: browsers allow no sound before that, and a MIDI note doesn't count.
 - **Where it can't be drawn**, there's a still picture of it, and Background says so.
 
 ## Two ways of being there
@@ -160,7 +160,7 @@ Outside a project, ideas are shown as tracks are in one, so the two are learnt o
 
 - **On top**: Metronome and its switch, BPM, the overall volume, and *Start blank project*. When the metronome finds its own tempo, BPM shows what it hears and can't be typed in.
 - **Next idea** is what's about to be played. Its instrument is the one that's played on, and the idea keeps it.
-- **Then the last three**, each with play, name, instrument, its notes, *Add to new project* and ×. *Show more* has all of them, twenty to a page unless another number's chosen.
+- **Then the last three since the app was opened**, so it opens with only what's next. Putting a project away doesn't start that again. Each has play, name, instrument, its notes, *Add to new project* and ×. *Show previous ideas* has all of them, twenty to a page unless another number's chosen; with three showing it's called *Show more*.
 - **An idea's instrument can be changed.** It's a setting of the whole idea, can be undone, and goes along when the idea starts a project. The notes stay as they were played.
 
 ## Choosing an instrument

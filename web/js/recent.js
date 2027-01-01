@@ -1,5 +1,6 @@
 // While there's no project: what's about to be played, and the ideas that were, as a project's tracks are shown. The
-// last three, or all of them a page at a time. Playing fades it.
+// last three since the app was opened, or all there are, a page at a time. Playing fades it, and until there's been a
+// click or a key it's only a faint sign of what's to come.
 import { h, store } from "./dom.js";
 import { MODES } from "./click.js";
 import { clickControls } from "./click-panel.js";
@@ -22,16 +23,17 @@ export class Recent {
     this.el.addEventListener("click", (e) => { const a = document.activeElement; if (e.detail && this.el.contains(a) && a.matches("button")) a.blur(); });   // so Space goes on meaning hear
     new ResizeObserver(() => this.pictures()).observe(this.rows);
   }
-  show(on) { this.on = on; if (!on) { this.chosen = null; this.all = false; this.page = 0; this.float(); } this.el.hidden = !on; this.update(); }
-  get shown() { const l = this.list.all; if (!this.all) return l.slice(0, FEW); const p = pageOf(l.length, this.page, this.per); return l.slice(p.from, p.to); }
+  // waiting: it's seen, but can't be used yet.
+  show(on, waiting = false) { this.on = on; this.el.classList.toggle("waiting", waiting); this.el.inert = waiting; if (!on) { this.chosen = null; this.all = false; this.page = 0; this.float(); } this.el.hidden = !on; this.update(); }
+  get shown() { if (!this.all) return this.list.lately(FEW); const l = this.list.all, p = pageOf(l.length, this.page, this.per); return l.slice(p.from, p.to); }
   // The one that Enter starts a project with.
-  get first() { const l = this.shown; return l.includes(this.chosen) ? this.chosen : this.list.all[0] || null; }
+  get first() { const l = this.shown; return l.includes(this.chosen) ? this.chosen : l[0] || null; }
   update() {
     if (!this.on) return; this.time();
     const l = this.shown, playing = this.ideas.playing?.idea, n = this.list.all.length, live = this.live(), key = JSON.stringify([n, this.all, this.page, this.per, live?.name, l.map((i) => [i.id, i.name, i.sound?.name, i.from, i.to, i === playing, i === this.chosen])]); if (key === this.key) return;
     const a = document.activeElement; if (this.rows.contains(a) && a.matches("input")) return;   // a name's being typed: when that's done
     this.key = key; const had = this.el.contains(a) && a.getAttribute("aria-label"); this.heardEl = null;
-    this.next.replaceChildren(h("div", { className: "who" }, h("i", { className: "lamp" }), h("span", { className: "name" }, "Next idea"), instrument(this.synths(), live, "the next idea", () => this.choose({ what: "the next idea", sound: live, take: (s) => this.setLive(s) }))), h("p", {}, "Play. What you play is kept here as you go."));
+    this.next.replaceChildren(h("div", { className: "who" }, h("i", { className: "lamp" }), h("span", { className: "name" }, "Next idea"), live ? instrument(this.synths(), live, "the next idea", () => this.choose({ what: "the next idea", sound: live, take: (s) => this.setLive(s) })) : ""), h("p", {}, "Play. What you play is kept here as you go."));
     this.rows.replaceChildren(...l.map((i) => this.row(i, playing))); this.footer(n); this.pictures();
     if (had) [...this.el.querySelectorAll("button, select")].find((b) => b.getAttribute("aria-label") === had)?.focus({ preventScroll: true });
   }
@@ -45,11 +47,11 @@ export class Recent {
     if (is) this.heardEl = el; return el;
   }
   footer(n) {
-    const p = pageOf(n, this.page, this.per), go = (d) => { this.page = p.page + d; this.rows.scrollTop = 0; this.update(); };
-    this.foot.hidden = n <= FEW; this.el.classList.toggle("all", this.all);
-    this.foot.replaceChildren(btn({ className: "small", "aria-expanded": String(this.all), onclick: () => { this.all = !this.all; this.page = 0; this.rows.scrollTop = 0; this.update(); } }, this.all ? "Show less" : "Show more"), ...(this.all ? [h("span", { className: "gap" }),
+    const p = pageOf(n, this.page, this.per), few = this.shown.length, go = (d) => { this.page = p.page + d; this.rows.scrollTop = 0; this.update(); };
+    this.foot.hidden = !this.all && n <= few; this.el.classList.toggle("all", this.all);
+    this.foot.replaceChildren(btn({ className: "small", "aria-expanded": String(this.all), onclick: () => { this.all = !this.all; this.page = 0; this.rows.scrollTop = 0; this.update(); } }, this.all ? "Show less" : few < FEW ? "Show previous ideas" : "Show more"), ...(this.all ? [h("span", { className: "gap" }),
       h("label", {}, "Per page", h("select", { "aria-label": "Ideas on a page", onchange: (e) => { const at = p.from; this.per = Number(e.target.value); store.set("ideasPerPage", this.per); this.page = Math.floor(at / this.per); e.target.blur(); this.update(); } }, PER.map((k) => h("option", { value: k, selected: k === this.per }, String(k))))),
-      h("span", { className: "range", role: "status" }, `${p.from + 1}–${p.to} of ${n}`), btn({ className: "small turn", "aria-label": "Newer ideas", disabled: p.page === 0, onclick: () => go(-1) }, "‹"), btn({ className: "small turn", "aria-label": "Older ideas", disabled: p.page >= p.pages - 1, onclick: () => go(1) }, "›")] : []));
+      h("span", { className: "range", role: "status" }, n ? `${p.from + 1}–${p.to} of ${n}` : "None yet"), btn({ className: "small turn", "aria-label": "Newer ideas", disabled: p.page === 0, onclick: () => go(-1) }, "‹"), btn({ className: "small turn", "aria-label": "Older ideas", disabled: p.page >= p.pages - 1, onclick: () => go(1) }, "›")] : []));
   }
   // Each one's notes, as wide as there's room for.
   pictures() {
