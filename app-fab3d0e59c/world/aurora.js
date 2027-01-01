@@ -3,7 +3,7 @@
 // each note puts light into them there, which spreads, lingers and fades.
 import { MOODS, ease, weather, windTo } from "./moods.js";
 import { skyAt, starField } from "./night.js";
-import { FULL, downFS, galaxyFS, noiseFS, starFS, upFS } from "./photo-shaders.js";
+import { FULL, downFS, galaxyFS, noiseFS, starFS, upFS } from "./sky-shaders.js";
 import * as S from "./aurora-shaders.js";
 
 const LEVELS = [
@@ -22,7 +22,7 @@ export class Aurora {
     if (!gl) throw new Error("WebGL 2 isn't available");
     this.reduced = reducedMotion; this.level = 1; this.fade = 0; this.frame = 0;
     this.time = 40; this.flow = Math.random() * 400; this.drift = [0, 0]; this.sky = -0.2; this.turning = 0; this.rush = 0; this.wind = 0.2; this.act = 0.2;
-    this.settings = { ...MOODS.soothing }; this.now = { ...this.settings };
+    this.settings = { ...MOODS.still }; this.now = { ...this.settings };
     this.glow = 0; this.shine = 0; this.response = 1; this.pedal = false;
     this.ripples = Array.from({ length: SLOTS }, () => ({ x: 0.5, level: 0, hit: 0, wide: 5, key: -1, held: false }));
     this.warm = new Float32Array(CELLS); this.lit = new Float32Array(CELLS); this.touch = new Float32Array(CELLS * 2);
@@ -33,7 +33,6 @@ export class Aurora {
   get reach() { return 1; }   // all of it can be played with a click, not only below the horizon
 
   // ---- what happens in it --------------------------------------------------
-  setMood(id) { Object.assign(this.settings, MOODS[id]); }
   setDetail(level) { if (level === this.level) return; if (this.ready && !this.lost && this.frameT) this.keepOld(); this.level = level; this.size = null; }
   note(note, vel, at, key = note) {
     const v = vel / 127, r = this.ripples.reduce((a, b) => (b.level < a.level ? b : a));
