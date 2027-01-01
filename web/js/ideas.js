@@ -138,6 +138,7 @@ export class Ideas {
 
   // ---- saving (pieces.js does it) -------------------------------------------
   wrote(piece, where, how = "Saved") { if (how === "Saved") piece.saved = Date.now(); this.say(where ? `${how} to ${where}` : `${how} to your downloads, as a zip`, 4000); return true; }
+  nowhere() { this.say("No folder chosen. Choose one in Setup, or use Downloads.", 7000); return false; }
   async unsaved(err) {
     console.error(err);
     if (err.name === "NotFoundError") { await this.folder.forget(); this.say("That folder is gone. Try again to choose another.", 6000); } else this.say(`Couldn't save it. ${err.message}`, 6000);
@@ -147,7 +148,8 @@ export class Ideas {
   // ---- opening -------------------------------------------------------------
   // files: [[path, bytes]…]. Returns { pieces, looped, ideas }: looped ones are still to be put on tracks, and
   // ideas are on the list now. null if there was nothing, and it's been said.
-  async open(files, { sound }) {
+  // have(id): one that's kept somewhere else, if it is.
+  async open(files, { sound, have = () => null }) {
     try {
       const all = [];
       for (const [path, bytes] of files) if (/\.zip$/i.test(path)) all.push(...await readZip(bytes)); else all.push([path, bytes]);
@@ -155,7 +157,7 @@ export class Ideas {
       if (!fresh.length && !looped.length && !pieces.length) { this.say("Nothing to open there. It takes a project's folder or zip, or MIDI files.", 7000); return null; }
       for (const idea of fresh) {
         // Already here and the same? Then that's the one. If it differs, both are kept.
-        const here = idea.id && this.list.find((i) => i.id === idea.id);
+        const here = idea.id && (this.list.find((i) => i.id === idea.id) || have(idea.id));
         if (here && JSON.stringify([here.events, here.layers || []]) === JSON.stringify([idea.events, idea.layers || []])) { out.push(here); continue; }
         const { name, created } = idea; let k = name;
         for (let n = 2; this.list.some((i) => i.name === k); n++) k = `${name} ${n}`;

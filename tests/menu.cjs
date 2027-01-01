@@ -42,8 +42,8 @@ let browser;
   await menu.click(); await item("Background").click(); assert.equal(await page.locator("#panel h2").textContent(), "Background"); assert.equal(await page.locator("#menus").isVisible(), false); await shot("m1-background.png"); await key("Escape"); assert.equal(await page.locator("#panel").isVisible(), false);
   step("one button, and what's under it");
 
-  // With nothing open there's nothing to save, and no projects yet.
-  await files(); assert.deepEqual(await page.locator("#files button").allTextContents(), ["Open…", "New project", "New idea", "Save", "Export…"]); assert.ok(await item("Save").isDisabled() && await item("Export…").isDisabled()); await item("New project").click(); await page.waitForFunction(() => window.flowstation.work.piece); assert.equal(await W(() => window.flowstation.work.piece.name), "Project 1");
+  // With nothing played there's nothing to save, and no projects yet.
+  await files(); assert.deepEqual(await page.locator("#files button").allTextContents(), ["Open…", "New project", "New idea", "Save idea", "Export idea…"]); assert.ok(await item("Save idea").isDisabled() && await item("Export idea…").isDisabled()); await item("New project").click(); await page.waitForFunction(() => window.flowstation.work.piece); assert.equal(await W(() => window.flowstation.work.piece.name), "Project 1");
   await files(); assert.ok(await item("Save").isDisabled(), "an empty one isn't kept, so it can't be saved"); await key("Escape"); assert.ok(await W(() => !!window.flowstation.work.piece), "Esc closes the menu, and nothing else");
   // Twelve of them: the last ten are there, newest first, and opening an old one brings it up.
   await W(async () => { const f = window.flowstation; f.ideas.setClicking(false); const id = shelve("Tune", 100, [0, 1, 2, 3], 60), i = f.scratch.list.find((x) => x.id === id); f.work.hide(); for (let k = 1; k <= 12; k++) { const p = f.pieces.fresh(); f.work.show(p); await f.work.bring(i, { at: 0, part: p.parts[0].id }); p.name = `Song ${k}`; f.work.did("the name"); f.work.hide(); await new Promise((r) => setTimeout(r, 5)); } });
@@ -52,7 +52,7 @@ let browser;
   await files(); assert.deepEqual((await last()).slice(0, 2), ["Song 1", "Song 12"]); assert.equal(await page.locator("#files [aria-current]").textContent(), "Song 1Today"); await shot("m4-in-a-project.png"); await page.locator("#files .last", { hasText: "Song 5" }).click(); await page.waitForFunction(() => window.flowstation.work.piece?.name === "Song 5"); step("the last ten projects, by when they were used");
 
   // Save and Export are for the one that's open.
-  await files(); await item("Export…").click(); assert.equal(await page.locator("#work .pop").getAttribute("aria-label"), "Export"); await shot("m5-export.png"); await key("Escape");
+  await files(); await item("Export…").click(); assert.deepEqual(await page.locator("#export .setting > div > div").allTextContents(), ["The whole project", "Each track", "MIDI"]); assert.equal(await page.locator("#export .whose").textContent(), "Song 5"); await shot("m5-export.png"); await key("Escape"); assert.equal(await page.locator("#export").isVisible(), false); assert.ok(await W(() => !!window.flowstation.work.piece));
   const wait = page.waitForEvent("download", { timeout: 60000 }); await files(); await item("Save").click(); assert.match((await wait).suggestedFilename(), /^Song 5\.zip$/);
   // New idea puts it away, kept, and goes back to playing. The keys mean what they did.
   await files(); await item("New idea").click(); assert.deepEqual(await W(() => [window.flowstation.work.piece, document.getElementById("recent").hidden, window.flowstation.pieces.list.length, document.activeElement === document.body]), [null, false, 12, true]); assert.match(await page.locator("#toast").textContent(), /Song 5 is under Files/); step("saved, exported, and put away");

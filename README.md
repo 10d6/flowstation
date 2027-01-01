@@ -66,7 +66,8 @@ Four tracks, each a piano roll with one instrument, mute, solo and volume. It sa
 
 - **Open** lists every project, to open or delete, and opens ones from this computer. **Recent projects** are the last ten you used.
 - **Save** makes a file of it in a folder you choose once (or a zip in Downloads), and **Export** makes WAV and MIDI.
-- A saved project is a folder: `piece.json`, which opens it here again just as it was, and the WAV and MIDI if they were exported. Drop the folder, its zip or any MIDI file on the picture, or use **Open**.
+- **Outside a project** they're for ideas: the ones you've chosen, or else the latest. Click an idea's notes to choose it, with Ctrl (⌘ on a Mac) or Shift for several. Save keeps each as a file that opens here again; Export makes a WAV of each on its instrument, a MIDI file, or both.
+- A saved project is a folder: `piece.json`, which opens it here again just as it was, and the WAV and MIDI if they were exported. Drop the folder, its zip or any MIDI file on the picture, or use **Open**. An idea or a MIDI file goes with your ideas, chosen, and starts no project by itself.
 
 **Looped projects from before there were tracks** are at the bottom of **Open**. One opens on four tracks as a project of its own, going round as it did, with its takes as versions.
 The looped one stays stored as it was.
@@ -89,6 +90,7 @@ Setup can also make the pedals stay down until they're pressed again.
 | `tempo.js`, `tempo-worker.js` | the beat in free playing, and holding it steady |
 | **A project** | |
 | `timeline.js`, `pieces.js` | what a project is; and playing, storing and exporting it |
+| `idea-files.js`, `export-window.js` | saving and exporting ideas; and asking what to export, for either |
 | `workspace.js`, `roll.js` | its window, and its tracks |
 | `chords.js`, `chord-panel.js` | keys and chords: naming them and how well they fit, and their lane and map |
 | `change.js` | what's been asked of an idea: transposed, by octaves, to the chords |

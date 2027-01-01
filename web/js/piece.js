@@ -28,7 +28,21 @@ function ideaOf(p) {
   const t = p.tracks[0];
   return { events: t.events, before: t.before || [], starts: t.starts || [t.from], from: t.from, to: t.to, length: t.length ?? t.to, sound: { name: t.instrument?.name || "Piano", patch: t.instrument?.patch }, ...(t.muted ? { muted: true } : {}), ...(t.gone ? { gone: true } : {}), ...(Array.isArray(t.quant) ? { quant: t.quant } : {}), ...(t.name && t.name !== p.name && t.name !== t.instrument?.name ? { track: t.name } : {}), ...(p.piece || p.loop ? { piece: true } : {}),
     ...(p.tracks.length > 1 ? { layers: p.tracks.slice(1).filter((l) => Array.isArray(l.events)).map((l) => ({ name: l.name || "Piano", events: l.events, before: l.before || [], length: l.length ?? l.events.at(-1)?.[0] ?? 0, sound: { name: l.instrument?.name || "Piano", patch: l.instrument?.patch }, ...loopy(l), ...(l.muted ? { muted: true } : {}) })) } : {}),
-    id: p.id, name: p.name || "Idea", created: p.created, steady: !!p.steady, times: p.times || 1, meter: p.meter || 4, ...(p.given ? { given: p.given } : {}), ...(p.given && p.onBar ? { onBar: true } : {}), ...(p.loop?.times >= 1 ? { loop: p.loop } : {}), ...(Array.isArray(p.draft?.takes) ? { draft: p.draft } : {}) };
+    id: p.id, name: p.name || "Idea", created: p.created, steady: !!p.steady, times: p.times || 1, meter: p.meter || 4, ...(p.given ? { given: p.given } : {}), ...(p.given && p.onBar ? { onBar: true } : {}), ...(p.followed ? { followed: true } : {}), ...(p.loop?.times >= 1 ? { loop: p.loop } : {}), ...(Array.isArray(p.draft?.takes) ? { draft: p.draft } : {}) };
+}
+// One idea as a file of its own: what ideaOf reads, as they were saved before there were tracks. All of its notes are in it,
+// with what was played before the start, so its ends can still be moved. Add to it; never drop or rename a field.
+export function ideaFile(i) {
+  const track = (t) => ({ name: t.name || t.sound?.name, instrument: { synth: t.sound?.patch?.synth || "piano", name: t.sound?.name, patch: t.sound?.patch }, muted: !!t.muted, length: t.length, before: t.before || [], events: t.events });
+  return { flowstation: 1, id: i.id, name: i.name, created: i.created, steady: !!i.steady, times: i.times || 1, meter: i.meter || 4, ...(i.given ? { given: i.given } : {}), ...(i.given && i.onBar ? { onBar: true } : {}), ...(i.followed ? { followed: true } : {}),
+    tracks: [{ ...track({ ...i, name: i.track }), ...(i.gone ? { gone: true } : {}), ...(i.quant?.length ? { quant: i.quant } : {}), from: i.from, to: i.to, starts: i.starts || [i.from] }, ...(i.layers || []).map((l) => ({ ...track(l), ...loopy(l) }))] };
+}
+// Moved along to begin on its first beat, for a MIDI file's bar lines. beats: when they fall, which may be from before it
+// starts. If they only begin after it does, there are more before them, so what leads in keeps its timing.
+export function onBeat({ events, seconds, beats }) {
+  if (!(beats?.length > 1)) return { events, seconds };
+  const b = [...beats]; while (b[0] > 0.03) b.unshift(b[0] - (beats[1] - beats[0]));
+  const z = b[0]; return { events: events.map(([t, e]) => [Math.max(0, t - z), e]), seconds: seconds - z, beats: b.map((t) => t - z) };
 }
 // A MIDI file as something to play.
 export function versionOf(name, bytes) {

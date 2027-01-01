@@ -6,7 +6,7 @@ import { History } from "../web/js/history.js";
 
 const make = () => {
   const history = new History(), put = [], scratch = new Scratch({ history, put: (i) => put.push(i.id), drop: () => {} }), at = (id, created) => ({ id, name: id, created, sound: { name: "A", patch: { a: 1 } } }), touched = [];
-  scratch.load([at("new", 30), at("old", 10)]); const ideas = { list: [at("file", 20), { ...at("loop", 25), piece: true }], touch: (i, what) => touched.push([i.id, what]), remove(i) { this.list = this.list.filter((x) => x !== i); } };
+  scratch.load([at("new", 30), at("old", 10)]); const ideas = { history, list: [at("file", 20), { ...at("loop", 25), piece: true }], touch: (i, what) => touched.push([i.id, what]), remove(i) { this.list = this.list.filter((x) => x !== i); } };
   return { history, put, touched, scratch, ideas, l: new IdeaList(scratch, ideas) };
 };
 test("all of them, newest first, wherever they're kept; looped ones are projects", () => { const { l } = make(); assert.deepEqual(l.all.map((i) => i.id), ["new", "file", "old"]); });
@@ -20,7 +20,11 @@ test("another instrument is stored, and undone", () => {
 });
 test("renamed and removed where it's from", () => {
   const { l, touched } = make(); assert.equal(l.rename(l.all[0], " Hook "), true); assert.equal(l.all[0].name, "Hook"); assert.equal(l.rename(l.all[1], "  "), false); l.rename(l.all[1], "Tune"); assert.deepEqual(touched, [["file", "the name"]]);
-  l.remove(l.all[1]); l.remove(l.all[0]); assert.deepEqual(l.all.map((i) => i.id), ["old"]);
+  l.remove([l.all[1]]); l.remove([l.all[0]]); assert.deepEqual(l.all.map((i) => i.id), ["old"]);
+});
+test("several are removed at once, wherever they're from, and come back in one go", () => {
+  const { l, history, ideas } = make(); ideas.remove = function (i) { const was = this.list; this.list = was.filter((x) => x !== i); history.push({ what: "one", back: () => { this.list = was; }, again: () => { this.list = this.list.filter((x) => x !== i); } }); };
+  l.remove(l.all); assert.equal(l.all.length, 0); assert.equal(history.undo().what, "removing 3 ideas"); assert.deepEqual(l.all.map((i) => i.id), ["new", "file", "old"]); assert.equal(history.undo(), null); history.redo(); assert.equal(l.all.length, 0);
 });
 test("pages", () => {
   assert.deepEqual(pageOf(47, 0, 20), { page: 0, pages: 3, from: 0, to: 20 }); assert.deepEqual(pageOf(47, 2, 20), { page: 2, pages: 3, from: 40, to: 47 });
