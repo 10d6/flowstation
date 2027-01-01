@@ -10,7 +10,8 @@ export const clean = (s) => String(s).replace(/(\d)\/(?=\d)/g, "$1-").replace(/(
 // What a track has if it was played over a loop: how long it was then, and its other takes.
 const loopy = ({ zero, cycle, loops, takes, pick, quant }) => ({ ...(quant?.length ? { quant } : {}), ...(cycle > 0 ? { zero, cycle, loops, ...(Array.isArray(takes) ? { takes, pick } : {}) } : {}) });
 
-export const trackName = (piece, i, name) => (clean(name) === piece ? `${piece} ${i + 1}` : `${piece} ${i + 1} ${clean(name)}`);
+// (Track 2 says which it is by itself.)
+export const trackName = (piece, i, name) => (/^Track \d+$/.test(name) ? `${piece} ${name}` : clean(name) === piece ? `${piece} ${i + 1}` : `${piece} ${i + 1} ${clean(name)}`);
 // Several rendered tracks as one, turned down only if they'd clip.
 export function together(list) {
   if (list.length === 1) return list[0];
