@@ -10,9 +10,9 @@ import { ideaFrom } from "./phrases.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const clockTime = (d) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}${d.getHours() < 12 ? "am" : "pm"}`;
-// Yamaha C5 12/28 3:45pm, and a number if there's one like that already.
-export function nameFor(sound, date, taken = new Set()) {
-  const name = `${sound} ${date.getMonth() + 1}/${date.getDate()} ${clockTime(date)}`; let n = name;
+// Dec 28, 3:45pm, and a number if there's one like that already. What it was played on isn't in it: that can be changed.
+export function nameFor(date, taken = new Set()) {
+  const name = dayName(date); let n = name;
   for (let k = 2; taken.has(n); k++) n = `${name} ${k}`;
   return n;
 }
@@ -36,15 +36,20 @@ export class Scratch {
   take(phrase, { ago = 0, quant = null } = {}) {
     const { starts, ...idea } = ideaFrom(phrase), created = this.now() - ago * 1000;
     this.session ??= { id: newId("s"), began: created, visit: this.visit };
-    Object.assign(idea, { starts, id: newId("r"), created, session: this.session, name: nameFor(idea.sound?.name || "Piano", new Date(created), new Set(this.list.map((i) => i.name))) });
+    Object.assign(idea, { starts, id: newId("r"), created, session: this.session, name: nameFor(created, new Set(this.list.map((i) => i.name))) });
     if (quant && idea.given) idea.quant = [{ ...quant }];
     this.list.unshift(idea); this.put(idea); this.changed();
     return idea;
   }
   rename(idea, name) {
-    name = name.trim(); const was = idea.name; if (!name || name === was || !this.has(idea)) return false;
-    const set = (n) => { idea.name = n; if (this.has(idea)) this.put(idea); this.changed(); };
-    set(name); this.history.push({ what: `renaming ${was}`, back: () => set(was), again: () => set(name) }); return true;
+    name = name.trim(); if (!name || name === idea.name) return false;
+    return this.set(idea, "name", name, `renaming ${idea.name}`);
+  }
+  // Heard on another instrument from now on. Its notes stay as they were played.
+  revoice(idea, sound) { return this.set(idea, "sound", sound, `the instrument of ${idea.name}`); }
+  set(idea, key, to, what) {
+    if (!this.has(idea)) return false; const was = idea[key], put = (v) => { idea[key] = v; if (this.has(idea)) this.put(idea); this.changed(); };
+    put(to); this.history.push({ what, back: () => put(was), again: () => put(to) }); return true;
   }
   // At once, and undone in one go.
   remove(ideas, what) {

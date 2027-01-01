@@ -17,11 +17,15 @@ What was decided, why, and what comes next: **[docs/DESIGN.md](docs/DESIGN.md)**
 
 ## Playing
 
-A click or a key begins: a browser allows no sound before that, and a MIDI keyboard doesn't count. It opens for playing. **Everything you play is kept by itself**, an idea each time you pause, and your last three are in the corner. They fade while you play.
+A click or a key begins: a browser allows no sound before that, and a MIDI keyboard doesn't count. It opens for playing. **Everything you play is kept by itself**, an idea each time you pause, and your last three are shown, under what you're playing on. It all fades while you play.
 
-- **Click one to hear it**, or press Space for the latest. × removes it, and Ctrl Z brings it back.
-- **Start a project** puts it on track 1 of a new one. Enter, or a key or pedal you've chosen in Setup, does that with the latest.
-- **Blank project** gives you four empty tracks, the first ready to record on with the piano you've chosen.
+- **Play one** with its button, or press Space for the latest; ↑ and ↓ go through them. Type over a name to change it. × removes it, and Ctrl Z brings it back.
+- **Show more** has all of them, twenty to a page.
+- **The instrument** beside *Next idea* is what you play on. Each idea has one too, and can be heard on another; the notes stay as you played them.
+  Choosing one opens all there are, with a search. Whatever you play while it's open is heard on what you've chosen.
+- **Add to new project** puts it on track 1 of a new one. Enter, or a key or pedal you've chosen in Setup, does that with the latest.
+- **Start blank project** gives you four empty tracks, the first ready to record on with what you're playing on.
+- **Metronome**, its tempo and the overall **Volume** are along the top, as they are in a project.
 
 ## A project
 
@@ -31,7 +35,7 @@ Four tracks, each a piano roll with one instrument, mute, solo and volume. It sa
 
 - As in any DAW: arm a track with its red dot, which chooses it too, then press Record (or Enter). A bar's counted in first, unless you turn that off under **Metronome**. Stop with Record, Enter or Space.
   **In a project, only what you record is kept.**
-- With a track armed, you hear its instrument.
+- With a track armed, you hear its instrument. A track is called after the idea that started it, or *Track 3*, until you name it.
 - Recording over something on the same track adds to it. Round a loop, each time adds to the last. Ctrl Z takes the last one out.
 - **Play and Record begin at bar 1**, or at the start of the loop. Click the bar numbers to begin somewhere else; Home goes back. Drag along them to choose a stretch to loop.
 
@@ -41,7 +45,7 @@ Four tracks, each a piano roll with one instrument, mute, solo and volume. It sa
 - **Click an idea** to choose it. Drag it along or to another track, or use the arrow keys. Dropped on another, they **merge**. Drag its edge to trim it. Delete or Backspace removes it, and Ctrl Z brings it back. An idea you brought in is still in Ideas; a take is gone.
 - **Copy** it with Ctrl C, X and V, or drag it with Alt held. **Duplicate**, or Ctrl D, puts another right after it. Drag across the bar numbers first, and all of that is for those bars, on every track and with their chords.
 - **Change** it: transpose it in the key or exactly (Shift with ↑ or ↓ is a step), by octaves, or snap its notes to the chords, so the melody follows when a chord changes. **As played** takes it all off. **Quantize** draws it to the beat. The notes you played are never changed.
-- One played on another instrument goes by the track's, and says so. The list under a track's name changes its instrument.
+- One played on another instrument goes by the track's, and says so. The button under a track's name changes its instrument.
 - **A project begins at bar 1.** Put something before it and that becomes bar 1; everything else moves along.
 
 **Chords and the key**
@@ -77,7 +81,8 @@ Setup can also make the pedals stay down until they're pressed again.
 | **Playing** | |
 | `main.js`, `input.js` | the page and its panels; the ways to play, and the keys |
 | `phrases.js` | capture: notes into phrases, phrases into ideas, cutting |
-| `scratch.js`, `scratch-panel.js`, `recent.js` | everything that's played, by session; its list; and the last three in the corner |
+| `scratch.js`, `scratch-panel.js`, `recent.js` | everything that's played, by session; its list in a project; and the ideas' own window |
+| `idea-list.js`, `instruments.js`, `chooser.js`, `controls.js` | every idea there is, by pages; what there is to play on; choosing it; and what both windows have |
 | `ideas.js` | hearing an idea, its tempo, and opening files |
 | `engine.js`, `web/engine/` | the instrument: live, in synthkit's AudioWorklet, and rendered to audio in a worker |
 | `click.js`, `listen.js`, `readings.js`, `click-panel.js` | the metronome, and finding or following the player's tempo |
@@ -123,10 +128,10 @@ kept either way, and the notes themselves are never changed. An exported MIDI fi
 so notes land on the bar lines.
 
 **The metronome** goes with the tracks in a project, and is silent when they are. With nothing on them, Play still goes along with it. Outside a project it goes by itself: it starts with
-the first note you play, which is beat one, and rests when you do. Under **Sound** it can start right away instead.
+the first note you play, which is beat one, and rests when you do. Under **Metronome** it can start right away instead.
 What's played to it knows its tempo. It never goes through the piano or into a file.
 
-It can also find the tempo from the playing (Sound, under Metronome). It's silent at
+It can also find the tempo from the playing (under **Metronome**). It's silent at
 first, usually for eight or ten beats, and joins in once it's sure of the beat and of which one
 begins the bar. **Find mine and keep it** settles
 with the player over the next two bars and then stays at that tempo, to a fraction of a BPM; **Follow me** speeds up and slows
@@ -158,6 +163,7 @@ tools/build.sh                                    # → dist/ ("page" skips the 
 python3 -m http.server -d dist                    # needs a server, not file://
 node --test tests/*.test.mjs                      # the musical logic
 node tests/browser.cjs                            # the whole thing, in Chromium
+node tests/ideas.cjs                              # the ideas' window and choosing instruments, in Chromium
 node tests/menu.cjs                               # the menu, in Chromium
 node tests/timeline.cjs                           # pieces and their tracks, in Chromium
 node tests/copying.cjs                            # copying, in Chromium

@@ -24,7 +24,7 @@ const plays = (l, name) => ({ ...l, i: { ...l.i, sound: { name, patch: { name } 
 
 test("the first idea sets one steady tempo, and its instrument is the track's", () => {
   const p = P(), a = idea(bent, all), r = T.place(p, item(a), 0); assert.equal(p.parts.length, 4); assert.equal(r.first, true); assert.equal(r.part, p.parts[0]); assert.equal(p.tempo, Math.round(a.tempo.bpm));
-  strikes(p, r.item).forEach((t, k) => near(t, (k * 60) / p.tempo)); assert.deepEqual(p.parts.map((x) => T.nameOf(p, x)), ["Felt", "Track 2", "Track 3", "Track 4"]);
+  strikes(p, r.item).forEach((t, k) => near(t, (k * 60) / p.tempo)); assert.deepEqual(p.parts.map((x) => T.nameOf(p, x)), ["Track 1", "Track 2", "Track 3", "Track 4"]);
 });
 test("following its timing instead, it's heard just as it was played", () => {
   const p = free(), a = idea(bent, all), b = idea(even(100), [0, 1, 1.6, 2, 3], { note: 40 }), A = T.place(p, item(a), 0).item, B = T.place(p, item(b), 0).item; strikes(p, A).forEach((t, k) => near(t, bent[k] - 1));
@@ -76,9 +76,10 @@ test("takes from a looped piece can still be gone through, and put on a track of
 });
 test("a track has one instrument, whatever its ideas were played on", () => {
   const p = P(), x = plays(idea(even(90), all), "Felt"), y = plays(idea(even(90), [0, 1]), "Grand"), a = T.place(p, item(x), 0), b = T.place(p, item(y), 20, { part: a.part.id }).item; assert.equal(T.clipOf(b, p).sound.name, "Felt"); assert.equal(b.versions[0].sound.name, "Grand", "the idea is as it was");
-  const was = T.clipOf(b, p).key; T.setSound(a.part, { name: "Upright", patch: { u: 1 } }); assert.equal(T.clipOf(b, p).sound.name, "Upright"); assert.notEqual(T.clipOf(b, p).key, was); assert.equal(T.nameOf(p, a.part), "Upright");
-  T.takeAway(p, b.id); T.takeAway(p, a.item.id); assert.equal(T.nameOf(p, a.part), "Upright", "picked by hand, it stays"); const c = T.place(p, item(y), 0); assert.equal(c.part, a.part); assert.equal(T.clipOf(c.item, p).sound.name, "Upright");
-  assert.equal(T.place(p, item(x), 30, { part: a.part.id }).sound.name, "Upright", "and it says so"); const d = T.place(p, item(y), 0), e = T.place(p, item(y), 0); assert.deepEqual([d, e].map((r) => T.nameOf(p, r.part)), ["Grand", "Grand 2"]); T.takeAway(p, d.item.id); assert.equal(T.nameOf(p, d.part), "Track 2"); assert.equal(T.nameOf(p, e.part), "Grand"); assert.equal(new Set(p.parts.map((q) => T.colorNumber(p, q.id))).size, 4);
+  const was = T.clipOf(b, p).key; T.setSound(a.part, { name: "Upright", patch: { u: 1 } }); assert.equal(T.clipOf(b, p).sound.name, "Upright"); assert.notEqual(T.clipOf(b, p).key, was); assert.equal(T.nameOf(p, a.part), "Track 1", "its name says nothing of that");
+  T.takeAway(p, b.id); T.takeAway(p, a.item.id); assert.equal(T.soundOf(p, a.part).name, "Upright", "picked by hand, it stays"); const c = T.place(p, item(y), 0); assert.equal(c.part, a.part); assert.equal(T.clipOf(c.item, p).sound.name, "Upright");
+  assert.equal(T.place(p, item(x), 30, { part: a.part.id }).sound.name, "Upright", "and it says so"); const d = T.place(p, item(y), 0), e = T.place(p, item(y), 0); assert.deepEqual([d, e].map((r) => T.nameOf(p, r.part)), ["Track 2", "Track 3"]);
+  d.part.called = "Hook"; assert.equal(T.nameOf(p, d.part), "Hook", "after the idea that was put there"); T.takeAway(p, d.item.id); assert.equal(T.nameOf(p, d.part), "Track 2", "until it's gone"); T.place(p, item(y), 0, { part: d.part.id }); assert.equal(T.nameOf(p, d.part), "Track 2", "and it doesn't come back with something else"); d.part.name = "Bass"; assert.equal(T.nameOf(p, d.part), "Bass"); assert.equal(new Set(p.parts.map((q) => T.colorNumber(p, q.id))).size, 4);
 });
 test("a piece from before there were four tracks sounds as it did", () => {
   const p = free(), a = T.place(p, item(plays(idea(bent, all), "Felt")), 0).item, b = T.place(p, item(plays(idea(even(90), [0, 1]), "Grand")), 0).item; b.at = -8; p.parts = [{ id: a.part, name: "Melody", volume: 0.5 }]; b.part = a.part; delete p.tempo; const gap = (q) => strikes(q, q.placed[0])[3] - strikes(q, q.placed[1])[0], was = gap(p);

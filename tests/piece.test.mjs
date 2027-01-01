@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { openFiles, clean, together } from "../web/js/piece.js";
+import { openFiles, clean, together, trackName } from "../web/js/piece.js";
 import { Catcher, addTake, filesOf, settle } from "./looped.mjs";
 import { loopOf } from "../web/js/loop.js";
 import * as Pieces from "../web/js/timeline.js";
@@ -47,6 +47,7 @@ test("zips open again, squeezed or not", async () => {
   const files = [["Ä b/piece.json", new TextEncoder().encode("{}".repeat(500))], ["Ä b/x.mid", new Uint8Array([1, 2, 3])]], back = await readZip(zipFile(files));
   assert.deepEqual(back.map(([n, b]) => [n, [...b]]), files.map(([n, b]) => [n, [...b]]));
 });
+test("a track's file says which it is, once", () => { assert.equal(trackName("Song", 1, "Track 2"), "Song Track 2"); assert.equal(trackName("Song", 1, "Hook"), "Song 2 Hook"); assert.equal(trackName("Song", 0, "Song"), "Song 1"); });
 test("names that a disk will take", () => { assert.equal(clean('a/b:c*"?  d.'), "a b c d"); assert.equal(clean("..."), "Idea"); assert.equal(clean("Yamaha C5 12/28 3:45pm 2"), "Yamaha C5 12-28 3.45pm 2"); });
 test("its other tracks come back too", () => {
   const idea = { ...played(), layers: [{ name: "Knight", events: [[6, [0x90, 80, 70]], [7, [0x80, 80, 0]]], before: [], length: 7, sound: { name: "Knight", patch: { a: 1 } }, muted: true }] }, tempo = readTempo(slice(idea).events), files = filesOf(idea, tempo);

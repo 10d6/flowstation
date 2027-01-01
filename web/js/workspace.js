@@ -4,6 +4,7 @@
 import { h, store } from "./dom.js";
 import { clickControls } from "./click-panel.js";
 import { quantizeControls } from "./quantize-panel.js";
+import { floatOver, instrument, volume } from "./controls.js";
 import { MOST, SNAPS, inKey, semitones, stepsFor, tidy } from "./change.js";
 import { Roll, colorOf } from "./roll.js";
 import { copyBars, copyChord, copyIdea, paste, twice } from "./copying.js";
@@ -17,7 +18,7 @@ const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kid
 
 export class Workspace {
   constructor(el, pieces, click, ideas, scratch) {
-    Object.assign(this, { el, pieces, click, ideas, scratch, kepts: new WeakMap(), piece: null, at: 0, track: null, armed: null, rec: null, sounds: () => [] });
+    Object.assign(this, { el, pieces, click, ideas, scratch, kepts: new WeakMap(), piece: null, at: 0, track: null, armed: null, rec: null, synths: () => [] });
     pieces.begun = (p) => this.begun(p); pieces.recorded = (p) => this.ended(p);
     new ResizeObserver(() => { if (this.piece) document.body.style.setProperty("--bar", `${el.offsetHeight}px`); }).observe(el);
     el.addEventListener("click", (e) => { const a = document.activeElement; if (e.detail && el.contains(a) && a.matches("button:not(.idea, .take, .chord, .sel)")) a.blur(); });   // so Space goes on meaning play
@@ -31,7 +32,7 @@ export class Workspace {
       stretch: (from, to) => { this.piece.region = { from, to, on: true }; this.from = null; this.did("the loop"); const w = this.chords.words({ at: from, length: to - from }); this.pieces.say(`${w[0].toUpperCase()}${w.slice(1)} ${w.startsWith("bars") ? "go" : "goes"} round. Loop turns that off`, 4000); },
       sized: (l) => this.sizes(l),
     });
-    this.roll.tall = store.get("trackHeight", 72); this.chords = new Chords(this); this.roll.also = this.chords.head; this.roll.drawn = () => this.chords.layout();
+    this.roll.tall = Math.max(52, store.get("trackHeight", 72)); this.chords = new Chords(this); this.roll.also = this.chords.head; this.roll.drawn = () => this.chords.layout();
     this.panel = new ScratchPanel({
       scratch, ideas, say: (t) => pieces.say(t, 4000), piece: () => this.piece, pieceName: (p) => pieces.list.find((x) => x.id === p.id)?.name, stopPiece: () => { if (pieces.playing || pieces.waiting) this.toggle(); },
       where: (i) => this.where(i), put: (i, o) => this.bring(i, o || undefined), onTrack: (i) => this.isOn(i), aim: (e) => this.roll.aim(e), picked: () => { this.roll.pick(null); },
@@ -51,13 +52,13 @@ export class Workspace {
     this.red = btn({ className: "record", onclick: () => this.record() }, h("i"));
     this.ways = btn({ className: "small ways", title: "The tempo bends as this track was played. Click for one steady tempo (Q)", onclick: () => this.steady(true) });
     this.loop = btn({ className: "small", title: "Play a stretch over and over. Drag along the bar numbers to choose it", onclick: () => this.round() }, "Loop");
-    this.met = btn({ className: "small", title: "The metronome's sound, volume and beats in a bar", onclick: () => this.metro() }, "Metronome"); this.ticks = btn({ className: "switch", role: "switch", "aria-label": "Metronome", title: "Metronome on or off (R)", onclick: () => this.tick() });
+    this.met = btn({ className: "small", title: "The metronome's sound, volume and beats in a bar, and quantizing what's recorded", onclick: () => this.metro() }, "Metronome"); this.ticks = btn({ className: "switch", role: "switch", "aria-label": "Metronome", title: "Metronome on or off (R)", onclick: () => this.tick() });
     this.side = btn({ className: "small side", title: "Your ideas, to hear and drag onto a track", onclick: () => this.aim(!this.wide) }, "Ideas");
-    this.head = h("div", { className: "top" }, this.play, this.red, this.title, h("label", { className: "tempo" }, this.bpm, "BPM"), this.keyed, this.ways, h("span", { className: "gap" }), this.loop, h("div", { className: "two met" }, this.met, this.ticks), this.side);
-    const sight = this.sight = h("div", { className: "sight" }, h("label", { className: "tallness", title: "How tall the tracks are" }, "Height", h("input", { type: "range", min: 48, max: 240, step: 4, value: this.roll.tall, "aria-label": "Height of the tracks", oninput: (e) => { this.roll.size(Number(e.target.value)); store.set("trackHeight", this.roll.tall); } })),
+    this.head = h("div", { className: "top" }, this.title, this.play, this.red, h("div", { className: "two met" }, this.met, this.ticks), h("label", { className: "tempo" }, this.bpm, "BPM"), this.keyed, this.ways, h("span", { className: "gap" }), volume(this.pieces.engine));
+    const sight = this.sight = h("div", { className: "sight" }, h("label", { className: "tallness", title: "How tall the tracks are" }, "Height", h("input", { type: "range", min: 52, max: 240, step: 4, value: this.roll.tall, "aria-label": "Height of the tracks", oninput: (e) => { this.roll.size(Number(e.target.value)); store.set("trackHeight", this.roll.tall); } })),
       h("div", { className: "steps", role: "group", "aria-label": "Zoom" }, btn({ "aria-label": "Zoom out", onclick: () => this.roll.zoom(1 / 1.5) }, "−"), btn({ className: "fit", title: "Show all of it", onclick: () => this.roll.fit() }, "Fit"), btn({ "aria-label": "Zoom in", onclick: () => this.roll.zoom(1.5) }, "+")));
     this.parts = h("div", { className: "parts" }); this.bench = h("div", { className: "bench" }); this.panel.key = null;
-    this.el.replaceChildren(h("div", { className: "main" }, this.head, this.desk = h("div", { className: "desk" }, h("i", { className: "corner" }), this.roll.ruler, this.chords.side, this.chords.lane, this.chords.finder, this.parts, this.roll.el), h("div", { className: "foot" }, this.bench, sight)), this.panel.el); this.desk.addEventListener("scroll", () => this.desk.classList.toggle("scrolled", this.desk.scrollTop > 0), { passive: true });
+    this.el.replaceChildren(h("div", { className: "main" }, this.head, this.desk = h("div", { className: "desk" }, h("i", { className: "corner" }), this.roll.ruler, this.chords.side, this.chords.lane, this.chords.finder, this.parts, this.roll.el), h("div", { className: "foot" }, this.side, this.loop, this.bench, sight)), this.panel.el); this.desk.addEventListener("scroll", () => this.desk.classList.toggle("scrolled", this.desk.scrollTop > 0), { passive: true });
     this.piece = piece; this.pieces.open(piece); this.el.hidden = false; this.aim(false); this.shown(); this.refresh(true); this.follow();
   }
   hide() { if (!this.piece) return; this.float(); this.pieces.close(); this.arm(null); const was = this.piece; this.piece = null; this.click.stop(); this.panel.chosen.clear(); this.el.hidden = true; this.closed?.(was); }
@@ -139,19 +140,19 @@ export class Workspace {
       const one = h("div", { className: "part", onclick: (e) => { if (!e.target.closest("button, input, select")) this.choose(x.id); } }, h("div", { className: "named" },
         btn({ className: "dot", "aria-pressed": String(on), "aria-label": `Choose ${name}`, title: on ? "Ideas are added here" : "Choose it, and ideas are added here", onclick: () => this.choose(x.id) }),
         h("input", { value: x.name || "", placeholder: name, title: "Its name", "aria-label": `Name of ${name}`, maxLength: 40, spellcheck: false, onchange: (e) => { const to = e.target.value.trim(); if (to) x.name = to; else delete x.name; e.target.blur(); this.did("the name of a track"); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } }), btn({ className: "ms arm", "aria-pressed": String(this.armed === x.id), "aria-label": `Arm ${name}`, title: this.armed === x.id ? "Armed: Record goes here" : "Arm it, to record on it. That chooses it too", onclick: () => this.arm(this.armed === x.id ? null : x.id) }, h("i")), btn({ className: "ms", "aria-pressed": String(!!x.muted), "aria-label": `Mute ${name}`, title: "Mute", onclick: () => flip(x, "muted", x.muted ? `hearing ${name}` : `muting ${name}`) }, "M"), btn({ className: "ms", "aria-pressed": String(!!x.solo), "aria-label": `Solo ${name}`, title: "Solo", onclick: () => flip(x, "solo", `solo for ${name}`) }, "S")),
-        h("div", { className: "level" }, this.instrument(x, name, empty && !x.picked ? null : sound), btn({ className: "ms lead", "aria-pressed": String(leader(p) === x.id), "aria-label": `${name} conducts`, title: leader(p) === x.id ? "The tempo bends as this track was played. Click for one steady tempo" : "Conductor: the tempo bends as this track was played, and the others go along", onclick: () => this.conductor(leader(p) === x.id ? null : x.id) }, "C"), h("input", { type: "range", min: 0, max: 1, step: 0.01, value: x.volume ?? 0.8, "aria-label": `Volume of ${name}`, title: "Volume. Double-click for as it was played", oninput: (e) => { x.volume = Number(e.target.value); this.pieces.touch(p, `the volume of ${name}`, `v ${x.id}`); }, onchange: (e) => e.target.blur(), ondblclick: (e) => { x.volume = e.target.value = 0.8; this.pieces.touch(p, `the volume of ${name}`); } })));
+        h("div", { className: "level" }, this.instrument(x, name, empty && !x.picked ? null : sound), h("input", { type: "range", min: 0, max: 1, step: 0.01, value: x.volume ?? 0.8, "aria-label": `Volume of ${name}`, title: "Volume. Double-click for as it was played", oninput: (e) => { x.volume = Number(e.target.value); this.pieces.touch(p, `the volume of ${name}`, `v ${x.id}`); }, onchange: (e) => e.target.blur(), ondblclick: (e) => { x.volume = e.target.value = 0.8; this.pieces.touch(p, `the volume of ${name}`); } }), btn({ className: "ms lead", "aria-pressed": String(leader(p) === x.id), "aria-label": `${name} conducts`, title: leader(p) === x.id ? "The tempo bends as this track was played. Click for one steady tempo" : "Conductor: the tempo bends as this track was played, and the others go along", onclick: () => this.conductor(leader(p) === x.id ? null : x.id) }, h("span", { className: "full" }, "Conductor"), h("span", { className: "short" }, "C"))));
       one.style.setProperty("--part", colorOf(p, x.id)); one.classList.toggle("on", on); one.classList.toggle("empty", empty); one.classList.toggle("picked", !!x.picked); return one;
     })); this.sizes();
     if (had) [...this.parts.querySelectorAll("button, input")].find((e) => e.getAttribute("aria-label") === had)?.focus({ preventScroll: true });
   }
-  // What the whole track is played on. The list is long, so it's only filled in when it's wanted.
-  instrument(x, name, sound) {
-    const el = h("select", { "aria-label": `Instrument of ${name}`, title: "The instrument for everything on this track" }, h("option", { value: "" }, sound ? sound.name : "Instrument"));
-    const fill = () => { if (el.options.length > 1) return; for (const [k, s] of this.sounds().entries()) if (s.name !== sound?.name) el.append(h("option", { value: k }, s.name)); };
-    el.addEventListener("pointerdown", fill); el.addEventListener("focus", fill);
-    el.addEventListener("change", () => { const s = this.sounds()[Number(el.value)]; el.blur(); if (el.value === "" || !s) return; setSound(x, s); this.did(`the instrument of ${name}`); });
-    return el;
+  // What the whole track is played on. Chosen by ear: what's on it is heard, unless the tracks are playing already.
+  instrument(x, name, sound) { return instrument(this.synths(), sound, name, () => this.choosing(x, name, sound)); }
+  choosing(x, name, sound) {
+    const first = () => { const i = onTrack(this.piece, x.id)[0], v = i && heard(i); return v && { ...v, id: i.id, layers: undefined, starts: [v.from], given: undefined }; };
+    this.pickFor({ what: name, sound, take: (s) => { setSound(x, s); this.did(`the instrument of ${name}`); const i = !this.pieces.playing && !this.pieces.waiting && first(); if (i) this.ideas.play(i, i.from); } });
   }
+  // The window for it. While something's being recorded, what's played stays on the instrument it was begun on.
+  pickFor(f) { const rec = !!this.rec; if (!rec) this.ideas.stop(); this.chooser.open({ ...f, closed: () => { this.ideas.stop(); this.voice(); } }); }
 
   // ---- the idea that's chosen --------------------------------------------------------
   tools() {
@@ -231,7 +232,7 @@ export class Workspace {
   // From scratch: a copy, with all its tracks if it has some. o: { at, part, drop }; without it, it goes to the playhead.
   async bring(idea, o) {
     const p = this.piece, tempo = await this.ideas.tempo(idea), list = versionsOf(idea, tempo, idea.name); if (this.piece !== p) return null;
-    const r = this.put((at) => { let first = null; for (const [k, v] of list.entries()) { const i = itemOf([v]), x = place(p, i, at.at, k ? {} : { lead: !!idea.followed, ...at }); if (!x && !k) return null; if (!x) p.aside.push(i); first ??= x; } return first; }, o, idea.name);
+    const r = this.put((at) => { let first = null; for (const [k, v] of list.entries()) { const i = itemOf([v]), x = place(p, i, at.at, k ? {} : { lead: !!idea.followed, ...at }); if (!x && !k) return null; if (x && !x.merged && onTrack(p, x.part.id).length === 1) x.part.called = v.name; if (!x) p.aside.push(i); first ??= x; } return first; }, o, idea.name);
     this.panel.update(); return r;
   }
 
@@ -318,12 +319,13 @@ export class Workspace {
   }
 
   // ---- what floats over it -----------------------------------------------------------------
-  float(kind = null, title = "", ...kids) {
-    this.pop?.remove(); this.pop = this.about = null; this.floating = kind; if (!kind) return;
-    this.pop = h("div", { className: "pop", role: "group", "aria-label": title }, h("div", { className: "setting" }, h("b", {}, title), btn({ className: "icon", "aria-label": "Close", onclick: () => this.float() }, "×")), ...kids);
-    this.el.append(this.pop);
+  float(kind = null, title = "", ...kids) { this.floated(kind, title, kids); }
+  floated(kind, title, kids, by) { this.pop?.remove(); this.pop = this.about = null; this.floating = kind; if (kind) this.pop = floatOver(this.el, title, () => this.float(), kids, by); }
+  metro() {
+    if (this.floating === "metronome") return this.float();
+    this.floated("metronome", "Metronome", [...clickControls(this.click, this.piece.meter, (m) => { const p = this.piece; p.meter = m; if (!this.pieces.has(p)) { this.click.setMeter(m); store.set("clickMeter", m); } this.did("beats in a bar"); }), h("label", { className: "setting" }, h("span", {}, "Count a bar in before recording"), h("input", { type: "checkbox", checked: store.get("countIn", true), onchange: (e) => store.set("countIn", e.target.checked) })), h("p", {}, "It goes with the tracks, at their tempo, when you play or record. It's never recorded itself."),
+      h("h3", {}, "Quantize what I record"), quantizeControls(this.ideas.input, (q) => this.ideas.setInput(q)), h("p", {}, "It's drawn to the beat as it's caught, and can be changed afterwards.")], this.met);
   }
-  metro() { if (this.floating === "metronome") return this.float(); this.float("metronome", "Metronome", ...clickControls(this.click, this.piece.meter, (m) => { const p = this.piece; p.meter = m; if (!this.pieces.has(p)) { this.click.setMeter(m); store.set("clickMeter", m); } this.did("beats in a bar"); }), h("label", { className: "setting" }, h("span", {}, "Count a bar in before recording"), h("input", { type: "checkbox", checked: store.get("countIn", true), onchange: (e) => store.set("countIn", e.target.checked) })), h("p", {}, "It goes with the tracks, at their tempo, when you play or record. It's never recorded itself.")); }
   exporting() {
     if (this.floating === "export") return this.float();
     const what = { mix: true, tracks: false, midi: false, ...store.get("export", {}) }, go = btn({ className: "small main" }, "Export"), any = () => { go.disabled = !what.mix && !what.tracks && !what.midi; };

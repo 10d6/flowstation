@@ -16,7 +16,7 @@ How to read it:
 
 | | |
 |---|---|
-| Built | [The menu](#the-menu) · [The background](#the-background) · [Two ways of being there](#two-ways-of-being-there) · [Tracks](#tracks) · [Recording](#recording) · [Ideas](#ideas) · [Time](#time) · [Key](#key) · [Chords](#chords) · [Copying](#copying) · [Changing an idea](#changing-an-idea): transpose, octave, snap to chords |
+| Built | [The menu](#the-menu) · [The background](#the-background) · [Two ways of being there](#two-ways-of-being-there) · [Tracks](#tracks) · [Recording](#recording) · [Ideas](#ideas) · [The ideas' window](#the-ideas-window) · [Choosing an instrument](#choosing-an-instrument) · [Time](#time) · [Key](#key) · [Chords](#chords) · [Copying](#copying) · [Changing an idea](#changing-an-idea): transpose, octave, snap to chords |
 | Next, in order | [The new layout](#the-new-layout), then [Playing a chord to choose it](#playing-a-chord-to-choose-it) · [More changes](#more-changes) · [Versions](#versions) · [Names for stretches of bars](#names-for-stretches-of-bars) |
 | Later, or not here | [Not now](#not-now) |
 
@@ -89,7 +89,7 @@ compares two choruses after the same verse. The composer copies a theme, makes o
 
 ## The menu
 
-One button at the top left, and nothing else up there. Under it: **Files**, **Background**, **Sound** (until the new layout gives each of its settings a place), **Setup** and **About**.
+One button at the top left, and nothing else up there. Under it: **Files**, **Background**, **Setup** and **About**. What's about sound is where it's used: on the top row of both windows, and beside each idea and track.
 
 - **Files**: Open, New project, New idea, Save, Export, and the last ten projects, by when they were last opened, closed or saved.
 - **New idea** is how a project is put away. There's no button for it in the window, and Esc doesn't do it: in a full-screen browser that leaves full screen.
@@ -106,21 +106,21 @@ Only the night sky, with its aurora. There were two more, a painted lake and a p
 
 ## Two ways of being there
 
-- **Playing** is how the app opens. There are no tracks. Everything is kept, and the last three ideas are in the corner, small. They fade while playing.
+- **Playing** is how the app opens. There are no tracks. Everything is kept, and the ideas are in [a window of their own](#the-ideas-window), which fades while playing.
 - **A project** is four tracks. Only what's recorded is kept. **New idea**, in the menu, puts it away and goes back to playing.
 
 A project is started from an idea, which goes on track 1, or blank, with the first track chosen, armed, and on the piano that was being played.
 It saves itself from the first thing that's put in it, and names itself; renaming is easy and never asked for.
 
-The window, from top to bottom: the project's name, tempo and key; the bar numbers; the chord lane, with its map under it when that's open; four tracks; and what can be done with whatever's chosen.
-Tracks are made taller together, by one slider. One with nothing on it is only a line.
+The window, from top to bottom: the project's name, Play, Record, the metronome, tempo, key and overall volume; the bar numbers; the chord lane, with its map under it when that's open; four tracks; and Ideas, Loop, and what can be done with whatever's chosen.
+Tracks are made taller together, by one slider. One with nothing on it is as tall as its controls.
 
 ## Tracks
 
 Four, each a horizontal piano roll with its own range of notes.
 
 - **One instrument each.** The first idea put on a track sets it, and later ones are heard with the track's. It can be changed at any time, for the whole track. The idea it came from stays as it was played.
-- A track is called after its instrument, or *Track 3* while it's empty, and can be renamed.
+- A track is called after the idea that was put on it first, or *Track 3*, and can be renamed. Its instrument is shown under its name. Its controls are all there even while it's empty.
 - **Mute, solo and volume.** There's no other mixing.
 - **Clicking a note chooses its whole idea.** It moves along its track and to another one, by dragging or the arrow keys, and lands on a beat. Delete removes it. Deleting is just that: a take isn't kept anywhere else.
 - **Dropping one on top of another merges them** into one idea with every note of both, going by the beats of the one that was there. Where both play the same key it's struck again, and a pedal is down while either has it down.
@@ -147,12 +147,28 @@ what's in it, quick to hear and quick to tidy.
 
 - **It's always recording** while no project is open. Pauses make the boundaries between ideas. There's no Keep: it's there already.
 - **It's a list by session**, newest first, headed by date and time: **Dec 28, 3:41pm**. In a project it's put away, behind a button, and opens down the right. Sessions since the app was opened are open; earlier ones are closed up.
-- **Names** are the instrument and when it began: **Yamaha C5 12/28 3:45pm**, with a number if there are two. It can be renamed. In a file's name it's `Yamaha C5 12-28 3.45pm`.
+- **Names** are when it began: **Dec 28, 3:45pm**, with a number if there are two. It can be renamed. The instrument isn't in it, since that can be changed.
 - **Hear it**: click it. While it sounds, a button on it shows that, and stops it. The arrow keys go to the next, so a session can be gone through quickly.
 - **Put it on a track**: drag it there, or use the button under it, which says where: the chosen track, or the first empty one, at the playhead. If something's there already, the first empty track; if none is, it asks. That button never covers anything.
   An idea that's on a track says so. It's a copy: neither has any more to do with the other.
 - **Remove it**: the × on it, or Delete. It goes at once, without a question, and Undo brings it back. Several can be chosen and removed together.
 - **Nothing is cleared by the app.** A session is cleared from its heading, which asks first.
+
+## The ideas' window
+
+Outside a project, ideas are shown as tracks are in one, so the two are learnt once. It fades while playing.
+
+- **On top**: Metronome and its switch, BPM, the overall volume, and *Start blank project*. When the metronome finds its own tempo, BPM shows what it hears and can't be typed in.
+- **Next idea** is what's about to be played. Its instrument is the one that's played on, and the idea keeps it.
+- **Then the last three**, each with play, name, instrument, its notes, *Add to new project* and ×. *Show more* has all of them, twenty to a page unless another number's chosen.
+- **An idea's instrument can be changed.** It's a setting of the whole idea, can be undone, and goes along when the idea starts a project. The notes stay as they were played.
+
+## Choosing an instrument
+
+One large window in the middle of the screen, for what's next, an idea, a track or the chords: synths down the side, then one's presets in groups, and a search through all of them.
+
+- **It's chosen by ear.** An idea is heard as soon as another's picked, and so is what's on a track, unless the tracks are playing. What's played on the keyboard meanwhile is heard on it too.
+- It stays open until it's closed, so a few can be tried. What's for playing is as it was afterwards.
 
 ## Time
 
@@ -256,15 +272,10 @@ In this order. The new layout was agreed on 1 January 2027, and comes first; the
 
 ## The new layout
 
-[Mocked up](https://claude.ai/artifact/NYzvkStNcFsuJSpnqKJXPf) on the owner's private canvas. The menu and the background were the first parts; these follow, each on its own.
+[Mocked up](https://claude.ai/artifact/NYzvkStNcFsuJSpnqKJXPf) on the owner's private canvas. The menu, the background and the two displays are built; these follow, each on its own.
 
-1. **The two displays.** In a project the top row is its name, Play, Record, Metronome and its switch, BPM, key and the overall volume; Loop, Ideas, Height and zoom go along the bottom. Each track has a name, an instrument, arm, mute, solo, volume and conductor.
-   While playing, the ideas get the same kind of window: Metronome, BPM, volume and *Start blank project* on top, then a row for the *next idea*, whose instrument is the one being played, and the last three, each with play, name, instrument, *Add to new project* and ×.
-   *Show more* opens all of them, twenty to a page. **Sound** goes from the menu: finding the tempo and quantizing move under Metronome.
-   - **Choosing an instrument**: a large window in the middle of the screen: synths down the left, then the presets in their groups, and a search.
-   - **Names** leave the instrument out, since it can be changed: an idea is called by its date and time, and a track is *Track 3*, or after the idea that started it.
-2. **Save and Export for ideas**: the ones chosen, or else the latest, as WAV or MIDI.
-3. **More synths**: String Model, Concert Flute, French Horn and Reed Organ. Each is fetched the first time it's chosen, and brings its own credits. Notes outside an instrument's range are left for later.
+1. **Save and Export for ideas**: the ones chosen, or else the latest, as WAV or MIDI.
+2. **More synths**: String Model, Concert Flute, French Horn and Reed Organ. Each is fetched the first time it's chosen, and brings its own credits. Notes outside an instrument's range are left for later.
 
 ## Playing a chord to choose it
 
