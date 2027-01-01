@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>flowStation</title>
+<meta name="description" content="A place to find musical ideas and develop them. Everything you play is kept as you go.">
+<meta name="theme-color" content="#0a111d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b3b5c'/%3E%3Cpath d='M9 10h14l2 14H7z' fill='%23f6a03c'/%3E%3Cpath d='M13 13h6l1 8h-8z' fill='%23ffe9a8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app-bd63be8469/style.css">
+</head>
+<body data-app="app-bd63be8469" data-engine="engine-7d7e8b8867" data-wasm-size="17740262">
+<div id="world" aria-label="A night sky, with an aurora that moves with what you play" role="img"></div>
+
+<main id="welcome">
+  <button type="button" id="begin">
+    <span class="name" role="heading" aria-level="1">flowStation</span>
+    <span id="lead">Click, or press any key, to begin</span>
+    <span id="load" role="status">Bringing in the piano…</span>
+  </button>
+</main>
+
+<div id="controls" hidden>
+  <button type="button" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="menus"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg></button>
+  <nav id="menus" aria-label="Menu" hidden>
+    <div class="sheet">
+      <button type="button" id="files-button" aria-expanded="false" aria-controls="files">Files</button>
+      <button type="button" data-panel="world" aria-expanded="false">Background</button>
+      <button type="button" data-panel="setup" aria-expanded="false">Setup</button>
+      <button type="button" id="about-button">About</button>
+    </div>
+    <div id="files" class="sheet" role="group" aria-label="Files" hidden></div>
+  </nav>
+</div>
+<section id="recent" aria-label="Ideas" hidden></section>
+<section id="work" aria-label="Project" hidden></section>
+<div id="panel" role="dialog" hidden></div>
+<div id="drop" aria-hidden="true"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app-bd63be8469/main.js"></script>
+</body>
+</html>
