@@ -24,14 +24,20 @@ export class History {
     if (join && last?.join === join && last.idea === idea && !this.future.length && t - last.t < JOIN) { last.is = is; last.t = t; return true; }
     return this.push({ idea, was, is, what, join, t });
   }
-  push(step) { this.past.push(step); if (this.past.length > MOST) this.past.shift(); this.future = []; return true; }
+  // Everything that's done in do() is one step.
+  together(what, work) {
+    const l = (this.group = []); try { work(); } finally { this.group = null; }
+    if (l.length === 1) this.push(l[0]); else if (l.length) this.push({ what, back: () => { for (const s of [...l].reverse()) this.one(s, "was"); }, again: () => { for (const s of l) this.one(s, "is"); } });
+  }
+  one(s, side) { if (s.idea && s[side]) { put(s.idea, s[side]); this.settle(s.idea); } else s[side === "was" ? "back" : "again"]?.(); }
+  push(step) { if (this.group) { this.group.push(step); return true; } this.past.push(step); if (this.past.length > MOST) this.past.shift(); this.future = []; return true; }
   undo() { return this.go(this.past, this.future, "was"); }
   redo() { return this.go(this.future, this.past, "is"); }
   go(from, to, side) {
     const s = from.pop();
     if (!s) return null;
     to.push(s);
-    if (s.idea && s[side]) { put(s.idea, s[side]); this.settle(s.idea); } else s[side === "was" ? "back" : "again"]?.();
+    this.one(s, side);
     return s;
   }
 }

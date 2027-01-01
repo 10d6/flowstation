@@ -14,6 +14,8 @@ import { Menu } from "./menu.js";
 import { Click } from "./click.js";
 import { Chooser } from "./chooser.js";
 import { IdeaList } from "./idea-list.js";
+import { IdeaFiles } from "./idea-files.js";
+import { ExportWindow } from "./export-window.js";
 import { presetsOf, same, synthFrom } from "./instruments.js";
 import { Tracker } from "./phrases.js";
 import { Sleep } from "./sleep.js";
@@ -140,14 +142,16 @@ let all = null; const synths = () => (engine.info ? (all ??= [synthFrom(engine.i
 const live = () => { const l = synths().flatMap(presetsOf), id = store.get("sound", "init"); return (l.find((p) => p.id === id) || l[0])?.sound; };
 function setLive(s) { const p = synths().flatMap(presetsOf).find((x) => same(x.sound, s)); if (p) store.set("sound", p.id); recent.update(); }
 const chooser = work.chooser = new Chooser({ synths, listen: (s) => { if (!work.rec) work.sounding(s); } });
-const recent = new Recent({ el: $("recent"), list: new IdeaList(scratch, ideas), ideas, click, engine, synths, live, setLive, choose: (f) => chooser.open(f), tick: () => work.tick(), keepTime: () => work.keepTime(), say, start: begin, blank });
+const list = new IdeaList(scratch, ideas), ideaFiles = new IdeaFiles({ ideas, engine, say }), exporter = work.exporter = new ExportWindow();
+const recent = new Recent({ el: $("recent"), list, ideas, click, engine, synths, live, setLive, choose: (f) => chooser.open(f), tick: () => work.tick(), keepTime: () => work.keepTime(), say, start: begin, blank });
 work.synths = synths;
 work.loose = () => open; work.current = () => tracker.current;
 work.taking = (on) => { if (on) { tracker.finish(now()); tracker.hold = true; } else { tracker.finish(now()); tracker.hold = false; } };
 // What's heard: what's being chosen, or an armed track's instrument, or else the one that's for playing.
 let lent = null;
 work.sounding = (s) => { const key = s && JSON.stringify(s.patch); if (key === lent || !open) return; lent = key; s ||= live(); if (JSON.stringify(tracker.sound?.patch) === JSON.stringify(s.patch)) return; tracker.setSound(s, now()); engine.setPatch(s.patch); };
-const menu = new Menu({ pieces, ideas, work, blank, openPiece, openLooped, onTracks, pickFiles: () => picker.click(), show: (what) => show(what),
+const exportIdeas = (l) => exporter.open({ what: l.length > 1 ? `${l.length} ideas` : l[0].name, key: "exportIdeas", first: { audio: true, midi: false }, rows: [["audio", "Audio", l.length > 1 ? "A WAV for each, on its instrument" : "A WAV, on its instrument"], ["midi", "MIDI", l.length > 1 ? "A file for each, with its tempo" : "The notes, pedals and tempo"]], go: (what) => { ideas.stop(); ideaFiles.export(l, what); } });
+const menu = new Menu({ chosen: () => recent.targets, ideaFiles, exportIdeas, pieces, ideas, work, blank, openPiece, openLooped, onTracks, pickFiles: () => picker.click(), show: (what) => show(what),
   play: () => { show(null); ideas.stop(); const p = work.piece; work.hide(); say(p && pieces.has(p) ? `${p.name} is under Files. What you play now is kept as an idea` : "Play. What you play is kept as you go", 4000); } });
 loadScratch().then((l) => scratch.load(l)).catch(unstored);
 work.added = () => world?.kept();
@@ -165,13 +169,14 @@ tracker.over = () => (pieces.playing ? { play: pieces.playing } : null);
 async function openAll(files) {
   if (!files.length) return;
   if (!open) return say("Click to begin first, then drop it again.");
-  const got = await ideas.open(files, { sound: live() }); if (!got) return;
+  const got = await ideas.open(files, { sound: live(), have: (id) => list.find(id) }); if (!got) return;
   show(null); body.classList.remove("playing");
   for (const x of got.pieces) { pieces.history.settle(x); pieces.add(x); pieces.store(x); }
   if (got.pieces.length) openPiece(got.pieces.at(-1));
   for (const i of got.looped) await openLooped(i, true);
-  // An idea by itself is with the others, chosen, to be put where it's wanted.
-  const i = got.ideas.at(-1); if (i) { if (!work.piece) openPiece(pieces.fresh()); work.aim(true); work.panel.open.set("older", true); work.panel.choose(i); }
+  // Ideas by themselves are with the others, chosen: in the project that's open, to be put where they're wanted, or outside one.
+  if (got.ideas.length && !work.piece) return recent.reveal(got.ideas);
+  const i = got.ideas.at(-1); if (i) { work.aim(true); work.panel.open.set("older", true); work.panel.choose(i); }
 }
 const bytesOf = async (f) => new Uint8Array(await f.arrayBuffer());
 const picker = h("input", { type: "file", multiple: true, accept: ".mid,.midi,.zip,.json", hidden: true, onchange: async () => { const l = [...picker.files]; picker.value = ""; openAll(await Promise.all(l.map(async (f) => [f.name, await bytesOf(f)]))); } });
@@ -203,7 +208,7 @@ const slider = (name, value, min, max, step, fmt, set) => {
 const pct = (v) => `${Math.round(v * 100)}%`;
 const SHORTCUTS = [["Space", "In a project: play, or stop. Otherwise: hear what I just played"], ["Enter", "In a project: record on the armed track, and stop. Otherwise: start a project with what I just played"], ["Shift Space", "Play from the start"], ["Home", "Back to bar 1, or the start of the loop"], ["← →", "Back or on a bar"],
   ["Q", "A track's own timing, or one steady tempo"], ["R", "Metronome"], ["I", "The chord map"], ["Ctrl Z", "Undo"], ["Ctrl Shift Z", "Redo (or Ctrl Y)"], ["Ctrl C, X, V", "Copy, cut and paste what's chosen, or the bars that loop"], ["Ctrl D", "Another right after it"], ["Esc", "Put things away"],
-  ["On tracks", "← → move the chosen idea a beat (Shift: a bar), ↑ ↓ to another track. Shift ↑ ↓ transposes it. Dragged with Alt, it's a copy. Delete or Backspace removes it"], ["In ideas", "↑ ↓ hear the next idea, Delete removes it. In a project, Shift or Ctrl chooses several"]];
+  ["On tracks", "← → move the chosen idea a beat (Shift: a bar), ↑ ↓ to another track. Shift ↑ ↓ transposes it. Dragged with Alt, it's a copy. Delete or Backspace removes it"], ["In ideas", "↑ ↓ hear the next idea, Delete removes it, Shift or Ctrl chooses several"]];
 const PANELS = {
   world: () => {
     if (!world) return [h("h2", {}, "Background"), h("p", {}, "This computer can't draw the moving sky (it needs WebGL 2), so this is a picture of it. Everything else works as it should.")];
@@ -298,7 +303,7 @@ function workKey(e, k, at) {
 const taken = (t) => t.matches?.("input:not([type=range]):not([type=checkbox]), textarea, select, summary, a, button:not([role=slider], .idea, .take, .chord, .sel)");
 addEventListener("keydown", (e) => {
   if (menu.modal) return;   // a window closes itself with Esc
-  if (e.key === "Escape") { if (menu.open) menu.turn(false); else if (panel) show(null); else if (work.pop) work.float(); else if (recent.pop) recent.float(); else if (work.panel.chosen.size) { ideas.stop(); work.panel.choose(null); } else if (work.piece && work.chords.clear()) { /* let go of a chord */ } else if (work.chosen) work.roll.pick(null); else if (work.piece && work.track) work.choose(null); else if (work.piece) { if (work.wide) work.aim(false); } else ideas.stop(); return; }
+  if (e.key === "Escape") { if (menu.open) menu.turn(false); else if (panel) show(null); else if (work.pop) work.float(); else if (recent.pop) recent.float(); else if (work.panel.chosen.size) { ideas.stop(); work.panel.choose(null); } else if (work.piece && work.chords.clear()) { /* let go of a chord */ } else if (work.chosen) work.roll.pick(null); else if (work.piece && work.track) work.choose(null); else if (work.piece) { if (work.wide) work.aim(false); } else { ideas.stop(); if (recent.chosen.size) recent.pick([]); } return; }
   const z = e.key.toLowerCase();
   if (open && (e.ctrlKey || e.metaKey) && !e.altKey && (z === "z" || z === "y") && !e.target.matches?.("input:not([type=range]):not([type=checkbox]), textarea")) { e.preventDefault(); return back(z === "y" || e.shiftKey ? "redo" : "undo"); }
   // What's chosen on the tracks comes before any words that are selected: a name or tempo that was typed stays so, out of sight.
@@ -312,7 +317,7 @@ addEventListener("keydown", (e) => {
   if (k === "Space") { e.preventDefault(); if (e.repeat) return; if (ideas.playing) return ideas.stop(); show(null); recent.hear(); }
   else if (k === "KeyR" && !e.repeat) work.tick();
   else if (at && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); recent.step(k === "ArrowUp" ? -1 : 1); }
-  else if (at && (k === "Delete" || k === "Backspace") && recent.chosen) { e.preventDefault(); recent.remove(recent.chosen); }
+  else if (at && (k === "Delete" || k === "Backspace") && recent.chosen.size) { e.preventDefault(); recent.remove(recent.targets); }
 });
 for (const t of ["pointermove", "pointerdown"]) addEventListener(t, (e) => { if (e.pointerType === "mouse" && (e.movementX || e.movementY || t === "pointerdown") && !input.touches.size) body.classList.remove("playing"); });
 

@@ -207,15 +207,14 @@ export class Pieces {
 
   // ---- writing it out ---------------------------------------------------------------
   async save(piece) {
-    try { if (!(await this.ideas.folder.ready())) return this.nowhere(); this.ideas.wrote(piece, await this.ideas.folder.write(clean(piece.name), piece.id, [this.own(piece)])); this.store(piece); return true; } catch (err) { return this.ideas.unsaved(err); }
+    try { if (!(await this.ideas.folder.ready())) return this.ideas.nowhere(); this.ideas.wrote(piece, await this.ideas.folder.write(clean(piece.name), piece.id, [this.own(piece)])); this.store(piece); return true; } catch (err) { return this.ideas.unsaved(err); }
   }
   own(piece) { return ["piece.json", new TextEncoder().encode(JSON.stringify(fileOf(piece)) + "\n")]; }
-  nowhere() { this.say("No folder chosen. Choose one in Setup, or use Downloads.", 7000); return false; }
   // what: { mix, tracks, midi }. All from bar 1, so they line up.
   async export(piece, what) {
     try {
       const all = wholeOf(piece); if (!all) { this.say("There's nothing on the tracks yet"); return false; }
-      if (!(await this.ideas.folder.ready())) return this.nowhere();
+      if (!(await this.ideas.folder.ready())) return this.ideas.nowhere();
       const n = clean(piece.name), files = [this.own(piece)], mix = [];
       for (const [i, x] of all.parts.entries()) {
         const own = nameOf(piece, x.part), name = trackName(n, i, own), on = audible(piece, x.part);
