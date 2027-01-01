@@ -1,6 +1,6 @@
 # flowStation
 
-A place to play. You choose the weather, a painted lake opens, and what you play
+A place to play. It opens on a night sky with an aurora, and what you play
 moves it. Everything is caught as you go; when you like something, you start a project with it,
 and it's yours as audio, MIDI and the piano's preset.
 
@@ -17,7 +17,7 @@ What was decided, why, and what comes next: **[docs/DESIGN.md](docs/DESIGN.md)**
 
 ## Playing
 
-It opens for playing. **Everything you play is kept by itself**, an idea each time you pause, and your last three are in the corner. They fade while you play.
+A click or a key begins: a browser allows no sound before that, and a MIDI keyboard doesn't count. It opens for playing. **Everything you play is kept by itself**, an idea each time you pause, and your last three are in the corner. They fade while you play.
 
 - **Click one to hear it**, or press Space for the latest. × removes it, and Ctrl Z brings it back.
 - **Start a project** puts it on track 1 of a new one. Enter, or a key or pedal you've chosen in Setup, does that with the latest.
@@ -96,7 +96,7 @@ Setup can also make the pedals stay down until they're pressed again.
 | `files.js`, `piece.js` | WAV, MIDI and zip; and opening what was saved |
 | **The scene** | |
 | `feel.js` | playing into weather: how busy, how open, how warm |
-| `world/` | the lake, painted (`lake.js`, `shaders.js`) and as a photograph (`photo.js`, `photo-shaders.js`), and the night sky (`aurora.js`, `aurora-shaders.js`). They share the weather (`moods.js`), the plants (`plants.js`), the stars (`night.js`) and the noise (`noise.js`) |
+| `world/` | the night sky and its aurora (`aurora.js`, `aurora-shaders.js`, `sky-shaders.js`), its stars (`night.js`, `stars.js`), and its moods and what's remembered of them (`moods.js`) |
 | `detail.js`, `sleep.js` | how richly to paint: four levels, or Auto; and resting when nobody's there |
 | `menu.js`, `recents.js`, `credits.js` | the menu, opening a project and About; which were used last; and what licences ask to be said |
 | `dom.js` | small helpers for the page, and settings |
@@ -104,26 +104,17 @@ Setup can also make the pedals stay down until they're pressed again.
 (All in `web/js/`.) `instruments/piano` is [10d6/piano](https://github.com/10d6/piano), pinned; its own synthkit supplies the build and the worklet.
 
 Only notes are recorded, never audio: an idea is played again through the same
-piano, and a project's tracks are rendered in the background so four need no more than one. The lake is brush strokes, each fixed to
-something in the scene (a cloud, a fir, a patch of water, a ring), so
-they travel with it, and each leaves its thickness for the light to catch. Notes act at once, wind and light over seconds, the time of day
+piano, and a project's tracks are rendered in the background so four need no more than one. Notes act at once, wind and light over seconds, the time of night
 over minutes.
 
-The photograph is worked out rather than pictured: light scattered by air, clouds
-with depth, mountains, and water that carries real waves, so a note in the rain
-makes rings that cross and bend the light. At night the stars are
+The sky is worked out rather than pictured. The aurora is folded curtains of light from 95 to 320 km up, green low and red high. They're the
+instrument laid out across the view, so each note lights them at its pitch. The stars are
 real ones, down to magnitude 7.2 (`stars.js`, made by `tools/stars.mjs` from d3-celestial's
 catalogue), with the Milky Way behind them. The sky turns faster as you play, on an axis
-chosen to keep the Milky Way in view. The mountains are drawn once, in small pieces, before it appears.
-The third look is only the night sky, with an aurora (`aurora.js`, `aurora-shaders.js`):
-folded curtains of light from 95 to 320 km up, green low and red high. They're the
-instrument laid out across the view, so each note lights them at its pitch. Moods still work: Stormy is a solar storm.
+chosen to keep the Milky Way in view.
 
-Looks are chosen on the first page or under Background, and each keeps its own detail.
-
-The sun and moon can be to the side, behind you, behind cloud or ahead (Background).
-Notes a second set the pace of the weather: play fast and the wind gets up and the
-clouds race.
+**Background**, in the menu, has four moods (Stormy is a solar storm), the time of night, cloud, wind and mist, and how strongly the sky answers. It opens as you left it; the first time, on Still.
+Where the sky can't be drawn (it needs WebGL 2) there's a picture of it, `still.jpg`, and everything else works.
 
 **Tempo** is worked out when an idea goes in a project: where each beat fell, which changes of
 tempo were meant (far enough, one way, and fast enough) and which were drift. On a track

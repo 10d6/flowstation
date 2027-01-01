@@ -4,28 +4,18 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { height: 100%; margin: 0; overflow: hidden; background: linear-gradient(#54759c, #f0b67c 48%, #4d5f7d 50%, #243650); overscroll-behavior: none; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: linear-gradient(#05080d, #0b1a24 70%, #0d2a26); overscroll-behavior: none; }
 #world { position: fixed; inset: 0; touch-action: none; }
 #world canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.5s ease-in-out; }
 #world canvas.up { opacity: 1; }
+/* Where it can't be drawn: a picture of it, only fetched then. */
+#world.still { background: url("still.jpg") center / cover; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 1px solid transparent; border-radius: 999px; padding: .5rem 1rem; min-height: 40px; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
-#welcome { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; text-align: center; padding: 1.5rem; gap: .25rem; background: radial-gradient(ellipse 75% 65% at center, #131c30c7, #131c3055 65%, transparent); transition: opacity 1.4s, visibility 1.4s; pointer-events: none; }
-#welcome > * { pointer-events: auto; }
-#welcome.gone { opacity: 0; visibility: hidden; }
-h1 { font-weight: 400; font-size: clamp(2.6rem, 8vw, 5rem); letter-spacing: -.02em; line-height: 1; margin: 0; }
-#welcome p { margin: 0; }
-#lead { font-size: 1.2rem; color: var(--soft); }
-#moods { display: grid; grid-template-columns: repeat(4, minmax(0, 11rem)); gap: .75rem; margin: 2rem 0 1.25rem; }
-.mood { border: 1px solid var(--line); border-radius: 14px; padding: .9rem 1rem; text-align: left; background: #1a233899; display: grid; gap: .1rem; transition: border-color .2s, background .2s; }
-.mood:hover, .mood[aria-pressed="true"] { border-color: var(--lamp); background: #1a2338d9; }
-.mood b { font-weight: 400; font-size: 1.2rem; }
-.mood span { font-size: .88rem; color: var(--soft); line-height: 1.3; }
-#looks { margin-bottom: 1rem; justify-content: center; }
-#looks button { background: #1a233899; }
-#load { font-size: .95rem; min-height: 1.5em; font-variant-numeric: tabular-nums; }
-.hint { font-size: .95rem; color: var(--soft); }
+#welcome { position: fixed; inset: 0; transition: opacity 1.4s, visibility 1.4s; } #welcome.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+#begin { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .9rem; padding: 1.5rem; border: 0; border-radius: 0; text-align: center; background: radial-gradient(ellipse 75% 65% at center, #05080ea6, #05080e40 65%, transparent); } #begin:focus-visible { outline-offset: -6px; }
+#begin .name { font-size: clamp(2.8rem, 9vw, 5rem); letter-spacing: -.02em; line-height: 1; } #lead { font-size: 1.25rem; transition: opacity .3s; } .going #lead { opacity: 0; } #load { font-size: .95rem; min-height: 1.5em; color: #ddd7cc; font-variant-numeric: tabular-nums; }
 #controls { position: fixed; inset: 0 auto auto 0; display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; padding: max(.75rem, env(safe-area-inset-top)) 1.25rem 0 max(1.25rem, env(safe-area-inset-left)); transition: opacity .7s; pointer-events: none; }
 #controls > * { pointer-events: auto; } #controls.open { z-index: 4; }
 #menu { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; border-color: var(--line); background: #1a233899; } #menu:hover, #menu[aria-expanded="true"] { background: var(--glass); } #menu[aria-expanded="true"] { border-color: var(--lamp); }
@@ -67,7 +57,7 @@ body.dropping #drop { opacity: 1; visibility: visible; }
 input[type="range"] { width: 100%; accent-color: var(--lamp); height: 24px; margin: 0; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
 .choices button { border-color: var(--line); border-radius: 10px; padding: .45rem .8rem; text-align: left; line-height: 1.25; }
-.choices button:hover { background: #f8f1e414; }
+.choices span { display: block; font-size: .85rem; color: var(--soft); } .choices button:hover { background: #f8f1e414; }
 .choices button[aria-pressed="true"] { border-color: var(--lamp); background: #ffb45422; }
 .small { border: 1px solid var(--line); font-size: .95rem; padding: .3rem .85rem; min-height: 36px; }
 .small:hover { background: #f8f1e41a; }
@@ -89,12 +79,10 @@ summary { cursor: pointer; color: var(--soft); font-size: .95rem; padding: .4rem
 #toast { position: fixed; left: 50%; bottom: max(1.9rem, env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100vw - 18rem); background: var(--glass); border-radius: 999px; padding: .5rem 1.2rem; opacity: 0; transition: opacity .35s; pointer-events: none; text-align: center; }
 #toast.on { opacity: 1; }
 @media (max-width: 640px) {
-  #moods { grid-template-columns: 1fr 1fr; }
   #controls { padding-left: 1rem; } #menus { flex-direction: column; max-height: calc(100dvh - 5rem); overflow: auto; } #menus .sheet { flex: none; max-height: none; } .window .from { flex-direction: column; align-items: flex-start; }
   #toast { bottom: 6rem; max-width: calc(100vw - 2rem); border-radius: 16px; }
   #panel { left: 1rem; }
 }
-@media (max-height: 520px) { #moods { margin: .8rem 0 .6rem; } h1 { font-size: 2.2rem; } .mood { padding: .5rem .8rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; animation-duration: .01s !important; } }
 /* A piece: its four tracks, and the ideas beside them. */
 #work { position: fixed; left: max(1.25rem, env(safe-area-inset-left)); right: max(1.25rem, env(safe-area-inset-right)); bottom: max(1.25rem, env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr) 15.5rem; grid-template-rows: minmax(0, 1fr); min-height: min(16rem, calc(100dvh - 5.5rem)); max-height: calc(100dvh - 5.5rem); font-size: .8rem; background: #1a2338d9; border: 1px solid var(--line); border-radius: 18px; animation: rise .28s ease-out; transition: background .5s, border-color .5s; }

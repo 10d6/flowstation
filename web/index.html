@@ -5,20 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>flowStation</title>
 <meta name="description" content="A place to find musical ideas and develop them. Everything you play is kept as you go.">
-<meta name="theme-color" content="#2b3b5c">
+<meta name="theme-color" content="#0a111d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b3b5c'/%3E%3Cpath d='M9 10h14l2 14H7z' fill='%23f6a03c'/%3E%3Cpath d='M13 13h6l1 8h-8z' fill='%23ffe9a8'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="{{APP}}/style.css">
 </head>
 <body data-app="{{APP}}" data-engine="{{ENGINE}}" data-wasm-size="{{WASM_SIZE}}">
-<div id="world" aria-label="A lake that moves with what you play" role="img"></div>
+<div id="world" aria-label="A night sky, with an aurora that moves with what you play" role="img"></div>
 
 <main id="welcome">
-  <h1>flowStation</h1>
-  <p id="lead">Choose the weather, then play.</p>
-  <div id="moods" role="group" aria-label="Mood"></div>
-  <div id="looks" class="levels" role="group" aria-label="Look"></div>
-  <p id="load" role="status">Bringing in the piano…</p>
-  <p class="hint">Play a MIDI keyboard, or the A–K keys.</p>
+  <button type="button" id="begin">
+    <span class="name" role="heading" aria-level="1">flowStation</span>
+    <span id="lead">Click, or press any key, to begin</span>
+    <span id="load" role="status">Bringing in the piano…</span>
+  </button>
 </main>
 
 <div id="controls" hidden>

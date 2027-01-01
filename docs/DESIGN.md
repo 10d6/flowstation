@@ -16,7 +16,7 @@ How to read it:
 
 | | |
 |---|---|
-| Built | [The menu](#the-menu) · [Two ways of being there](#two-ways-of-being-there) · [Tracks](#tracks) · [Recording](#recording) · [Ideas](#ideas) · [Time](#time) · [Key](#key) · [Chords](#chords) · [Copying](#copying) · [Changing an idea](#changing-an-idea): transpose, octave, snap to chords |
+| Built | [The menu](#the-menu) · [The background](#the-background) · [Two ways of being there](#two-ways-of-being-there) · [Tracks](#tracks) · [Recording](#recording) · [Ideas](#ideas) · [Time](#time) · [Key](#key) · [Chords](#chords) · [Copying](#copying) · [Changing an idea](#changing-an-idea): transpose, octave, snap to chords |
 | Next, in order | [The new layout](#the-new-layout), then [Playing a chord to choose it](#playing-a-chord-to-choose-it) · [More changes](#more-changes) · [Versions](#versions) · [Names for stretches of bars](#names-for-stretches-of-bars) |
 | Later, or not here | [Not now](#not-now) |
 
@@ -95,6 +95,14 @@ One button at the top left, and nothing else up there. Under it: **Files**, **Ba
 - **New idea** is how a project is put away. There's no button for it in the window, and Esc doesn't do it: in a full-screen browser that leaves full screen.
 - **Open** lists every project, where they're also deleted, the looped ones from before, and opens files from the computer.
 - **About** has the credits and licences.
+
+## The background
+
+Only the night sky, with its aurora. There were two more, a painted lake and a photograph of one; they were taken out, so there's nothing to choose before playing.
+
+- **It opens on Still** the first time, and then as it was left, sliders and all. *Back to Still* undoes everything there.
+- **The first page** is the name and *Click, or press any key, to begin*. It can't go altogether: browsers allow no sound before that, and a MIDI note doesn't count.
+- **Where it can't be drawn**, there's a still picture of it, and Background says so.
 
 ## Two ways of being there
 
@@ -248,17 +256,15 @@ In this order. The new layout was agreed on 1 January 2027, and comes first; the
 
 ## The new layout
 
-[Mocked up](https://claude.ai/artifact/NYzvkStNcFsuJSpnqKJXPf) on the owner's private canvas. The menu was the first part; these follow, each on its own.
+[Mocked up](https://claude.ai/artifact/NYzvkStNcFsuJSpnqKJXPf) on the owner's private canvas. The menu and the background were the first parts; these follow, each on its own.
 
-1. **Only the aurora.** Painted and Photograph are deleted (the aurora uses some of the photograph's shaders). It opens on Aurora and Still, or as Background was last left, sliders too.
-   A still picture of it stands in where it can't be drawn. The first page is only *Click, or press any key, to begin*: browsers allow no sound before that, and a MIDI note doesn't count.
-2. **The two displays.** In a project the top row is its name, Play, Record, Metronome and its switch, BPM, key and the overall volume; Loop, Ideas, Height and zoom go along the bottom. Each track has a name, an instrument, arm, mute, solo, volume and conductor.
+1. **The two displays.** In a project the top row is its name, Play, Record, Metronome and its switch, BPM, key and the overall volume; Loop, Ideas, Height and zoom go along the bottom. Each track has a name, an instrument, arm, mute, solo, volume and conductor.
    While playing, the ideas get the same kind of window: Metronome, BPM, volume and *Start blank project* on top, then a row for the *next idea*, whose instrument is the one being played, and the last three, each with play, name, instrument, *Add to new project* and ×.
    *Show more* opens all of them, twenty to a page. **Sound** goes from the menu: finding the tempo and quantizing move under Metronome.
    - **Choosing an instrument**: a large window in the middle of the screen: synths down the left, then the presets in their groups, and a search.
    - **Names** leave the instrument out, since it can be changed: an idea is called by its date and time, and a track is *Track 3*, or after the idea that started it.
-3. **Save and Export for ideas**: the ones chosen, or else the latest, as WAV or MIDI.
-4. **More synths**: String Model, Concert Flute, French Horn and Reed Organ. Each is fetched the first time it's chosen, and brings its own credits. Notes outside an instrument's range are left for later.
+2. **Save and Export for ideas**: the ones chosen, or else the latest, as WAV or MIDI.
+3. **More synths**: String Model, Concert Flute, French Horn and Reed Organ. Each is fetched the first time it's chosen, and brings its own credits. Notes outside an instrument's range are left for later.
 
 ## Playing a chord to choose it
 
@@ -361,7 +367,7 @@ aside       [ like placed ]                          only in older pieces: kept,
 - **28 December: fewer inventions.** After playing with the first two steps, the owner found it ignored too many conventions. It became four ordinary piano roll tracks and a chord track at one steady tempo, always beginning at bar 1. The rhythm track went.
 - **29 December: recording is asked for.** Always recording, inside a project too, was too extreme: it kept forcing the app to assume what each recording was for. So playing and developing were kept apart. The looping window from before was taken out; looped projects open on four tracks as a copy, takes as versions.
 - **30 December.** Chords, copying and the first changes were built. The outline for the next chord stopped moving by itself, and playing begins at bar 1 or the loop.
-- **1 January 2027.** Pieces became projects, as in other DAWs, and the row of menus became one button.
+- **1 January 2027.** Pieces became projects, as in other DAWs, and the row of menus became one button. The painted lake and the photograph were taken out, leaving the aurora.
 
 ## Answered
 
