@@ -11,7 +11,7 @@ import { Scratch } from "./scratch.js";
 import { dropScratch, loadScratch, putScratch } from "./shelf.js";
 import { Workspace, converted } from "./workspace.js";
 import { bpmOf, setSound as setTrack } from "./timeline.js";
-import { piecesOf } from "./loop.js";
+import { Menu } from "./menu.js";
 import { Click, MODES } from "./click.js";
 import { clickControls } from "./click-panel.js";
 import { quantizeControls } from "./quantize-panel.js";
@@ -114,14 +114,14 @@ function play(b, { at, time: stamp } = {}) {
   tracker.midi(stamp ? stamp / 1000 : now(), b[0] === 0x91 || b[0] === 0x81 ? [b[0] - 1, b[1], b[2]] : b);
   hand = now();
   visit(b, at);
-  if ((b[0] & 0xf0) === 0x90 && b[2] > 0) { lastSeen = now(); if (!panel && !work.piece) body.classList.add("playing"); }
+  if ((b[0] & 0xf0) === 0x90 && b[2] > 0) { lastSeen = now(); if (!panel && !menu.open && !menu.modal && !work.piece) body.classList.add("playing"); }
 }
 // Enter, and a key or pedal of the person's choosing: while playing, starts a piece with what was just played; in a piece, records.
 function press() {
-  if (!open) return;
+  if (!open || menu.modal) return;
   if (work.piece) return work.wide && work.panel.only ? void work.panel.placed(work.panel.only, null) : work.record();
   const p = tracker.current;
-  if (p) { p.begins = true; if (tracker.held.size || tracker.controls.pedal) return say("Starting a piece with it when you let go"); return void tracker.finish(tracker.lastEvent); }
+  if (p) { p.begins = true; if (tracker.held.size || tracker.controls.pedal) return say("Starting a project with it when you let go"); return void tracker.finish(tracker.lastEvent); }
   begin(recent.next);
 }
 // A piece from an idea: it goes on track 1.
@@ -130,7 +130,7 @@ async function begin(i) { if (!i) return say("Play something first"); const p = 
 function blank() { openPiece(pieces.fresh()); work.prepare({ ...tracker.sound }); }
 // With nothing open it's for playing: everything is kept, and the last few ideas are in the corner.
 function home() { queueMicrotask(() => { recent.show(open && !work.piece); work.keepTime(); }); }
-function openPiece(piece) { show(null); body.classList.remove("playing"); ideas.stop(); if (work.piece !== piece) work.show(piece); home(); }
+function openPiece(piece) { show(null); body.classList.remove("playing"); ideas.stop(); if (work.piece !== piece) work.show(piece); menu.use(piece); home(); }
 // One from before there were tracks: the same music on four of them, takes as versions. The looped one stays stored as it
 // is. Opened again, it's the same piece that comes up, unless that was let go of.
 const onTracks = (idea) => pieces.list.find((p) => p.looped === idea.id);
@@ -157,15 +157,15 @@ input.onMidi = () => { if (panel === "setup") show("setup"); if (input.midi.stat
 
 const ideas = new Ideas({
   engine, click, say,
-  changed: () => { work.update(); recent.update(); if (panel === "pieces") show("pieces"); },
+  changed: () => { work.update(); recent.update(); menu.update(); },
   playNote: (b) => visit(b, undefined, 1),
   stopNotes: () => { if (world) { for (const w of [world, leaving]) if (w) { for (const r of w.ripples) if (r.key >> 12 === 1) r.held = false; w.setPedal(false); } } feel.held.clear(); },
 });
 
-const pieces = new Pieces({ engine, click, ideas, say, playNote: (b) => visit(b, undefined, 1), stopNotes: ideas.stopNotes, changed: () => { work.update(); if (panel === "pieces") show("pieces"); } });
+const pieces = new Pieces({ engine, click, ideas, say, playNote: (b) => visit(b, undefined, 1), stopNotes: ideas.stopNotes, changed: () => { work.update(); menu.update(); } });
 const scratch = new Scratch({ history: ideas.history, put: (i) => putScratch(i).catch(unstored), drop: (id) => dropScratch(id).catch(unstored), changed: () => { work.panel.update(); recent.update(); } });
 let warned = false;
-function unstored(err) { console.error(err); if (!warned) { warned = true; say("This browser isn't storing what you play. Save the pieces you want before you close the page.", 8000); } }
+function unstored(err) { console.error(err); if (!warned) { warned = true; say("This browser isn't storing what you play. Save the projects you want before you close the page.", 8000); } }
 const work = new Workspace($("work"), pieces, click, ideas, scratch);
 const recent = new Recent({ el: $("recent"), scratch, ideas, say, start: begin, blank });
 work.loose = () => open; work.current = () => tracker.current;
@@ -173,9 +173,11 @@ work.taking = (on) => { if (on) { tracker.finish(now()); tracker.hold = true; } 
 // The piano that's heard: an armed track's instrument, or else the one that was chosen under Sound.
 let lent = null;
 work.sounding = (s) => { const key = s && JSON.stringify(s.patch); if (key === lent || !open) return; lent = key; if (!s) { const p = engine.info.presets.find((x) => x.id === store.get("sound", "init")) || engine.info.presets[0]; s = { name: soundName(p), patch: p.patch }; } if (JSON.stringify(tracker.sound?.patch) === JSON.stringify(s.patch)) return; tracker.setSound(s, now()); engine.setPatch(s.patch); };
+const menu = new Menu({ pieces, ideas, work, blank, openPiece, openLooped, onTracks, pickFiles: () => picker.click(), show: (what) => show(what),
+  play: () => { show(null); ideas.stop(); const p = work.piece; work.hide(); say(p && pieces.has(p) ? `${p.name} is under Files. What you play now is kept as an idea` : "Play. What you play is kept as you go", 4000); } });
 loadScratch().then((l) => scratch.load(l)).catch(unstored);
 work.added = () => world?.kept();
-work.closed = (p) => { work.sounding(null); if (pieces.has(p)) scratch.begin(); home(); };
+work.closed = (p) => { work.sounding(null); menu.use(p); if (pieces.has(p)) scratch.begin(); home(); };
 work.ticked = () => { if (panel === "sound") show("sound"); };
 // A loop has come round: what's played from here is another idea. It's heard a moment after it left.
 pieces.round = (p) => setTimeout(() => { if (tracker.current?.over?.play === p) tracker.split(now()); }, pieces.late * 1000);
@@ -210,7 +212,7 @@ async function inside(entry, path = "") {
 }
 let over = 0;
 const files = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
-addEventListener("dragenter", (e) => { if (files(e)) { over++; body.classList.add("dropping"); $("drop").textContent = "Drop a piece's folder or zip, or a MIDI file"; } });
+addEventListener("dragenter", (e) => { if (files(e)) { over++; body.classList.add("dropping"); $("drop").textContent = "Drop a project's folder or zip, or a MIDI file"; } });
 addEventListener("dragleave", (e) => { if (files(e) && --over <= 0) { over = 0; body.classList.remove("dropping"); } });
 addEventListener("dragover", (e) => { if (files(e)) e.preventDefault(); });
 addEventListener("drop", async (e) => {
@@ -229,18 +231,14 @@ const pct = (v) => `${Math.round(v * 100)}%`;
 const FEATURED = ["init", "steinway-d", "kawai-grand", "knight-upright", "mellow", "felt-mute", "concert-hall", "cathedral", "dry-studio", "tape-wow"];
 const soundName = (p) => (p.id === "init" ? "Yamaha C5" : p.patch.name);
 
-const link = (t, u) => h("a", { href: u, target: "_blank", rel: "noopener" }, t);
-const CREDITS = () => h("details", {}, h("summary", {}, "Where the pianos come from"),
-  h("p", {}, "Modelled from recordings, changed into measurements and short strike sounds: ", link("Salamander Grand Piano V3", "https://github.com/sfzinstruments/SalamanderGrandPiano"), " by Alexander Holm (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); ", link("The bitKlavier Grand", "https://bitklavier.com/the-bitklavier-grand/"), " by Daniel Trueman, Andrés Villalta, Matthew Wang, Jeffrey Gordon, Katie Chou and Christien Ayers (", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "); prepared piano samples by Kurt James Werner (", link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), "); the University of Iowa Musical Instrument Samples; and the Versilian Community Sample Library, with the Knight upright by Simon Dalzell (CC0)."));
-
-const SHORTCUTS = [["Space", "In a piece: play, or stop. Otherwise: hear what I just played"], ["Enter", "In a piece: record on the armed track, and stop. Otherwise: start a piece with what I just played"], ["Shift Space", "Play from the start"], ["Home", "Back to bar 1, or the start of the loop"], ["← →", "Back or on a bar"],
+const SHORTCUTS = [["Space", "In a project: play, or stop. Otherwise: hear what I just played"], ["Enter", "In a project: record on the armed track, and stop. Otherwise: start a project with what I just played"], ["Shift Space", "Play from the start"], ["Home", "Back to bar 1, or the start of the loop"], ["← →", "Back or on a bar"],
   ["Q", "A track's own timing, or one steady tempo"], ["R", "Metronome"], ["I", "The chord map"], ["Ctrl Z", "Undo"], ["Ctrl Shift Z", "Redo (or Ctrl Y)"], ["Ctrl C, X, V", "Copy, cut and paste what's chosen, or the bars that loop"], ["Ctrl D", "Another right after it"], ["Esc", "Put things away"],
   ["On tracks", "← → move the chosen idea a beat (Shift: a bar), ↑ ↓ to another track. Shift ↑ ↓ transposes it. Dragged with Alt, it's a copy. Delete or Backspace removes it"], ["In Ideas", "↑ ↓ hear the next idea, Delete removes it, Shift or Ctrl chooses several"]];
 const PANELS = {
   world: () => {
     const s = world?.settings || { ...MOODS[mood] };
     const sky = LOOKS[look]?.night, day = (v) => sky ? (v < 0.2 ? "Dusk" : v < 0.5 ? "Nightfall" : v < 0.8 ? "Night" : "Deep night") : (v < 0.2 ? "Morning" : v < 0.5 ? "Gold" : v < 0.8 ? "Dusk" : "Night");
-    return [h("h2", {}, "Weather"),
+    return [h("h2", {}, "Background"),
       h("div", { className: "levels", role: "group", "aria-label": "Look" }, Object.entries(LOOKS).map(([id, l]) => h("button", { type: "button", "aria-pressed": String(id === look), onclick: () => { setLook(id); show("world"); } }, l.name))),
       h("h3", {}, "Mood"),
       h("div", { className: "choices" }, Object.entries(MOODS).map(([id, m]) => h("button", { type: "button", "aria-pressed": String(id === mood), onclick: () => { setMood(id); show("world"); } }, m.name))),
@@ -260,7 +258,7 @@ const PANELS = {
     const run = h("button", { type: "button", className: "small", "aria-pressed": String(ideas.clicking), onclick: () => work.tick() }, ideas.clicking ? "On" : "Off");
     return [h("h2", {}, "Sound"), slider("Volume", engine.volume, 0, 1, 0.01, pct, (v) => { engine.setVolume(v); store.set("volume", v); }),
       h("div", { className: "setting" }, h("h3", {}, "Metronome"), run),
-      own ? h("p", {}, `It goes at ${Math.round(bpmOf(work.piece) * 10) / 10} BPM, the piece's tempo, when the tracks play or you record. Change the tempo beside the piece's name.`) : h("div", { className: "levels", role: "group", "aria-label": "Tempo" }, Object.entries(MODES).map(([k, name]) => h("button", { type: "button", "aria-pressed": String(k === click.mode), onclick: () => { click.stop(); click.mode = k; work.keepTime(); store.set("clickMode", k); show("sound"); } }, name))),
+      own ? h("p", {}, `It goes at ${Math.round(bpmOf(work.piece) * 10) / 10} BPM, the project's tempo, when the tracks play or you record. Change the tempo beside the project's name.`) : h("div", { className: "levels", role: "group", "aria-label": "Tempo" }, Object.entries(MODES).map(([k, name]) => h("button", { type: "button", "aria-pressed": String(k === click.mode), onclick: () => { click.stop(); click.mode = k; work.keepTime(); store.set("clickMode", k); show("sound"); } }, name))),
       own ? null : click.mode !== "set" ? h("p", { id: "hears" }, hears()) : slider("Beats a minute", click.bpm, 40, 208, 0.5, (v) => String(v), (v) => { click.setBpm(v); store.set("clickBpm", v); work.update(); }),
       ...clickControls(click, own ? work.piece.meter : click.meter, (m) => { if (own) { work.piece.meter = m; if (!pieces.has(work.piece)) { click.setMeter(m); store.set("clickMeter", m); } return work.did("beats in a bar"); } click.setMeter(m); store.set("clickMeter", m); work.refresh(); }, !own && click.mode === "set" ? () => work.keepTime() : null),
       h("p", {}, "To play along to. It's never recorded, and what you play to it knows its tempo."),
@@ -268,22 +266,13 @@ const PANELS = {
       h("h3", {}, "Pianos and rooms"), h("div", { className: "choices" }, FEATURED.map((f) => all.find((p) => p.id === f)).filter(Boolean).map(pick)),
       h("h3", {}, "Stranger"), h("div", { className: "choices" }, all.filter((p) => !FEATURED.includes(p.id)).map(pick))];
   },
-  pieces: () => {
-    const row = (i) => {
-      const away = h("button", { type: "button", className: "small quiet", "aria-label": `Let go of ${i.name}`, onclick: () => { if (away.dataset.sure) ideas.remove(i); else { away.dataset.sure = 1; away.textContent = "Really?"; } } }, "Let go");
-      return h("div", { className: "shelf" }, h("button", { type: "button", className: "open", title: "Opens on four tracks. This one stays as it is", onclick: () => openLooped(i) }, h("b", {}, i.name), h("span", {}, `${piecesOf(i).length} tracks`)), away);
-    };
-    const looped = ideas.list.filter((i) => i.piece && !onTracks(i));
-    const line = (p) => { const away = h("button", { type: "button", className: "small quiet", "aria-label": `Let go of ${p.name}`, onclick: () => { if (away.dataset.sure) { if (work.piece === p) work.hide(); pieces.remove(p); } else { away.dataset.sure = 1; away.textContent = "Really?"; } } }, "Let go"), n = p.placed.length, w = p.aside.length; return h("div", { className: "shelf" }, h("button", { type: "button", className: "open", onclick: () => openPiece(p) }, h("b", {}, p.name), h("span", {}, [n && `${n} ${n === 1 ? "idea" : "ideas"} on its tracks`, w && `${w} kept with it`].filter(Boolean).join(" · "))), away); };
-    return [h("div", { className: "setting" }, h("h2", {}, "Pieces"), h("button", { type: "button", className: "small", onclick: blank }, "New piece"), h("button", { type: "button", className: "small", title: "A MIDI file, or a piece's zip or files. You can also drop them, or its whole folder, on the picture", onclick: () => picker.click() }, "Open…")), looped.length || pieces.list.length ? null : h("p", {}, "Start a piece from an idea, or a blank one. It waits here when you're done."), ...pieces.list.map(line), ...(looped.length ? [h("h3", {}, "Looped pieces, from before"), ...looped.map(row)] : [])];
-  },
   setup: () => {
     const m = input.midi, words = { on: `Playing: ${m.names.join(", ")}`, none: "No MIDI keyboard found. Plug one in and it will connect by itself.", blocked: "MIDI was blocked. Allow it for this page in the browser's site settings, then reload.", unsupported: "This browser has no MIDI. Chrome, Edge and Firefox do.", off: "Not connected yet." };
     const learn = h("button", { type: "button", className: "small", onclick: () => { learn.textContent = "Press it now…"; input.learning = (k) => { store.set("keepBy", k); show("setup"); say(`${keepName(k)} now does what Enter does, and doesn't sound`); }; } }, input.keepBy ? "Change" : "Choose a key or pedal");
     return [h("h2", {}, "Setup"), h("p", {}, words[m.state]),
-      h("div", { className: "setting" }, h("div", {}, h("div", {}, "Start a piece, or record"), h("span", {}, input.keepBy ? `${keepName(input.keepBy)}, or Enter` : "Enter works too")), learn),
+      h("div", { className: "setting" }, h("div", {}, h("div", {}, "Start a project, or record"), h("span", {}, input.keepBy ? `${keepName(input.keepBy)}, or Enter` : "Enter works too")), learn),
       input.keepBy ? h("button", { type: "button", className: "small", onclick: () => { input.keepBy = null; store.set("keepBy", null); show("setup"); } }, "Use only Enter") : null,
-      ...(ideas.folder.can ? [h("div", { className: "setting" }, h("div", {}, h("div", {}, "Save pieces to"), h("span", {}, ideas.folder.name || "You'll choose a folder the first time")),
+      ...(ideas.folder.can ? [h("div", { className: "setting" }, h("div", {}, h("div", {}, "Save projects to"), h("span", {}, ideas.folder.name || "You'll choose a folder the first time")),
         h("div", { className: "two" },
           h("button", { type: "button", className: "small", onclick: async () => { try { await ideas.folder.choose(); } catch (err) { say(err.name === "AbortError" ? NOT_THERE : `That folder can't be used. ${err.message}`, 7000); } if (panel === "setup") show("setup"); } }, "Choose"),
           ideas.folder.name === "Downloads" && ideas.folder.plain ? null : h("button", { type: "button", className: "small", onclick: async () => { await ideas.folder.useDownloads(); show("setup"); } }, "Downloads"))),
@@ -291,7 +280,7 @@ const PANELS = {
       h("label", { className: "setting" }, h("div", {}, h("div", {}, "Pedals stay down"), h("span", {}, "Press once to hold a pedal, and again to let it up")), h("input", { type: "checkbox", checked: input.latch, onchange: (e) => { input.setLatch(e.target.checked); store.set("latch", e.target.checked); } })),
       h("h3", {}, "Phrases"),
       slider("Pause", tracker.pause, 0.6, 6, 0.1, (v) => `${v.toFixed(1)} s`, (v) => { tracker.pause = v; store.set("pause", v); }),
-      h("p", {}, "How long you stop before an idea ends, while you're playing outside a piece. Longer suits slow playing."),
+      h("p", {}, "How long you stop before an idea ends, while you're playing outside a project. Longer suits slow playing."),
       h("h3", {}, "Picture"),
       h("div", { className: "levels", role: "group", "aria-label": "Detail" }, ["auto", ...LEVELS].map((l) => h("button", { type: "button", "aria-pressed": String(detail.choice === l), onclick: () => { store.set(`detail-${look}`, l); detail.choose(l, store.get(`autoLevel-${look}`, 1)); show("setup"); } }, l[0].toUpperCase() + l.slice(1)))),
       h("p", {}, detail.choice === "auto" ? `Auto paints as richly as this computer can without troubling the sound. Now: ${LEVELS[detail.level]}.` : "This stays as you set it. If the picture stutters or the sound crackles, choose a lower one, or Auto."),
@@ -303,8 +292,7 @@ const PANELS = {
       h("p", {}, !engine.dropouts ? "This browser doesn't report dropouts." : engine.dropouts.count ? `The sound has dropped out ${engine.dropouts.count === 1 ? "once" : `${engine.dropouts.count} times`} since you came in, ${(engine.dropouts.seconds * 1000).toFixed(0)} ms in all.` : "No dropouts since you came in."),
       h("p", {}, "On the computer: A–K play, Z and X change octave, C and V touch, M is the sustain pedal."),
       h("h3", {}, "Shortcuts"),
-      h("dl", { className: "keys" }, SHORTCUTS.flatMap(([k, what]) => [h("dt", {}, k), h("dd", {}, what)])),
-      CREDITS()];
+      h("dl", { className: "keys" }, SHORTCUTS.flatMap(([k, what]) => [h("dt", {}, k), h("dd", {}, what)]))];
   },
 };
 // what: a panel's name, or null to close it.
@@ -314,7 +302,7 @@ function show(what) {
   if (!what) { p.hidden = true; panel = null; input.learning = null; } else {
     panel = what;
     p.replaceChildren(...PANELS[what]().filter(Boolean));
-    p.setAttribute("aria-label", what === "world" ? "Weather" : what[0].toUpperCase() + what.slice(1));
+    p.setAttribute("aria-label", what === "world" ? "Background" : what[0].toUpperCase() + what.slice(1));
     p.hidden = false; body.classList.remove("playing");
     p.scrollTop = same ? top : 0;
     // Rebuilt under the player's hands: put the focus back where it was.
@@ -327,7 +315,7 @@ function back(way) {
   if (!s) return say(way === "undo" ? "Nothing to undo" : "Nothing to redo");
   work.panel.update();
   if (s.idea?.timeline) { if (s.idea === work.piece) work.undone(); else pieces.store(s.idea); }
-  if (panel === "pieces") show("pieces");
+  menu.update();
   say(`${way === "undo" ? "Undid" : "Redid"} ${s.what}${s.idea && s.idea !== work.piece ? `, in ${s.idea.name}` : ""}`);
 }
 // A few silent notes, so moving Response shows what it does.
@@ -339,7 +327,7 @@ function demo() {
   for (const k of [n, n + 7, n + 16]) { visit([0x90, k, 92], undefined, 2); setTimeout(() => visit([0x80, k, 0], undefined, 2), 450); }
   feel.drive = Math.min(1.6, feel.drive + 0.35 * feel.response);
 }
-for (const b of document.querySelectorAll("[data-panel]")) b.addEventListener("click", () => { show(panel === b.dataset.panel ? null : b.dataset.panel); });
+for (const b of document.querySelectorAll("[data-panel]")) b.addEventListener("click", () => { menu.turn(false); show(panel === b.dataset.panel ? null : b.dataset.panel); });
 $("world").addEventListener("pointerdown", () => { if (panel) show(null); });
 // What a metronome that listens is doing, in words.
 const hears = () => {
@@ -363,7 +351,8 @@ function workKey(e, k, at) {
 }
 const taken = (t) => t.matches?.("input:not([type=range]):not([type=checkbox]), textarea, select, summary, a, button:not([role=slider], .idea, .take, .chord, .sel)");
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (panel) show(null); else if (work.pop) work.float(); else if (work.panel.chosen.size) { ideas.stop(); work.panel.choose(null); } else if (work.piece && work.chords.clear()) { /* let go of a chord */ } else if (work.chosen) work.roll.pick(null); else if (work.piece && work.track) work.choose(null); else if (work.piece) { if (work.wide) work.aim(false); } else ideas.stop(); return; }
+  if (menu.modal) return;   // a window closes itself with Esc
+  if (e.key === "Escape") { if (menu.open) menu.turn(false); else if (panel) show(null); else if (work.pop) work.float(); else if (work.panel.chosen.size) { ideas.stop(); work.panel.choose(null); } else if (work.piece && work.chords.clear()) { /* let go of a chord */ } else if (work.chosen) work.roll.pick(null); else if (work.piece && work.track) work.choose(null); else if (work.piece) { if (work.wide) work.aim(false); } else ideas.stop(); return; }
   const z = e.key.toLowerCase();
   if (open && (e.ctrlKey || e.metaKey) && !e.altKey && (z === "z" || z === "y") && !e.target.matches?.("input:not([type=range]):not([type=checkbox]), textarea")) { e.preventDefault(); return back(z === "y" || e.shiftKey ? "redo" : "undo"); }
   // What's chosen on the tracks comes before any words that are selected: a name or tempo that was typed stays so, out of sight.
@@ -470,4 +459,4 @@ requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { detail.frames = detail.late = detail.calm = 0; });
 
 // For the browser test, and for poking at from the console.
-window.flowstation = { engine, tracker, ideas, pieces, work, recent, begin, get world() { return world; }, setLook, feel, input, click, openAll, detail, sleep, get painting() { return painting; }, play, press, openLooped, scratch, enter };
+window.flowstation = { menu, engine, tracker, ideas, pieces, work, recent, begin, get world() { return world; }, setLook, feel, input, click, openAll, detail, sleep, get painting() { return painting; }, play, press, openLooped, scratch, enter };

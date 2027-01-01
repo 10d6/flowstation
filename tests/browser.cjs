@@ -35,6 +35,8 @@ const step = (s) => console.log("·", s);
     window.midiReady = () => !!port.onmidimessage;
     navigator.requestMIDIAccess = async () => ({ inputs: new Map([["test", port]]), onstatechange: null });
   });
+  // Something under Files.
+  const under = async (name) => { await page.getByRole("button", { name: "Menu", exact: true }).click(); await page.getByRole("button", { name: "Files", exact: true }).click(); if (name) await page.locator("#files").getByRole("button", { name, exact: true }).click(); };
   await page.goto(url);
   await page.waitForFunction(() => /ready/.test(document.getElementById("load").textContent), null, { timeout: 60000 });
   await page.screenshot({ path: path.join(out, "1-welcome.png") });
@@ -77,7 +79,7 @@ const step = (s) => console.log("·", s);
 
   // Saving goes to the folder, once chosen, and into the piece's own folder each time.
   assert.equal(await page.evaluate(async () => { const root = await navigator.storage.getDirectory(); window.dir = await root.getDirectoryHandle("Ableton", { create: true }); window.asked = 0; window.showDirectoryPicker = async () => { window.asked++; return window.dir; }; return window.flowstation.ideas.folder.can; }), true);
-  await page.getByRole("button", { name: "Save", exact: true }).click(); await page.waitForFunction(() => /Saved to/.test(document.getElementById("toast").textContent), null, { timeout: 60000 });
+  await under("Save"); await page.waitForFunction(() => /Saved to/.test(document.getElementById("toast").textContent), null, { timeout: 60000 });
   assert.ok(await page.evaluate(() => { const f = window.flowstation; return f.pieces.export(f.work.piece, { mix: true, tracks: false, midi: true }); }));
   const wrote = await page.evaluate(async () => { const o = {}, dirs = []; for await (const [d, dir] of window.dir.entries()) { dirs.push(d); for await (const [n, f] of dir.entries()) { const b = new Uint8Array(await (await f.getFile()).arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); o[n] = btoa(s); } } return { o, dirs, asked: window.asked }; });
   assert.equal(wrote.asked, 1); assert.deepEqual(wrote.dirs, [sway.name], "saved twice, it's still one folder"); assert.deepEqual(Object.keys(wrote.o).map((n) => path.extname(n)).sort(), [".json", ".mid", ".wav"]);
@@ -96,12 +98,12 @@ const step = (s) => console.log("·", s);
     f.ideas.add({ ...plain([48, 50, 52, 53]), piece: true, loop: { bars: 1, times: 4, take: 1 }, layers: [{ name: "Over it", sound: { ...sound, name: "Other" }, events: line([72, 74, 76]), before: [], length: 2, zero: 0, cycle: 2, loops: 1 }] }, { name: "Round" });
     await new Promise((r) => setTimeout(r, 300)); window.stored = (name) => new Promise((y) => { const r = indexedDB.open("flowstation"); r.onsuccess = () => { const q = r.result.transaction("ideas").objectStore("ideas").getAll(); q.onsuccess = () => y(JSON.stringify(q.result.find((i) => i.name === name))); }; }); window.was = await window.stored("Round");
   });
-  await page.getByRole("button", { name: "Pieces", exact: true }).click(); await page.screenshot({ path: path.join(out, "4-pieces.png") });
+  await under("Open…"); await page.screenshot({ path: path.join(out, "4-projects.png") });
   await page.locator(".shelf .open", { hasText: "Round" }).click(); await page.waitForFunction(() => window.flowstation.work.piece?.name === "Round");
   let looped = await page.evaluate(async () => { const f = window.flowstation, p = f.work.piece; return { on: p.parts.filter((x) => p.placed.some((i) => i.part === x.id)).map((x) => x.sound.name), region: p.region, same: (await window.stored("Round")) === window.was, n: f.pieces.list.length }; });
   assert.equal(looped.on.length, 2); assert.equal(looped.on[1], "Other"); assert.deepEqual(looped.region, { from: 0, to: 4, on: true }); assert.ok(looped.same, "the looped one is as it was");
-  const again2 = await page.evaluate(async () => { const f = window.flowstation, p = f.work.piece, i = f.ideas.list.find((x) => x.name === "Round"); f.work.hide(); await f.openLooped(i); const same = f.work.piece === p; f.work.hide(); document.querySelector('[data-panel="pieces"]').click(); const listed = [...document.querySelectorAll(".shelf .open b")].filter((b) => b.textContent === "Round").length; f.pieces.remove(p); const after = [...document.querySelectorAll("#panel h3")].map((x) => x.textContent); f.ideas.undo(); document.querySelector('[data-panel="pieces"]').click(); return { same, n: f.pieces.list.length, listed, after }; });
-  assert.deepEqual(again2, { same: true, n: looped.n, listed: 1, after: ["Looped pieces, from before"] }, "opened again it's the same piece, listed once; let go of, the looped one can be opened again");
+  const again2 = await page.evaluate(async () => { const f = window.flowstation, p = f.work.piece, i = f.ideas.list.find((x) => x.name === "Round"); f.work.hide(); await f.openLooped(i); const same = f.work.piece === p; f.work.hide(); f.menu.choose(); const listed = [...document.querySelectorAll(".shelf .open b")].filter((b) => b.textContent === "Round").length; f.pieces.remove(p); const after = [...document.querySelectorAll("#opener h3")].map((x) => x.textContent); f.ideas.undo(); f.menu.opener.close(); return { same, n: f.pieces.list.length, listed, after }; });
+  assert.deepEqual(again2, { same: true, n: looped.n, listed: 1, after: ["Looped projects, from before"] }, "opened again it's the same piece, listed once; let go of, the looped one can be opened again");
   // The same from a file that was saved then, and a MIDI file.
   const opened = await page.evaluate(async (midi) => {
     const f = window.flowstation, i = f.ideas.list.find((x) => x.name === "Round"), t = (x, n) => ({ name: n, instrument: { synth: "piano", name: x.sound.name, patch: x.sound.patch }, muted: false, from: 0, to: 1.801, starts: [0], length: x.length, before: [], events: x.events, zero: x.zero, cycle: x.cycle, loops: x.loops });

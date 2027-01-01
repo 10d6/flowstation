@@ -5,18 +5,20 @@ another DAW, from an export. The owner plays it from
 the preview link on each PR and gives feedback; Claude writes the code and opens
 PRs. README.md says what it does and how it's put together.
 
-**docs/DESIGN.md says what was decided, why, and what's next**, in order. Read it before designing or building anything for pieces, tracks,
+**docs/DESIGN.md says what was decided, why, and what's next**, in order. Read it before designing or building anything for projects, tracks,
 chords or the timeline, and keep it true: when something's built or changed, move it or change it there, and in README.md if a player would notice.
+
+**Words:** people see *project*; the code, the files and the databases say `piece`, from before (`pieces.js`, `piece.json`), and stay that way.
 
 ## What to protect
 
-1. **Playing comes first, and developing is as engaging as playing.** Outside a piece, playing puts
+1. **Playing comes first, and developing is as engaging as playing.** Outside a project, playing puts
    the interface away. The timeline, piano roll and chords belong to the workspace
    for developing. No waveform editing, automation or effects, and no mixing beyond
    mute, solo and volume. A new control has to earn its place.
 2. **The person names the change; the app carries it out.** Guess, say why, and be
    easy to overrule. Don't write music for them unasked, or suggest what comes next.
-3. **Nothing good gets lost.** Outside a piece, capture is always on; in one, Record decides. Cuts only move an idea's
+3. **Nothing good gets lost.** Outside a project, capture is always on; in one, Record decides. Cuts only move an idea's
    ends; the notes around it stay. Changes are settings beside the notes. Scratch is only
    cleared by hand.
 4. **Motion is the quality bar**, more than detail. Nothing jumps: values ease
@@ -30,11 +32,11 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 
 ## Boundaries
 
-**Playing, and a piece**
+**Playing, and a project**
 
-- **Playing** (no piece open, how it starts): everything's kept in scratch, and `recent.js` shows the last three. **A piece**: arm a track and record; what's played without Record is not kept, on purpose
-  (the owner found always recording too extreme: it meant guessing what each recording was for). The window stays put in a piece; playing fades the interface only outside one.
-- Everything played outside a piece goes to scratch (`scratch.js`) as each phrase ends, stored once. On a track it's a copy. Names are `nameFor`'s. Nothing is cleared by itself.
+- **Playing** (no project open, how it starts): everything's kept in scratch, and `recent.js` shows the last three. **A project**: arm a track and record; what's played without Record is not kept, on purpose
+  (the owner found always recording too extreme: it meant guessing what each recording was for). The window stays put in a project; playing fades the interface only outside one.
+- Everything played outside a project goes to scratch (`scratch.js`) as each phrase ends, stored once. On a track it's a copy. Names are `nameFor`'s. Nothing is cleared by itself.
 - A recording is one phrase from Record to Stop (`tracker.hold`), or one for each time round a loop, and goes on the armed track (`take` in workspace.js). On top of something it merges.
 - A take or an idea starts with the pedals as they stood, even if they went down before it.
 - Notes come from playing, never from drawing them in. (Chords are placed by hand.)
@@ -43,43 +45,43 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 
 **The timeline**
 
-- A piece (`timeline.js`) has four tracks, always, with one instrument each, and places in beats from bar 1. What's put before bar 1 becomes bar 1 (`begin`, called by `pieces.touch`).
+- A project (`timeline.js`) has four tracks, always, with one instrument each, and places in beats from bar 1. What's put before bar 1 becomes bar 1 (`begin`, called by `pieces.touch`).
   Tracks are called after their instrument, unless they've been given a name (`nameOf`). It's played from audio rendered in the background, never from another live piano.
 - It has one steady tempo (`tempo`), or one track conducts (`steady: false`, `lead`): the tempo map (`conductor`) is made from everything on that track (`timing`), and made again when that changes (`follow`). Places are in beats, so nothing else has to change.
-  The map is kept in the piece, so taking what gave it off the track changes nothing.
-- Only an idea played to "Follow me" (`followed`) makes its track conduct when it starts a piece. Anything else is steady until C is pressed: not "Find mine and keep it", though its beats bend while it settles, nor free playing.
-  A take uses its own timing only on the conducting track, with the metronome off and nothing else sounding; otherwise it was played to the piece's beats, and those are what count.
+  The map is kept in the project, so taking what gave it off the track changes nothing.
+- Only an idea played to "Follow me" (`followed`) makes its track conduct when it starts a project. Anything else is steady until C is pressed: not "Find mine and keep it", though its beats bend while it settles, nor free playing.
+  A take uses its own timing only on the conducting track, with the metronome off and nothing else sounding; otherwise it was played to the project's beats, and those are what count.
 - Add never covers anything; dropping an idea on another merges them.
 - The playhead always shows where Play and Record will begin (`begins` in workspace.js): bar 1 or the loop's start, unless it was put somewhere by hand (`from`). Nothing else may leave it anywhere else once it's stopped.
-- **Copies** (`copying.js`): what's copied is a clip on no piece, and a copy shares nothing that changes with what it's from (`from` only says what that was). Copies merge only where notes are struck over each other (`struck`), so one that's ringing on doesn't swallow the next.
+- **Copies** (`copying.js`): what's copied is a clip on no project, and a copy shares nothing that changes with what it's from (`from` only says what that was). Copies merge only where notes are struck over each other (`struck`), so one that's ringing on doesn't swallow the next.
 
 **Changes are settings beside the notes**
 
 - Quantizing (`quant`) and changes (`change`) are only ever asked for, and are applied as notes are played, shown or written out. The notes themselves are never changed. An early note belongs to the beat it was meant for.
-- `change` (`change.js`) is applied last in `beatsOf`. Replace it, never write into it, since copies share it. It keeps the key it was made in: nothing about the piece's key, set or guessed, may change a note. Ask `notesIn` for `{ snap: false }` when choosing chords or guessing the key.
+- `change` (`change.js`) is applied last in `beatsOf`. Replace it, never write into it, since copies share it. It keeps the key it was made in: nothing about the project's key, set or guessed, may change a note. Ask `notesIn` for `{ snap: false }` when choosing chords or guessing the key.
 - Steady is a way of hearing, too: it never quantises, only beats move. If the beat isn't clear, say so rather than guess.
-- Everything done to a piece goes through `pieces.touch` (to an idea from before scratch, `ideas.touch`), which is what makes it undoable (`history.js`). A new field that can be changed goes in its `FIELDS`.
+- Everything done to a project goes through `pieces.touch` (to an idea from before scratch, `ideas.touch`), which is what makes it undoable (`history.js`). A new field that can be changed goes in its `FIELDS`.
 
 **Chords** (`chords.js`; `chord-panel.js` shows them)
 
-- Only one sounds at once, its notes struck together and held (`struckTogether`: a sound's arpeggiator is left off), once or every bar, half bar or beat (`chordTrack.every`). None is ever placed unasked. A chord on its own gives the piece a steady tempo.
+- Only one sounds at once, its notes struck together and held (`struckTogether`: a sound's arpeggiator is left off), once or every bar, half bar or beat (`chordTrack.every`). None is ever placed unasked. A chord on its own gives the project a steady tempo.
 - The key never changes a note. While it's not set it's guessed from the notes alone, never the chords, so placing one doesn't move the map it came from. The map stays put: what fits only moves the lines on it.
 - Where the next goes (`spot`) is moved and stretched by the same code as a chord, and only moves by itself when one's placed or deleted, never because something else was chosen (the owner found that unpredictable).
-- Trying one (`chord` and `until` in `pieces.play`) is heard on the player's piano, borrowed, and leaves the piece and the playhead as they were.
+- Trying one (`chord` and `until` in `pieces.play`) is heard on the player's piano, borrowed, and leaves the project and the playhead as they were.
 
 **The metronome and tempo**
 
-- There's one metronome with one switch. In a piece it goes only with the tracks (and the count-in); Play works with nothing on them (`open` in pieces.js), until it's stopped. Outside one it goes by itself (`keepTime` in workspace.js): from the first note, which is beat one, or right away. On and silent has to say why (`timing`).
+- There's one metronome with one switch. In a project it goes only with the tracks (and the count-in); Play works with nothing on them (`open` in projects.js), until it's stopped. Outside one it goes by itself (`keepTime` in workspace.js): from the first note, which is beat one, or right away. On and silent has to say why (`timing`).
 - Its accent is beat one. What's played to it keeps its bar (`onBar`: the first beat given begins one), and a first note a little early still belongs to the bar it was meant for.
 - It can find its tempo by listening (`listen.js`): silent until it's sure, since a wrong start is worse than a late one. It only has the past to go by; `tempo.js` reads a whole idea afterwards. Tune one without the other.
   Following (`readings.js`) weighs many readings of the notes. Judge changes on uneven, amateur playing and on ritards, not only on even tunes: what suits a machine's timing does worst for a person's.
 
 **What's stored**
 
-- **Previews share the browser's storage with the live page.** Never raise the version of the `flowstation` database, change what's in it, or clear anything of someone's from a preview. (Pieces and scratch have databases of their own: `shelf.js`.)
-- `piece.json` holds everything needed to open a piece again, notes and all. Add to it; never drop or rename a field, and go on reading old ones. Opening never replaces an idea that differs. Save writes it alone; audio and MIDI are Export's.
-- **Kept for pieces from before**, and not to be tidied away: `aside` (nothing's put there by hand any more, but it's read, shown in Ideas and saved); following one idea (`conductor.id` with no `lead`); no `tempo`; versions with arrows and Layer (from looped takes).
-- Looped pieces are only read (`loop.js`), and opened on tracks as a copy (`openLooped` in main.js, `fromLooped`), which remembers it (`looped`). They stay stored untouched. How they were made is in `tests/looped.mjs`.
+- **Previews share the browser's storage with the live page.** Never raise the version of the `flowstation` database, change what's in it, or clear anything of someone's from a preview. (Projects and scratch have databases of their own: `shelf.js`.)
+- `piece.json` holds everything needed to open a project again, notes and all. Add to it; never drop or rename a field, and go on reading old ones. Opening never replaces an idea that differs. Save writes it alone; audio and MIDI are Export's.
+- **Kept for projects from before**, and not to be tidied away: `aside` (nothing's put there by hand any more, but it's read, shown in Ideas and saved); following one idea (`conductor.id` with no `lead`); no `tempo`; versions with arrows and Layer (from looped takes).
+- Looped projects are only read (`loop.js`), and opened on tracks as a copy (`openLooped` in main.js, `fromLooped`), which remembers it (`looped`). They stay stored untouched. How they were made is in `tests/looped.mjs`.
 
 **The code**
 
@@ -89,6 +91,9 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 **The scene**
 
 - Controls are the same in every world. Scenery is never something to click; it may react (`kept`). No counts or badges on the menu.
+- **The menu** (`menu.js`) is one button; files, settings and About go under it, not in the window. What was used last is kept with the settings (`recents.js`), never written into a project.
+  Esc puts things away but never leaves a project: a full-screen browser uses it too.
+- Anything from somebody else (recordings, data, code) is credited in `credits.js` and README.md, in the words its licence asks for.
 - A world gets `note`, `release`, `setPedal`, `kept` and a `Feel`. It knows nothing of sound or phrases, so a new world touches only `web/js/world/`.
   It's also `step`, `draw`, `setDetail`, `takeGpu`, `ready` and `end`. `main.js` fades from one to the next once it's `ready`, playing to both. Slow setting-up goes in `jobs`, a piece a frame. (`reach`, how far up its view a click plays, waits with `input.water`.)
 - New scenery goes in at every level of detail (`LEVELS` in lake.js and photo.js), and should answer the playing somehow: weather, wind, the turning sky. Notes don't touch the water unless it's raining (the owner's choice).
@@ -98,7 +103,7 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 
 Open PRs against `main`, not on top of another PR: a stacked one can be merged without reaching `main`.
 
-`tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs && node tests/timeline.cjs && node tests/copying.cjs && node tests/change.cjs`.
+`tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs && node tests/menu.cjs && node tests/timeline.cjs && node tests/copying.cjs && node tests/change.cjs`.
 The browser ones take minutes each without a graphics card, and don't share a machine well: one at a time. A check may never depend on how fast it runs, since GitHub's are slower still. Wait for the PR's build and preview before handing it over.
 Look at the screenshots in `test-out/` after any visual change. The workspace
 has no GPU, so frame times there say nothing about a real one.

@@ -71,7 +71,7 @@ export class Ideas {
     if (this.playing?.idea === idea) this.stop();
     const at = this.list.indexOf(idea), drop = () => { if (this.playing?.idea === idea) this.stop(); this.list = this.list.filter((i) => i !== idea); dropIdea(idea.id).catch(console.error); this.changed(); };
     drop();
-    if (at >= 0) this.history.push({ what: `letting go of ${idea.name}`, back: () => { this.list.splice(Math.min(at, this.list.length), 0, idea); this.store(idea); }, again: drop });
+    if (at >= 0) this.history.push({ what: `deleting ${idea.name}`, back: () => { this.list.splice(Math.min(at, this.list.length), 0, idea); this.store(idea); }, again: drop });
   }
 
   // ---- tempo ---------------------------------------------------------------
@@ -152,7 +152,7 @@ export class Ideas {
       const all = [];
       for (const [path, bytes] of files) if (/\.zip$/i.test(path)) all.push(...await readZip(bytes)); else all.push([path, bytes]);
       const { ideas, versions, pieces, asIdea } = openFiles(all, sound), fresh = [...ideas.filter((i) => !i.piece), ...versions.map(asIdea)], looped = ideas.filter((i) => i.piece), out = [];
-      if (!fresh.length && !looped.length && !pieces.length) { this.say("Nothing to open there. It takes a piece's folder or zip, or MIDI files.", 7000); return null; }
+      if (!fresh.length && !looped.length && !pieces.length) { this.say("Nothing to open there. It takes a project's folder or zip, or MIDI files.", 7000); return null; }
       for (const idea of fresh) {
         // Already here and the same? Then that's the one. If it differs, both are kept.
         const here = idea.id && this.list.find((i) => i.id === idea.id);
