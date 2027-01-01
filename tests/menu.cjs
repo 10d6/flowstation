@@ -37,7 +37,7 @@ let browser;
 
   // Only the button shows, until it's pressed.
   assert.equal(await page.locator("#controls button:visible").count(), 1); await menu.click();
-  assert.deepEqual(await page.locator("#menus button:visible").allTextContents(), ["Files", "Background", "Sound", "Setup", "About"]); await key("Escape"); assert.equal(await page.locator("#menus").isVisible(), false);
+  assert.deepEqual(await page.locator("#menus button:visible").allTextContents(), ["Files", "Background", "Setup", "About"]); await key("Escape"); assert.equal(await page.locator("#menus").isVisible(), false);
   await menu.click(); await page.mouse.click(900, 300); assert.equal(await page.locator("#menus").isVisible(), false, "a click elsewhere puts it away");
   await menu.click(); await item("Background").click(); assert.equal(await page.locator("#panel h2").textContent(), "Background"); assert.equal(await page.locator("#menus").isVisible(), false); await shot("m1-background.png"); await key("Escape"); assert.equal(await page.locator("#panel").isVisible(), false);
   step("one button, and what's under it");

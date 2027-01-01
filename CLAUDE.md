@@ -33,7 +33,7 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 
 **Playing, and a project**
 
-- **Playing** (no project open, how it starts): everything's kept in scratch, and `recent.js` shows the last three. **A project**: arm a track and record; what's played without Record is not kept, on purpose
+- **Playing** (no project open, how it starts): everything's kept in scratch, and `recent.js` shows what's next and the last three of this visit (`lately`), or all by pages (`idea-list.js`). **A project**: arm a track and record; what's played without Record is not kept, on purpose
   (the owner found always recording too extreme: it meant guessing what each recording was for). The window stays put in a project; playing fades the interface only outside one.
 - Everything played outside a project goes to scratch (`scratch.js`) as each phrase ends, stored once. On a track it's a copy. Names are `nameFor`'s. Nothing is cleared by itself.
 - A recording is one phrase from Record to Stop (`tracker.hold`), or one for each time round a loop, and goes on the armed track (`take` in workspace.js). On top of something it merges.
@@ -45,7 +45,7 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 **The timeline**
 
 - A project (`timeline.js`) has four tracks, always, with one instrument each, and places in beats from bar 1. What's put before bar 1 becomes bar 1 (`begin`, called by `pieces.touch`).
-  Tracks are called after their instrument, unless they've been given a name (`nameOf`). It's played from audio rendered in the background, never from another live piano.
+  Tracks are called by their own name, or the idea's that was put there first (`called`, set in `bring`), or *Track 3* (`nameOf`): never their instrument's, which can change. Ideas are called by date and time (`nameFor`), for the same reason. It's played from audio rendered in the background, never from another live piano.
 - It has one steady tempo (`tempo`), or one track conducts (`steady: false`, `lead`): the tempo map (`conductor`) is made from everything on that track (`timing`), and made again when that changes (`follow`). Places are in beats, so nothing else has to change.
   The map is kept in the project, so taking what gave it off the track changes nothing.
 - Only an idea played to "Follow me" (`followed`) makes its track conduct when it starts a project. Anything else is steady until C is pressed: not "Find mine and keep it", though its beats bend while it settles, nor free playing.
@@ -84,7 +84,8 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 
 **The code**
 
-- These have no page code, and have tests: `phrases.js`, `loop.js`, `timeline.js`, `chords.js`, `copying.js`, `change.js`, `scratch.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js`, `feel.js`, `recents.js` and `world/moods.js`.
+- These have no page code, and have tests: `phrases.js`, `loop.js`, `timeline.js`, `chords.js`, `copying.js`, `change.js`, `scratch.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js`, `feel.js`, `recents.js`, `instruments.js`, `idea-list.js` and `world/moods.js`.
+- **Instruments** (`instruments.js`) are synths with presets in groups. A sound is `{ name, patch }` and its patch says which synth. All choosing goes through the one window (`chooser.js`); while it's open `work.sounding` lends what's being chosen to the player, except while recording. What's for playing is kept as `sound`, a preset's id, which the live page reads too.
 - The instrument is used as built: worklet and wasi.js come from the piano's own pinned synthkit, so they always match its WebAssembly. Don't fork them here.
 
 **The scene**
@@ -98,13 +99,13 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 - If it can't be drawn, `failed` puts `still.jpg` there and `world` is null, for good: nothing may take it for granted. If the sky's look at Still changes, make the picture again.
 - New scenery goes in at every level of detail (`LEVELS` in aurora.js), and should answer the playing somehow: weather, wind, the turning sky.
 - Background is kept as `background` (`moods.js`). The `look`, `mood` and `light` settings are from before, and the live page may still read them: leave them be.
-- The first page waits for a click or a key, since no browser allows sound before one. Nothing else goes there.
+- The first page waits for a click or a key, since no browser allows sound before one. The ideas' window is there too, faint and `inert`, and comes up with that click. Nothing else goes there.
 
 ## Checking
 
 Open PRs against `main`, not on top of another PR: a stacked one can be merged without reaching `main`.
 
-`tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs && node tests/menu.cjs && node tests/timeline.cjs && node tests/copying.cjs && node tests/change.cjs`.
+`tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs && node tests/menu.cjs && node tests/ideas.cjs && node tests/timeline.cjs && node tests/copying.cjs && node tests/change.cjs`.
 The browser ones take minutes each without a graphics card, and don't share a machine well: one at a time. A check may never depend on how fast it runs, since GitHub's are slower still. Wait for the PR's build and preview before handing it over.
 Look at the screenshots in `test-out/` after any visual change. The workspace
 has no GPU, so frame times there say nothing about a real one.

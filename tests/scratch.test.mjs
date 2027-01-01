@@ -10,8 +10,8 @@ function make(t = at(28)) { const kept = new Map(), h = new History(); let now =
 const again = (o, t) => { const n = make(t); n.s.load([...o.kept.values()]); for (const [k, v] of o.kept) n.kept.set(k, v); return n; };
 
 test("names: the instrument, the date, the time, and a number if there's one already", () => {
-  assert.equal(nameFor("Yamaha C5", new Date(at(28))), "Yamaha C5 12/28 3:45pm"); assert.equal(nameFor("Felt", new Date(2026, 0, 3, 0, 5)), "Felt 1/3 12:05am"); assert.equal(nameFor("Felt", new Date(2026, 0, 3, 12, 0)), "Felt 1/3 12:00pm");
-  const { s } = make(); assert.deepEqual([1, 2, 3].map(() => s.take(phrase()).name), ["Yamaha C5 12/28 3:45pm", "Yamaha C5 12/28 3:45pm 2", "Yamaha C5 12/28 3:45pm 3"]); assert.equal(s.take(phrase(), { ago: 120 }).name, "Yamaha C5 12/28 3:43pm", "by when it began"); assert.equal(dayName(at(28)), "Dec 28, 3:45pm"); assert.equal(fullDate(at(28)), "Monday, December 28, 2026, 3:45pm");
+  assert.equal(nameFor(at(28)), "Dec 28, 3:45pm"); assert.equal(nameFor(new Date(2026, 0, 3, 0, 5).getTime()), "Jan 3, 12:05am"); assert.equal(nameFor(new Date(2026, 0, 3, 12, 0).getTime()), "Jan 3, 12:00pm");
+  const { s } = make(); assert.deepEqual([1, 2, 3].map(() => s.take(phrase()).name), ["Dec 28, 3:45pm", "Dec 28, 3:45pm 2", "Dec 28, 3:45pm 3"]); assert.equal(s.take(phrase(), { ago: 120 }).name, "Dec 28, 3:43pm", "by when it began"); assert.equal(dayName(at(28)), "Dec 28, 3:45pm"); assert.equal(fullDate(at(28)), "Monday, December 28, 2026, 3:45pm");
 });
 test("each phrase is stored once, by itself, as it ends", () => {
   const { s, kept } = make(), a = s.take(phrase(10)), b = s.take(phrase(20)); assert.equal(kept.size, 2); assert.equal(b.events.length, 2, "without what came before it"); assert.equal(b.from, 0); assert.equal(b.to, 1); assert.equal(s.list[0], b); assert.equal(a.session, b.session);
@@ -22,7 +22,7 @@ test("sessions: newest first, and none that's empty", () => {
 });
 test("removing is at once, for one or many, and undone in one go", () => {
   const { s, h, kept } = make(), l = [1, 2, 3].map(() => s.take(phrase())); assert.equal(s.remove([l[0], l[2]]), 2); assert.deepEqual(s.list, [l[1]]); assert.equal(kept.size, 1); h.undo(); assert.equal(s.list.length, 3); assert.equal(kept.size, 3); h.redo(); assert.equal(kept.size, 1); assert.equal(s.remove([l[0]]), 0);
-  s.rename(l[1], " Hook "); assert.equal(l[1].name, "Hook"); h.undo(); assert.equal(l[1].name, "Yamaha C5 12/28 3:45pm 2"); assert.equal(s.rename(l[1], "  "), false);
+  s.rename(l[1], " Hook "); assert.equal(l[1].name, "Hook"); h.undo(); assert.equal(l[1].name, "Dec 28, 3:45pm 2"); assert.equal(s.rename(l[1], "  "), false);
 });
 test("a loop that comes round begins another phrase, with a note struck just before it", () => {
   const t = new Tracker(), got = []; t.sound = sound; t.onEnd = (p) => got.push(p); const on = (at, n) => t.midi(at, [0x90, n, 80]), off = (at, n) => t.midi(at, [0x80, n, 0]);

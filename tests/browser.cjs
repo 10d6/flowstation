@@ -119,8 +119,8 @@ const step = (s) => console.log("·", s);
 
   // One that listens: silent until it's sure, then in time with the playing, and what's kept knows its beats.
   const ears = await page.evaluate(async () => {
-    const f = window.flowstation, C = f.click, wait = (t) => new Promise((r) => setTimeout(r, t)), hits = [], o = {}, panel = document.querySelector('[data-panel="sound"]'), button = (name) => [...document.querySelectorAll("#panel button")].find((b) => b.textContent === name);
-    C.hit = (w, first) => hits.push([performance.now() / 1000 + w, first]); panel.click(); button("Follow me").click(); button("Off").click(); o.said = document.getElementById("hears").textContent;
+    const f = window.flowstation, C = f.click, wait = (t) => new Promise((r) => setTimeout(r, t)), hits = [], o = {}, panel = document.querySelector("#recent .met .small"), button = (name) => [...document.querySelectorAll("#recent .pop button")].find((b) => b.textContent === name);
+    C.hit = (w, first) => hits.push([performance.now() / 1000 + w, first]); panel.click(); button("Follow me").click(); document.querySelector("#recent .switch").click(); o.said = document.getElementById("hears").textContent;
     const p = 0.6, top = performance.now() / 1000 + 0.3, until = async (t) => { while (performance.now() / 1000 < t) await wait(4); };
     for (let k = 0; k < 32; k++) { const b = k / 2, at = top + b * p, notes = k % 2 ? [72] : [k % 8 === 0 ? 36 : k % 8 === 4 ? 43 : 60, 67]; await until(at); for (const n of notes) f.input.message([0x90, n, n < 50 ? 95 : 60], at * 1000); for (const n of notes) f.input.message([0x80, n, 0], at * 1000 + 90); if (k === 7) o.early = hits.length; }
     o.now = document.getElementById("hears").textContent; o.hits = hits.map(([t, first]) => [(t + C.late - top) / p, first]); o.running = C.running; o.past = C.ears.past.map(([, t]) => (t - top) / p); panel.click();
@@ -132,8 +132,8 @@ const step = (s) => console.log("·", s);
   assert.ok(ears.early === 0 && /Listening/.test(ears.said) && /\d+ BPM/.test(ears.now) && ears.hits.length >= 1 && ears.past.length >= 5 && ears.past.every((b) => Math.abs(b - Math.round(b)) < 0.06) && ears.running, JSON.stringify(ears));
   assert.ok(ears.hits.every(([b, first]) => Math.abs(b - Math.round(b)) < 0.12 && first === (Math.round(b) % 4 === 0)), JSON.stringify(ears.hits));
   assert.ok(Math.abs(ears.bpm - 100) <= 2 && ears.onBar && Math.abs(ears.first) < 0.06 && ears.followed && !ears.during && ears.after && ears.off, JSON.stringify(ears));
-  await page.evaluate(() => { document.querySelector('[data-panel="sound"]').click(); [...document.querySelectorAll("#panel button")].find((b) => b.textContent === "Follow me").click(); }); await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, "21-listens.png") });
-  await page.evaluate(() => { [...document.querySelectorAll("#panel button")].find((b) => b.textContent === "Set the tempo").click(); document.querySelector('[data-panel="sound"]').click(); });
+  await page.evaluate(() => { document.querySelector("#recent .met .small").click(); [...document.querySelectorAll("#recent .pop button")].find((b) => b.textContent === "Follow me").click(); }); await page.waitForTimeout(500); assert.ok(await page.evaluate(() => { const r = document.querySelector("#recent .pop").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), "all of it can be seen in a small window"); await page.screenshot({ path: path.join(out, "21-listens.png") });
+  await page.evaluate(() => { [...document.querySelectorAll("#recent .pop button")].find((b) => b.textContent === "Set the tempo").click(); document.querySelector("#recent .met .small").click(); });
   step("a metronome that listens joins in on the beat");
   // Left alone it goes dark and stops painting; a note wakes it, and is kept.
   await page.evaluate(() => { const f = window.flowstation; f.sleep.after = 0.4; });

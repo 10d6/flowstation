@@ -4,7 +4,7 @@
 // Places are in beats from bar 1, which begins at 0. Something put before it becomes
 // bar 1, and the rest moves along (begin).
 //   timeline   1, which says it's one of these and not a looped piece (loop.js)
-//   parts      the tracks: [{ id, name?, sound?, picked?, volume, muted, solo, color }]. sound is the
+//   parts      the tracks: [{ id, name?, called?, sound?, picked?, volume, muted, solo, color }]. sound is the
 //              instrument for everything on it, from the first idea put there, or picked by hand
 //   placed     [{ id, part, at, pick, versions, from? }]   one version is heard. from: the id of what it was copied from (copying.js)
 //   aside      the same, for what's kept with the piece but isn't on a track
@@ -121,14 +121,11 @@ function tracks(parts = []) {
 export const colorNumber = (piece, id) => { const i = piece.parts.findIndex((p) => p.id === id); return piece.parts[i]?.color ?? Math.max(0, i); };
 export const onTrack = (piece, id) => piece.placed.filter((i) => i.part === id);
 export const soundOf = (piece, part) => part.sound || (onTrack(piece, part.id)[0] && heard(onTrack(piece, part.id)[0]).sound) || null;
-// Its own name; or its instrument's, numbered if another has the same; or Track 3 while there's nothing on it.
+// Its own name; or that of the idea that was put on it first (called), for as long as there's anything there; or Track 3.
+// Never its instrument's: that can be changed, and is shown beside it.
 export function nameOf(piece, part) {
   if (part.id === "chords") return "Chords";
-  if (part.name) return part.name;
-  const plain = (p) => (p.picked || onTrack(piece, p.id).length ? soundOf(piece, p)?.name : null), mine = plain(part), at = piece.parts.indexOf(part);
-  if (!mine) return `Track ${at + 1}`;
-  const before = piece.parts.slice(0, at).filter((p) => !p.name && plain(p) === mine).length;
-  return before ? `${mine} ${before + 1}` : mine;
+  return part.name || (part.called && onTrack(piece, part.id).length ? part.called : `Track ${piece.parts.indexOf(part) + 1}`);
 }
 export function setSound(part, sound) { part.sound = sound; part.picked = true; }
 // Something before bar 1 becomes bar 1: everything moves along by whole bars. (A first note that's only a little
@@ -222,7 +219,7 @@ export function place(piece, item, at, { part = null, drop = false, count = true
   item.at = at;
   const span = spanOf(item, piece), said = piece.parts.find((p) => p.id === part), into = said && (drop || !clash(piece, said.id, span)) ? said : emptyTrack(piece);
   if (!into) return null;
-  if (!into.picked && !onTrack(piece, into.id).length) into.sound = v.sound;
+  if (!onTrack(piece, into.id).length) { if (!into.picked) into.sound = v.sound; delete into.called; }
   item.part = into.id; piece.placed.push(item);
   if (first) { if (alone) piece.meter = v.meter || 4; conduct(piece, item.id); }
   const onto = drop ? mergeAll(piece, item) : null, now = onto || item, sound = switched(into, v);

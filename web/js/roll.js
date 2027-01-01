@@ -11,7 +11,7 @@ const COLORS = ["#ffc069", "#6f9df0", "#c9f0d8", "#d9708f", "#b9a3f5", "#9aa7b8"
 export const colorOf = (piece, part) => COLORS[colorNumber(piece, part) % COLORS.length];
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const LEFT = 10, HEAD = 15, LEAST = 14, INK = "#f8f1e4", LIT = "#a99af0";   // HEAD: for an idea's name, LEAST: rows there's room for, however few are used
-const GAP = 4, RULER = 22, SMALL = 26;   // SMALL: how tall a track with nothing on it is
+const GAP = 4, RULER = 22, SMALL = 26, BARE = 52;   // SMALL: what a lane needs before there's room for more. BARE: how tall a track with nothing on it is: its controls
 
 export class Roll {
   // seek(beat), choose(id or null), track(id): an empty bit of one was clicked, moved(id, beat, track), copied(the same): with Alt,
@@ -66,7 +66,7 @@ export class Roll {
   tell(id, text) { this.tip?.el.remove(); const el = h("em", { className: "told", role: "status" }, text), tip = (this.tip = { id, el }); this.el.append(el); this.dirty = true; setTimeout(() => { el.remove(); if (this.tip === tip) this.tip = null; }, 5000); }
   size(tall) { this.tall = tall; if (this.piece) { this.talls = this.goals; this.lay(); } }
   // One with nothing on it is only a line, until something is.
-  get goals() { return this.piece.parts.map((p) => (onTrack(this.piece, p.id).length || p.id === this.live?.part ? this.tall : SMALL)); }
+  get goals() { return this.piece.parts.map((p) => (onTrack(this.piece, p.id).length || p.id === this.live?.part ? this.tall : BARE)); }
   lay() { this.el.style.height = `${this.height}px`; this.sized?.(this.talls); this.dirty = true; }
   // Everything moved along by some beats: so does what's in view, and nothing seems to move but the numbers.
   shift(by) { this.view.left += by; this.to.left += by; for (const s of this.shown.values()) { s.at += by; s.to += by; } this.dirty = true; }

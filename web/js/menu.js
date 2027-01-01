@@ -20,7 +20,7 @@ export class Menu {
     document.body.append(this.opener, this.told);
   }
   // A window's up: the keys are its own.
-  get modal() { return this.opener.open || this.told.open; }
+  get modal() { return !!document.querySelector("dialog[open]"); }
   turn(on) {
     const a = document.activeElement, had = (this.nav.contains(a) || a === this.button) && a, keys = had && had.matches(":focus-visible"); this.open = on; this.nav.hidden = !on; this.el.classList.toggle("open", on); this.button.setAttribute("aria-expanded", String(on)); this.unfold(false);
     if (on) document.body.classList.remove("playing"); else if (keys) this.button.focus({ preventScroll: true }); else if (had) had.blur();   // so Space goes on meaning play

@@ -50,6 +50,8 @@ jobs:
         run: node tests/browser.cjs dist test-out
       - name: Go through the menu in Chromium
         run: node tests/menu.cjs dist test-out
+      - name: Go through the ideas and instruments in Chromium
+        run: node tests/ideas.cjs dist test-out
       - name: Put a project on a timeline in Chromium
         run: node tests/timeline.cjs dist test-out
       - name: Copy things about in Chromium
