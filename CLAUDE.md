@@ -79,7 +79,7 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 
 **What's stored**
 
-- **Previews share the browser's storage with the live page.** Never raise the version of the `flowstation` database, change what's in it, or clear anything of someone's from a preview. (Projects and scratch have databases of their own: `shelf.js`.)
+- **Previews share the browser's storage with the live page.** Never raise the version of the `flowstation` database, change what's in it, or clear anything of someone's from a preview. (Projects, scratch and presets have databases of their own: `shelf.js`.)
 - `piece.json` holds everything needed to open a project again, notes and all. Add to it; never drop or rename a field, and go on reading old ones. Opening never replaces an idea that differs. Save writes it alone; audio and MIDI are Export's.
 - **Kept for projects from before**, and not to be tidied away: `aside` (nothing's put there by hand any more, but it's read, shown in Ideas and saved); following one idea (`conductor.id` with no `lead`); no `tempo`; versions with arrows and Layer (from looped takes).
 - Looped projects are only read (`loop.js`), and opened on tracks as a copy (`openLooped` in main.js, `fromLooped`), which remembers it (`looped`). They stay stored untouched. How they were made is in `tests/looped.mjs`.
@@ -87,10 +87,11 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 
 **The code**
 
-- These have no page code, and have tests: `phrases.js`, `loop.js`, `timeline.js`, `chords.js`, `copying.js`, `change.js`, `scratch.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js`, `feel.js`, `recents.js`, `instruments.js`, `idea-list.js` and `world/moods.js`.
-- **Instruments** (`instruments.js`) are synths with presets in groups. A sound is `{ name, patch }` and its patch says which synth. All choosing goes through the one window (`chooser.js`); while it's open `work.sounding` lends what's being chosen to the player, except while recording. What's for playing is kept as `sound`, a preset's id, which the live page reads too.
+- These have no page code, and have tests: `phrases.js`, `loop.js`, `timeline.js`, `chords.js`, `copying.js`, `change.js`, `scratch.js`, `quantize.js`, `history.js`, `listen.js`, `readings.js`, `files.js`, `piece.js`, `tempo.js`, `sleep.js`, `feel.js`, `recents.js`, `instruments.js`, `idea-list.js`, `own-presets.js` and `world/moods.js`.
+- **Instruments** (`instruments.js`) are synths with presets in groups. A sound is `{ name, patch }` and its patch says which synth. All choosing goes through the one window (`chooser.js`); while it's open `work.sounding` lends what's being chosen to the player, except while recording. What's for playing is kept as `sound`, a preset's id, which the live page reads too, or as `own`, a whole sound, if it was made here.
 - The synths are used as built (`tools/synths.mjs` lists them): each one's worklet and wasi.js come from its own pinned synthkit, so they always match its WebAssembly. Don't fork them here. A new one needs that line, a submodule, its credits, and `ALONE` in chords.js if it plays one note at a time.
 - **Live** (`engine.js`), each synth has an audio context of its own, so starting one (a tenth of a second or more of its audio thread) never interrupts another. The piano's is also the tracks' and the metronome's, and is never suspended. The others are fetched when first wanted, suspended once they've rung out, and no more than three are kept.
+  **Editing** (`editor.js`): a synth's own page runs in a frame as in a plugin's window, and flowStation is the plugin. It's packed by its own kit (`pack.py`), with `web/engine/edit.js` and `edit.css` put in; don't copy its controls here. What it says it has is its `savePatch`. Own presets (`own-presets.js`) are never written into, since ideas and tracks may hold the same patch.
   Nothing switches to a synth that isn't there yet: ask `has`, and `bring` it first. A preset's id says its synth (`french-horn/Solo/heroic`), except the piano's, which the live page knows.
 
 **The scene**
@@ -110,7 +111,7 @@ chords or the timeline, and keep it true: when something's built or changed, mov
 
 Open PRs against `main`, not on top of another PR: a stacked one can be merged without reaching `main`.
 
-`tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs && node tests/menu.cjs && node tests/ideas.cjs && node tests/synths.cjs && node tests/timeline.cjs && node tests/copying.cjs && node tests/change.cjs`.
+`tools/build.sh page && node --test tests/*.test.mjs && node tests/browser.cjs && node tests/menu.cjs && node tests/ideas.cjs && node tests/synths.cjs && node tests/presets.cjs && node tests/timeline.cjs && node tests/copying.cjs && node tests/change.cjs`.
 The browser ones take minutes each without a graphics card, and don't share a machine well: one at a time. A check may never depend on how fast it runs, since GitHub's are slower still. Wait for the PR's build and preview before handing it over.
 Look at the screenshots in `test-out/` after any visual change. The workspace
 has no GPU, so frame times there say nothing about a real one.

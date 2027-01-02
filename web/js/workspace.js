@@ -149,7 +149,7 @@ export class Workspace {
   instrument(x, name, sound) { return instrument(this.synths(), sound, name, () => this.choosing(x, name, sound)); }
   choosing(x, name, sound) {
     const first = () => { const i = onTrack(this.piece, x.id)[0], v = i && heard(i); return v && { ...v, id: i.id, layers: undefined, starts: [v.from], given: undefined }; };
-    this.pickFor({ what: name, part: x.id, sound, take: (s) => { setSound(x, s); this.did(`the instrument of ${name}`); const i = !this.pieces.playing && !this.pieces.waiting && first(); if (i) this.ideas.play(i, i.from, () => this.levelOf(x.id)); } });
+    this.pickFor({ what: name, part: x.id, sound, hear: first() ? (s) => { const i = first(); if (i) this.ideas.play({ ...i, sound: s }, i.from, () => this.levelOf(x.id)); } : null, take: (s, quiet) => { setSound(x, s); this.did(`the instrument of ${name}`); const i = !quiet && !this.pieces.playing && !this.pieces.waiting && first(); if (i) this.ideas.play(i, i.from, () => this.levelOf(x.id)); } });
   }
   // The window for it. While something's being recorded, what's played stays on the instrument it was begun on.
   // part: whose it is, so that it's heard as loud as it'll be.
@@ -272,7 +272,7 @@ export class Workspace {
   // An empty piece is ready to record: its first track has the instrument that's being played, and is chosen and armed.
   prepare(sound) { const p = this.piece, x = p.parts[0]; if (p.placed.length) return; setSound(x, sound); this.arm(x.id); this.refresh(); }
   // With a track armed, what's played is heard on its instrument.
-  voice() { const p = this.piece, part = p?.parts.find((x) => x.id === this.armed); this.sounding?.(part ? soundOf(p, part) : null); this.pieces.engine.relevel(); }
+  voice() { if (this.lending) return this.pieces.engine.relevel(); const p = this.piece, part = p?.parts.find((x) => x.id === this.armed); this.sounding?.(part ? soundOf(p, part) : null); this.pieces.engine.relevel(); }
   record() {
     const p = this.piece, P = this.pieces, part = p.parts.find((x) => x.id === this.armed); if (this.rec) return P.stop();
     if (!part) return P.say("Arm a track first, with the red dot beside its name", 4000);

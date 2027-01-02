@@ -8,13 +8,14 @@ import { Input, keepName } from "./input.js";
 import { Pieces } from "./pieces.js";
 import { Recent } from "./recent.js";
 import { Scratch } from "./scratch.js";
-import { dropScratch, loadScratch, putScratch } from "./shelf.js";
+import { dropPreset, dropScratch, loadPresets, loadScratch, putPreset, putScratch } from "./shelf.js";
 import { Workspace, converted } from "./workspace.js";
 import { Menu } from "./menu.js";
 import { Click } from "./click.js";
 import { Chooser } from "./chooser.js";
 import { IdeaList } from "./idea-list.js";
 import { IdeaFiles } from "./idea-files.js";
+import { OwnPresets } from "./own-presets.js";
 import { ExportWindow } from "./export-window.js";
 import { presetsOf, same, synthFrom } from "./instruments.js";
 import { Tracker } from "./phrases.js";
@@ -137,14 +138,16 @@ let warned = false;
 function unstored(err) { console.error(err); if (!warned) { warned = true; say("This browser isn't storing what you play. Save the projects you want before you close the page.", 8000); } }
 const work = new Workspace($("work"), pieces, click, ideas, scratch);
 // What there is to play on, once it's here; and what's chosen for playing, outside a project.
-let all = null; const synths = () => (engine.info ? (all ??= engine.synths.map(synthFrom)) : []);
-const live = () => { const l = synths().flatMap(presetsOf), id = store.get("sound", "init"); return (l.find((p) => p.id === id) || l[0])?.sound; };
-function setLive(s) { const p = synths().flatMap(presetsOf).find((x) => same(x.sound, s)); if (p) store.set("sound", p.id); recent.update(); }
-const chooser = work.chooser = new Chooser({ synths, listen: (s) => { if (!work.rec) work.sounding(s); }, near: (id) => engine.fetch(id).catch(() => {}) });
+let chooser = null, recent = null, all = null; const synths = () => (engine.info ? (all ??= engine.synths.map((s) => synthFrom(s, mine.of(s.id)))) : []);
+const mine = new OwnPresets({ history: ideas.history, put: (p) => putPreset(p).catch(unstored), drop: (id) => dropPreset(id).catch(unstored), changed: () => { all = null; chooser?.draw(); recent?.update(); } });
+// What's for playing is a preset (sound, its id), or else one that's been made here (own, all of it).
+const live = () => { const own = store.get("own", null); if (own?.patch) return own; const l = synths().flatMap(presetsOf), id = store.get("sound", "init"); return (l.find((p) => p.id === id) || presetsOf(synths()[0] || { groups: [] }).find((p) => !p.own))?.sound; };
+function setLive(s) { const p = synths().flatMap(presetsOf).find((x) => !x.own && same(x.sound, s)); if (p) { store.set("sound", p.id); store.set("own", null); } else store.set("own", { name: s.name, patch: s.patch }); recent.update(); }
+chooser = work.chooser = new Chooser({ synths, engine, mine, busy: () => (work.rec ? "Stop recording to edit it" : ""), play: (type, k) => { if (type === "keydown" || type === "keyup") body.dispatchEvent(new KeyboardEvent(type, { ...k, bubbles: true, cancelable: true })); }, heard: (s) => { tracker.sound = s; engine.edited(s.patch); }, listen: (s) => { if (!work.rec) work.sounding(s); }, near: (id) => engine.fetch(id).catch(() => {}) });
 // One that's on its way for the first time is said to be: in the window, or else above everything.
 engine.onBring = (s, on) => { chooser.coming(on ? s.name : null); if (on && !chooser.for) say(`Bringing in the ${s.name}…`, 20000); else if (!on && $("toast").textContent === `Bringing in the ${s.name}…`) say(`The ${s.name} is ready`, 1500); };
 const list = new IdeaList(scratch, ideas), ideaFiles = new IdeaFiles({ ideas, engine, say }), exporter = work.exporter = new ExportWindow();
-const recent = new Recent({ el: $("recent"), list, ideas, click, engine, synths, live, setLive, choose: (f) => chooser.open(f), tick: () => work.tick(), keepTime: () => work.keepTime(), say, start: begin, blank });
+recent = new Recent({ el: $("recent"), list, ideas, click, engine, synths, live, setLive, choose: (f) => chooser.open(f), tick: () => work.tick(), keepTime: () => work.keepTime(), say, start: begin, blank });
 work.synths = synths;
 work.loose = () => open; work.current = () => tracker.current;
 work.taking = (on) => { if (on) { tracker.finish(now()); tracker.hold = true; } else { tracker.finish(now()); tracker.hold = false; } };
@@ -159,6 +162,7 @@ work.sounding = (s) => {
 const exportIdeas = (l) => exporter.open({ what: l.length > 1 ? `${l.length} ideas` : l[0].name, key: "exportIdeas", first: { audio: true, midi: false }, rows: [["audio", "Audio", l.length > 1 ? "A WAV for each, on its instrument" : "A WAV, on its instrument"], ["midi", "MIDI", l.length > 1 ? "A file for each, with its tempo" : "The notes, pedals and tempo"]], go: (what) => { ideas.stop(); ideaFiles.export(l, what); } });
 const menu = new Menu({ chosen: () => recent.targets, ideaFiles, exportIdeas, pieces, ideas, work, blank, openPiece, openLooped, onTracks, pickFiles: () => picker.click(), show: (what) => show(what),
   play: () => { show(null); ideas.stop(); const p = work.piece; work.hide(); say(p && pieces.has(p) ? `${p.name} is under Files. What you play now is kept as an idea` : "Play. What you play is kept as you go", 4000); } });
+loadPresets().then((l) => mine.load(l)).catch(unstored);
 loadScratch().then((l) => scratch.load(l)).catch(unstored);
 work.added = () => world?.kept();
 work.closed = (p) => { work.sounding(null); engine.relevel(); menu.use(p); if (pieces.has(p)) scratch.begin(); home(); };

@@ -16,7 +16,7 @@ jobs:
   web:
     name: Build and check
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:
@@ -56,6 +56,8 @@ jobs:
         run: node tests/ideas.cjs dist test-out
       - name: Play every synth in Chromium
         run: node tests/synths.cjs dist test-out
+      - name: Edit and save sounds in Chromium
+        run: node tests/presets.cjs dist test-out
       - name: Put a project on a timeline in Chromium
         run: node tests/timeline.cjs dist test-out
       - name: Copy things about in Chromium
