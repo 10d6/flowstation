@@ -14,8 +14,10 @@ const database = (name, make) => { let opening; return () => (opening ??= new Pr
 const open = database("flowstation", (d) => { d.createObjectStore("ideas", { keyPath: "id" }); d.createObjectStore("kv"); });
 const openPieces = database("flowstation-timeline", (d) => { d.createObjectStore("pieces", { keyPath: "id" }); });
 const openScratch = database("flowstation-scratch", (d) => { d.createObjectStore("scratch", { keyPath: "id" }); });
+// The person's own presets (own-presets.js).
+const openPresets = database("flowstation-presets", (d) => { d.createObjectStore("presets", { keyPath: "id" }); });
 const run = async (name, mode, fn) => {
-  const tx = (await ({ pieces: openPieces, scratch: openScratch }[name] || open)()).transaction(name, mode), req = fn(tx.objectStore(name));
+  const tx = (await ({ pieces: openPieces, scratch: openScratch, presets: openPresets }[name] || open)()).transaction(name, mode), req = fn(tx.objectStore(name));
   return new Promise((resolve, reject) => { tx.oncomplete = () => resolve(req.result); tx.onerror = tx.onabort = () => reject(tx.error || new Error("Storage failed")); });
 };
 
@@ -39,3 +41,6 @@ export const loadPieces = async () => (await run("pieces", "readonly", (s) => s.
 export const putScratch = (idea) => run("scratch", "readwrite", (s) => s.put(JSON.parse(JSON.stringify(idea))));
 export const dropScratch = (id) => run("scratch", "readwrite", (s) => s.delete(id));
 export const loadScratch = () => run("scratch", "readonly", (s) => s.getAll());
+export const putPreset = (p) => run("presets", "readwrite", (s) => s.put(JSON.parse(JSON.stringify(p))));
+export const dropPreset = (id) => run("presets", "readwrite", (s) => s.delete(id));
+export const loadPresets = () => run("presets", "readonly", (s) => s.getAll());

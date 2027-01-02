@@ -7,12 +7,13 @@ const AS_IT_IS = { piano: "Yamaha C5" };   // what a synth is called when nothin
 const isInit = (id) => /(^|\/)init$/.test(id);
 
 // categories: a synth's groups, in its own order. As it is, it's the first of its group, or of them all.
-export function synthFrom({ id, name, presets, categories = [] }) {
+// own: the person's own presets for it (own-presets.js), a group before the rest.
+export function synthFrom({ id, name, presets, categories = [] }, own = []) {
   const all = presets.map((p) => ({ id: p.id, first: isInit(p.id), group: p.category || (isInit(p.id) && categories[0]), sound: { name: isInit(p.id) ? AS_IT_IS[id] || (p.patch.name && p.patch.name !== "Init" ? p.patch.name : name) : p.patch.name, patch: p.patch } })), groups = new Map();
   const put = (group, p) => { if (!groups.has(group)) groups.set(group, []); groups.get(group).push({ id: p.id, sound: p.sound }); };
   if (id === "piano") { for (const k of PIANO) { const p = all.find((x) => x.id === k); if (p) put("Pianos and rooms", p); } for (const p of all) if (!PIANO.includes(p.id)) put("Stranger", p); }
   else { const at = (p) => { const k = categories.indexOf(p.group); return k < 0 ? categories.length : k; }; for (const p of [...all].sort((a, b) => at(a) - at(b) || b.first - a.first)) put(p.group || "Presets", p); }
-  return { id, name, groups: [...groups].map(([n, l]) => ({ name: n, presets: l })) };
+  return { id, name, groups: [...(own.length ? [["Yours", own.map((p) => ({ id: p.id, own: p, sound: { name: p.name, patch: p.patch } }))]] : []), ...groups].map(([n, l]) => ({ name: n, presets: l })) };
 }
 export const presetsOf = (synth) => synth.groups.flatMap((g) => g.presets);
 export const same = (a, b) => !!a && !!b && JSON.stringify(a.patch) === JSON.stringify(b.patch);

@@ -74,7 +74,7 @@ export class Recent {
   }
   pick(list, last = null) { this.chosen = new Set(list); this.last = last; this.update(); }
   hear(i = this.first) { if (!i) return this.say("Play something first"); if (this.ideas.playing?.idea === i) return this.ideas.stop(); this.pick([i], i); this.ideas.play(i, i.from); this.update(); }
-  voice(i) { this.ideas.stop(); this.pick([i], i); this.choose({ what: i.name, sound: i.sound, take: (s) => { this.list.revoice(i, s); this.ideas.play(i, i.from); }, closed: () => this.ideas.stop() }); }
+  voice(i) { this.ideas.stop(); this.pick([i], i); this.choose({ what: i.name, sound: i.sound, take: (s, quiet) => { this.list.revoice(i, s); if (!quiet) this.ideas.play(i, i.from); }, hear: (s) => this.ideas.play({ ...i, sound: s }, i.from), closed: () => this.ideas.stop() }); }
   // At once, and undone in one go. The one below is chosen after, so a run of them can be gone through.
   remove(list) {
     if (list.includes(this.ideas.playing?.idea)) this.ideas.stop(); const l = this.shown, at = l.indexOf(list.at(-1)), next = l.slice(at + 1).find((i) => !list.includes(i)) || l.slice(0, at).reverse().find((i) => !list.includes(i));

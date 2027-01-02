@@ -173,6 +173,13 @@ Outside a project, ideas are shown as tracks are in one, so the two are learnt o
 
 The Piano is there from the start. String Model, Concert Flute, French Horn and Reed Organ are each fetched the first time they're chosen, or the first time something played on them is heard; until then what was there before goes on sounding. The app opens on what was played last. A chord has all its notes on any of them, though the flute and the horn play one at a time otherwise.
 
+**Editing a sound** (2 January 2027). Edit opens the synth's own page there, with every control it has, laid out as on its own: the owner chose all of them over a few. Its presets, undo and keys are flowStation's.
+
+- A change is heard at once on what's played. It goes on what it was made for when the presets or the window are gone back to, as one step to undo, saved or not.
+- Saved, it's a preset under *Yours*, first in its synth's list. A synth's own presets are never written over; one of theirs is, by Save, and *Save as new* makes another.
+- **Saving a preset changes nothing that's on it.** Ideas and tracks have copies, and get the new one by choosing it again. So does what's for playing.
+- They're kept in this browser, and a project's file has the sounds it uses. Taking presets elsewhere wasn't wanted for now.
+
 One large window in the middle of the screen, for what's next, an idea, a track or the chords: synths down the side, then one's presets in groups, and a search through all of them.
 
 - **It's chosen by ear.** An idea is heard as soon as another's picked, and so is what's on a track, unless the tracks are playing. What's played on the keyboard meanwhile is heard on it too.

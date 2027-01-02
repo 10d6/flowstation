@@ -1,0 +1,4 @@
+/* A synth's own page when it's open in flowStation: only its controls. The presets, undo and the keys are outside it. */
+.top, .spectrum-slot, .spectrum-dock, .start-banner, .keyboard, .single-tab .tab-id, .single-tab > .voice-flag { display: none !important; }
+:root[data-theme="dark"] { --bg: #141b2c; --panel: #1a2338; --edge: #323e59; --ink: #f8f1e4; --ink-soft: #a9b3c8; --cap: #0d1426; --cap-hi: #2c3854; --track: #3a4663; --field: #0d1426; }
+html { scrollbar-width: thin; scrollbar-color: #3a4663 transparent; }
