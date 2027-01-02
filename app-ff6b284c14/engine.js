@@ -82,7 +82,7 @@ export class Engine {
       // The audio thread prepares it before it plays anything, which for the piano can
       // take a second or two. Its first meter reading says it's really running.
       let running, fail; const ready = new Promise((r, no) => { running = r; fail = no; });
-      one.node.port.onmessage = (e) => { if (e.data.t === "meter") running(); else if (e.data.t === "log") { console.error(`[${id}]`, e.data.msg); this.onError?.(e.data.msg); } };
+      one.node.port.onmessage = (e) => { if (e.data.t === "meter") running(); else if (e.data.t === "log" && !one.tap) { console.error(`[${id}]`, e.data.msg); this.onError?.(e.data.msg); } one.tap?.(e.data); };
       one.node.onprocessorerror = () => { if (!this.live.has(id)) return fail(new Error(`The ${s.name} didn't start.`)); this.onError?.(`The ${s.name} stopped. Reload the page to restart it; kept ideas are safe.`); };
       one.out = new GainNode(ctx, { gain: this.volume }); one.own = new GainNode(ctx, { gain: 1 }); one.node.connect(one.own).connect(one.out).connect(ctx.destination);   // the tracks go to the piano's out, past its own level
       let timer; try { await Promise.race([ready, new Promise((_, no) => { timer = setTimeout(() => no(new Error("No sound from this device. Check its audio output, then reload.")), 25000); })]); } finally { clearTimeout(timer); }
@@ -111,6 +111,10 @@ export class Engine {
   giveBack() { this.lentLevel = null; if (this.lent) { this.lent = null; this.sendPatch(this.patch); } this.relevel(0.08); }   // gently: what was borrowed may be ringing
   // Only the one that's heard: one that was left rings out as loud as it was.
   relevel(slow = 0.02) { const x = this.on, to = (this.lentLevel || this.level)(); if (!x || x.to === to) return; x.to = to; x.own.gain.setTargetAtTime(to, x.ctx.currentTime, slow); }
+  // For editing what's played (editor.js): what one says (null stops), and what it's told. After a change it's on no patch that's known, until it's said (edited).
+  tap(id, fn) { const x = this.live.get(id); if (x) x.tap = fn; }
+  tell(id, m) { const x = this.live.get(id); if (!x) return; if (!/^(msg|panic|allOff|fxBypass|auto)/.test(m.t)) x.patch = null; x.node.port.postMessage(m); }
+  edited(patch) { const x = this.live.get(synthIn(patch)); if (x && x === this.on) { x.patch = this.patch = patch; this.lent = this.lentLevel = null; } }
   // From one synth to another: the first lets go of what it holds and rings out, and the next takes the pedals as they are.
   turn(to) {
     const was = this.on, send = (x, d) => x.node.port.postMessage({ t: "midi", d }); this.on = to; to.at = performance.now(); clearTimeout(to.rest); if (to.ctx.state !== "running") to.ctx.resume().catch(() => {});
