@@ -149,7 +149,7 @@ work.synths = synths;
 work.loose = () => open; work.current = () => tracker.current;
 work.taking = (on) => { if (on) { tracker.finish(now()); tracker.hold = true; } else { tracker.finish(now()); tracker.hold = false; } };
 // What's heard: what's being chosen, or an armed track's instrument, or else the one that's for playing.
-let lent = null;
+let lent = null; engine.level = () => work.level;
 work.sounding = (s) => {
   const key = s && JSON.stringify(s.patch); if (key === lent || !open) return; lent = key; s ||= live(); if (JSON.stringify(tracker.sound?.patch) === JSON.stringify(s.patch)) return;
   const on = () => { tracker.setSound(s, now()); engine.setPatch(s.patch); }; if (engine.has(s.patch)) return on();
@@ -161,7 +161,7 @@ const menu = new Menu({ chosen: () => recent.targets, ideaFiles, exportIdeas, pi
   play: () => { show(null); ideas.stop(); const p = work.piece; work.hide(); say(p && pieces.has(p) ? `${p.name} is under Files. What you play now is kept as an idea` : "Play. What you play is kept as you go", 4000); } });
 loadScratch().then((l) => scratch.load(l)).catch(unstored);
 work.added = () => world?.kept();
-work.closed = (p) => { work.sounding(null); menu.use(p); if (pieces.has(p)) scratch.begin(); home(); };
+work.closed = (p) => { work.sounding(null); engine.relevel(); menu.use(p); if (pieces.has(p)) scratch.begin(); home(); };
 work.ticked = () => recent.time();
 // A loop has come round: what's played from here is another idea. It's heard a moment after it left.
 pieces.round = (p) => setTimeout(() => { if (tracker.current?.over?.play === p) tracker.split(now()); }, pieces.late * 1000);

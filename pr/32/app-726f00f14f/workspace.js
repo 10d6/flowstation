@@ -11,7 +11,7 @@ import { copyBars, copyChord, copyIdea, paste, twice } from "./copying.js";
 import { Chords } from "./chord-panel.js";
 import { chordName, keyName, numeral } from "./chords.js";
 import { ScratchPanel } from "./scratch-panel.js";
-import { audible, bends, bpmOf, bringBack, conducts, emptyTrack, fromLooped, heard, itemOf, labelOf, layer, lead, leader, letGo, line, move, nameOf, notesIn, onTrack, pick, place, playedOver, recount, setSound, setTempo, soundOf, spanOf, takeAway, trim, versionOf, versionsOf } from "./timeline.js";
+import { audible, bends, bpmOf, bringBack, conducts, emptyTrack, fromLooped, gainOf, heard, itemOf, labelOf, layer, lead, leader, letGo, line, move, nameOf, notesIn, onTrack, pick, place, playedOver, recount, setSound, setTempo, soundOf, spanOf, takeAway, trim, versionOf, versionsOf, voicesOf } from "./timeline.js";
 import { ideaFrom } from "./phrases.js";
 
 const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids);
@@ -149,10 +149,15 @@ export class Workspace {
   instrument(x, name, sound) { return instrument(this.synths(), sound, name, () => this.choosing(x, name, sound)); }
   choosing(x, name, sound) {
     const first = () => { const i = onTrack(this.piece, x.id)[0], v = i && heard(i); return v && { ...v, id: i.id, layers: undefined, starts: [v.from], given: undefined }; };
-    this.pickFor({ what: name, sound, take: (s) => { setSound(x, s); this.did(`the instrument of ${name}`); const i = !this.pieces.playing && !this.pieces.waiting && first(); if (i) this.ideas.play(i, i.from); } });
+    this.pickFor({ what: name, part: x.id, sound, take: (s) => { setSound(x, s); this.did(`the instrument of ${name}`); const i = !this.pieces.playing && !this.pieces.waiting && first(); if (i) this.ideas.play(i, i.from, () => this.levelOf(x.id)); } });
   }
   // The window for it. While something's being recorded, what's played stays on the instrument it was begun on.
-  pickFor(f) { const rec = !!this.rec; if (!rec) this.ideas.stop(); this.chooser.open({ ...f, closed: () => { this.ideas.stop(); this.voice(); } }); }
+  // part: whose it is, so that it's heard as loud as it'll be.
+  pickFor(f) { const rec = !!this.rec; if (!rec) { this.ideas.stop(); this.lending = f.part; } this.chooser.open({ ...f, closed: () => { this.lending = null; this.ideas.stop(); this.voice(); } }); }
+  // How loud a track is, or the chords; as it was played if there's none. Found again each time: undoing puts others in their place.
+  levelOf(id) { const x = id && this.piece && voicesOf(this.piece).find((v) => v.id === id); return x ? gainOf(x) : 1; }
+  // What's played live is as loud as the track it's for. Muting a track only silences what's on it, so it can still be played.
+  get level() { return this.levelOf(this.lending || this.armed); }
 
   // ---- the idea that's chosen --------------------------------------------------------
   tools() {
@@ -267,7 +272,7 @@ export class Workspace {
   // An empty piece is ready to record: its first track has the instrument that's being played, and is chosen and armed.
   prepare(sound) { const p = this.piece, x = p.parts[0]; if (p.placed.length) return; setSound(x, sound); this.arm(x.id); this.refresh(); }
   // With a track armed, what's played is heard on its instrument.
-  voice() { const p = this.piece, part = p?.parts.find((x) => x.id === this.armed); this.sounding?.(part ? soundOf(p, part) : null); }
+  voice() { const p = this.piece, part = p?.parts.find((x) => x.id === this.armed); this.sounding?.(part ? soundOf(p, part) : null); this.pieces.engine.relevel(); }
   record() {
     const p = this.piece, P = this.pieces, part = p.parts.find((x) => x.id === this.armed); if (this.rec) return P.stop();
     if (!part) return P.say("Arm a track first, with the red dot beside its name", 4000);

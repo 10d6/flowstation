@@ -78,6 +78,7 @@ export class Pieces {
       let g = this.parts.get(part.id); const to = audible(piece, part) ? gainOf(part) : 0;
       if (!g) { g = new GainNode(c, { gain: to }); g.connect(this.engine.out); this.parts.set(part.id, g); } else g.gain.setTargetAtTime(to, c.currentTime, 0.02);
     }
+    this.engine.relevel();
   }
   // One at a time, whatever's needed soonest first.
   async render() {
@@ -116,7 +117,7 @@ export class Pieces {
     this.waiting = null;
     const c = this.engine.ctx, piece = this.work, clock = this.plan.clock, base = c.currentTime + 0.06 - clock.at(w.from - (w.count || 0)), p = (this.playing = { piece, record: w.record, open: !this.plan.clips.length, count: w.count || 0, started: w.from, until: w.until, chord: w.chord, base, region: piece.region?.on && w.until === null ? piece.region : null, passes: [{ base, from: w.from, on: new Map() }], trail: [], off: page() - c.currentTime });
     this.mark(p, base, w.from); this.pointers(p, w.from); if (w.count) p.click = Math.ceil(w.from - w.count - 0.02); this.sound(); if (w.record) this.begun?.(p);
-    if (w.chord) { const c = w.chord; p.without = new Set(piece.chords.filter((x) => x.at < c.at + c.length && x.at + x.length > c.at).map((x) => x.id)); p.live = strikesOf(c, stepOf(piece.chordTrack.every, piece.meter)); p.down = new Set(); if (piece.chordTrack.sound) this.engine.borrow(struckTogether(piece.chordTrack.sound).patch); this.sound(); }
+    if (w.chord) { const c = w.chord; p.without = new Set(piece.chords.filter((x) => x.at < c.at + c.length && x.at + x.length > c.at).map((x) => x.id)); p.live = strikesOf(c, stepOf(piece.chordTrack.every, piece.meter)); p.down = new Set(); if (piece.chordTrack.sound) this.engine.borrow(struckTogether(piece.chordTrack.sound).patch, () => gainOf(piece.chordTrack)); this.sound(); }
     this.engine.ticking("pieces", () => this.tick()); this.changed();
   }
   // Which beat was heard when, for what's played over it. (Only the last many times round.)
