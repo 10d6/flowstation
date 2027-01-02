@@ -32,9 +32,11 @@ async function synth({ dir }) {
   const worklet = [wasi, ...(fs.existsSync(recorder) ? [fs.readFileSync(recorder, "utf8")] : []), fs.readFileSync(path.join(kit, "worklet.js"), "utf8")].join("\n");
   const { SkWasm, skImports } = vm.runInThisContext(`(() => { ${wasi}; return { SkWasm, skImports }; })()`); let memory = null;
   const { instance } = await WebAssembly.instantiate(wasm, skImports(() => memory, console.error)); memory = instance.exports.memory;
-  const w = new SkWasm(instance), { synth: { id, name }, presets } = w.json(w.x.sk_info()), { categories = [] } = JSON.parse(fs.readFileSync(at("instruments", dir, "synth.json"), "utf8"));
+  const w = new SkWasm(instance), { synth: { id, name }, presets, multis = [] } = w.json(w.x.sk_info()), { categories = [] } = JSON.parse(fs.readFileSync(at("instruments", dir, "synth.json"), "utf8"));
+  // A multi is listed as it's saved once it's been opened: with all of its voices' sounds, not the names of presets that could change.
+  const many = multis.filter((m) => m.multi).map(({ path: p, multi }) => { const r = w.json(w.withStrings([JSON.stringify(multi)], (x) => w.x.sk_multi_load(x))); if (!r.ok || r.warnings?.length) throw new Error(`${dir}/${p}: ${r.error || r.warnings}`); return { id: `${id}/${p.replace(/\.json$/, "")}`, category: "Multis", patch: JSON.parse(w.str(w.withStrings([multi.name], (x) => w.x.sk_multi_save(x)))) }; });
   const page = editPage(dir), base = `${id}-${hash(wasm, worklet, render, page)}`, files = { "edit.html": page, "synth.wasm": wasm, "wasi.js": wasi, "worklet.js": worklet, "render.js": render };
-  return { files, info: { id, name, base, size: wasm.length, categories, presets: presets.filter((p) => p.patch).map(({ path: p, patch }) => { const in_ = p.replace(/^presets\//, "").replace(/\.json$/, ""); return { id: id === "piano" ? path.basename(in_) : `${id}/${in_}`, ...(patch.category || in_.includes("/") ? { category: patch.category || in_.split("/")[0] } : {}), patch }; }) } };
+  return { files, info: { id, name, base, size: wasm.length, categories, presets: [...presets.filter((p) => p.patch).map(({ path: p, patch }) => { const in_ = p.replace(/^presets\//, "").replace(/\.json$/, ""); return { id: id === "piano" ? path.basename(in_) : `${id}/${in_}`, ...(patch.category || in_.includes("/") ? { category: patch.category || in_.split("/")[0] } : {}), patch }; }), ...many] } };
 }
 const all = []; for (const s of SYNTHS) all.push(await synth(s));
 fs.rmSync(tmp, { recursive: true });

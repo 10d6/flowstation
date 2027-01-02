@@ -25,6 +25,8 @@ A click or a key begins: a browser allows no sound before that, and a MIDI keybo
   There are a Piano, String Model (violin, viola, cello and double bass), a Concert Flute, a French Horn and a Reed Organ. Each but the piano is fetched the first time you choose it. The flute and the horn play one note at a time, as their players do; their *Chords* presets play several.
   Choosing one opens all there are, with a search. Whatever you play while it's open is heard on what you've chosen.
 - **Edit**, in that window, opens all of the instrument's own controls. What you change is heard at once, on what you're playing (**Hear it** plays what's on the track, or the idea). **Save as new** makes a preset of your own, kept under **Yours** in this browser; saving it again later changes the preset, and nothing that's already on it. Left unsaved, the sound stays on what you made it for. The presets that come with an instrument are never changed.
+- **Multis** are several voices of an instrument as one sound: a horn section, violins in octaves, a bass under a melody. Twenty come with the instruments, last in their lists, and one goes anywhere a sound does. Some are only for part of the keyboard.
+  To make one, edit any sound and press **Make multi**: that sound is its first voice. **Add voice** has the instrument's presets and your own; **Layers** says which keys each voice plays; **FX** is the room they share. It's saved like any other sound.
 - **Add to new project** puts it on track 1 of a new one. Enter, or a key or pedal you've chosen in Setup, does that with the latest.
 - **Start blank project** gives you four empty tracks, the first ready to record on with what you're playing on.
 - **Metronome**, its tempo and the overall **Volume** are along the top, as they are in a project.
@@ -171,6 +173,7 @@ node tests/browser.cjs                            # the whole thing, in Chromium
 node tests/ideas.cjs                              # the ideas' window and choosing instruments, in Chromium
 node tests/synths.cjs                             # every synth, in Chromium
 node tests/presets.cjs                            # editing and saving sounds, in Chromium
+node tests/multis.cjs                             # several voices as one sound, in Chromium
 node tests/menu.cjs                               # the menu, in Chromium
 node tests/timeline.cjs                           # pieces and their tracks, in Chromium
 node tests/copying.cjs                            # copying, in Chromium

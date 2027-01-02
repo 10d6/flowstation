@@ -115,10 +115,14 @@ export function strikesOf(c, step = 0, velocity = 62) {
 }
 // A chord's notes sound together for as long as it lasts, on any instrument: a sound's arpeggiator or sequencer is left off,
 // and one that plays a note at a time has a player for each.
-export const arps = (sound) => !!sound?.patch?.params?.["arp.on"];
+// (In a multi that goes for each voice, but one that's only for the highest or the lowest key held stays alone.)
+const voices = (patch) => (patch?.format === "sk.multi" ? patch.parts.map((p) => p.patch) : [patch]);
+export const arps = (sound) => voices(sound?.patch).some((v) => !!v?.params?.["arp.on"]);
 const ALONE = new Set(["concert-flute", "french-horn"]), POLY = 2;   // synths that play one note at a time unless they're told (voiceMode)
 export function struckTogether(sound) {
-  const alone = ALONE.has(sound?.patch?.synth) && sound.patch.params?.voiceMode !== POLY; if (!arps(sound) && !alone) return sound;
-  return { ...sound, patch: { ...sound.patch, params: { ...sound.patch.params, ...(arps(sound) ? { "arp.on": 0 } : {}), ...(alone ? { voiceMode: POLY } : {}) } } };
+  const p = sound?.patch, alone = ALONE.has(p?.synth), one = (v, free) => { const arp = !!v.params?.["arp.on"], poly = alone && free && v.params?.voiceMode !== POLY; return arp || poly ? { ...v, params: { ...v.params, ...(arp ? { "arp.on": 0 } : {}), ...(poly ? { voiceMode: POLY } : {}) } } : v; };
+  if (!p) return sound;
+  if (p.format !== "sk.multi") { const v = one(p, true); return v === p ? sound : { ...sound, patch: v }; }
+  const parts = p.parts.map((x, k) => { const v = one(x.patch, p.zones.some((z) => z.part === k && !/^(high|low)est$/.test(z.notes || ""))); return v === x.patch ? x : { ...x, patch: v }; }); return parts.every((x, k) => x === p.parts[k]) ? sound : { ...sound, patch: { ...p, parts } };
 }
 export const goodChord = (c) => c && Number.isFinite(c.at) && c.length > 0 && c.root >= 0 && c.root < 12 && Array.isArray(c.notes) && c.notes.length > 1;

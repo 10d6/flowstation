@@ -55,3 +55,9 @@ test("chords are heard on their own track, move along with bar 1, are undone, an
   const back = T.opened(JSON.parse(JSON.stringify(T.fileOf(p)))); assert.deepEqual(back.chords, p.chords); assert.equal(T.opened({ timeline: 1, name: "old", parts: [], placed: [] }).chords.length, 0);
   h.undo(); assert.equal(p.chords.length, 0);
 });
+test("struck together in a multi: no voice's arpeggiator, and each plays all of them unless it's for one key only", () => {
+  const V = (params) => ({ synth: "french-horn", params }), multi = (parts, zones) => ({ name: "M", patch: { format: "sk.multi", synth: "french-horn", parts: parts.map((patch, k) => ({ patch, level: -k })), zones } });
+  const m = multi([V({ voiceMode: 0 }), V({ voiceMode: 0, "arp.on": 1 }), V({ voiceMode: 2 })], [{ part: 0, notes: "highest" }, { part: 1 }, { part: 2, notes: "rest" }]), was = JSON.stringify(m), s = C.struckTogether(m); assert.ok(C.arps(m)); assert.ok(!C.arps(s));
+  assert.deepEqual(s.patch.parts.map((p) => p.patch.params), [{ voiceMode: 0 }, { voiceMode: 2, "arp.on": 0 }, { voiceMode: 2 }]); assert.deepEqual(s.patch.parts.map((p) => p.level), [-0, -1, -2]); assert.equal(JSON.stringify(m), was, "what it's from is as it was");
+  const all = multi([V({ voiceMode: 2 })], [{ part: 0 }]); assert.equal(C.struckTogether(all), all); const organ = { name: "O", patch: { format: "sk.multi", synth: "reed-organ", parts: [{ patch: { params: {} } }], zones: [{ part: 0 }] } }; assert.equal(C.struckTogether(organ), organ);
+});

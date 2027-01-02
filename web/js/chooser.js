@@ -2,7 +2,7 @@
 // all of them. It's chosen by ear: while it's open, what's played is heard on what's chosen. Edit opens its synth's own
 // controls there instead (editor.js), and what's made can be saved as a preset (own-presets.js).
 import { h } from "./dom.js";
-import { find, same, synthOf } from "./instruments.js";
+import { find, isMulti, same, synthOf } from "./instruments.js";
 import { Editor } from "./editor.js";
 
 const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids);
@@ -16,7 +16,8 @@ export class Chooser {
     this.title = h("h2", {}); this.note = h("span", { className: "note", role: "status" }); this.search = h("input", { type: "search", placeholder: "Find a preset", "aria-label": "Find a preset", spellcheck: false, oninput: () => this.draw() });
     this.change = btn({ className: "small", title: "All of its controls. What you make can be saved as a preset of your own", onclick: () => this.editing() });
     this.side = h("div", { className: "synths", role: "group", "aria-label": "Synth" }); this.list = h("div", { className: "presets", role: "group", "aria-label": "Preset" });
-    this.editor = new Editor({ engine: this.engine, changed: (p) => this.changed(p), moved: () => this.head(), leave: () => this.leave(), key: this.play });
+    this.editor = new Editor({ engine: this.engine, changed: (p) => this.changed(p), moved: () => this.head(), leave: () => this.leave(), key: this.play,
+      voices: (id) => Object.fromEntries(this.mine.of(id).filter((p) => !isMulti(p.patch)).map((p) => [p.name, p.patch])), voice: (name, patch) => this.mine.save({ synth: this.edit.synth.id, name, patch, taken: this.taken(this.edit) }) });
     this.top = h("div", { className: "head" }); this.both = h("div", { className: "both" }, this.side, this.list);
     // With Esc it goes back to the presets first.
     this.el = h("dialog", { id: "chooser", className: "window", "aria-label": "Choose an instrument", oncancel: (e) => { if (this.edit) { e.preventDefault(); this.leave(); } }, onclick: (e) => { if (e.target === this.el) this.shut(); }, onclose: () => { this.leave(true); const f = this.for; this.for = null; this.listen(null); f?.closed?.(); const a = document.activeElement; if (this.el.contains(a) || !a.matches(":focus-visible")) a.blur(); } },
@@ -31,9 +32,9 @@ export class Chooser {
     const { canUndo, canRedo, undoLabel, redoLabel } = this.editor.past, own = e.own, fresh = e.dirty || this.name.value.trim() !== e.named, a = document.activeElement, had = this.top.contains(a) && a;
     this.note.textContent = e.coming || (e.dirty ? "Not saved" : own ? "Saved" : "");
     this.back ??= btn({ className: "small", title: "Back to the presets (Esc)", onclick: () => this.leave() }, "‹ Presets"); this.undo ??= btn({ className: "small turn", "aria-label": "Undo in this sound", onclick: () => this.editor.undo() }, "↶"); this.redo ??= btn({ className: "small turn", "aria-label": "Redo in this sound", onclick: () => this.editor.redo() }, "↷");
-    this.save ??= btn({ className: "small main", onclick: () => this.keep() }); this.another ??= btn({ className: "small", title: "Another preset, and this one stays as it was saved", onclick: () => this.keep(true) }, "Save as new"); this.hear ??= btn({ className: "small", title: "What's on it, heard on this", onclick: () => { this.editor.settle(); this.for.hear(this.edit.sound); } }, "▶ Hear it");
-    this.undo.disabled = !canUndo; this.undo.title = `Undo ${undoLabel || ""}`.trim(); this.redo.disabled = !canRedo; this.redo.title = `Redo ${redoLabel || ""}`.trim(); this.save.textContent = own ? "Save" : "Save as new"; this.save.title = own ? "Over what was saved. Ideas and tracks that are on it stay as they are" : "A preset of your own. The one it's from stays as it is"; this.save.disabled = !!e.coming || (own && !fresh); this.another.hidden = !own; this.another.disabled = !!e.coming || !fresh; this.hear.hidden = !this.for.hear; this.hear.disabled = !!e.coming;
-    if (this.back.parentElement !== this.top) this.top.replaceChildren(this.back, this.name, this.note, h("span", { className: "gap" }), this.undo, this.redo, this.hear, this.another, this.save, x);
+    this.save ??= btn({ className: "small main", onclick: () => this.keep() }); this.another ??= btn({ className: "small", title: "Another preset, and this one stays as it was saved", onclick: () => this.keep(true) }, "Save as new"); this.several ??= btn({ className: "small", title: "Layer or split several voices of this instrument. This is the first of them", onclick: () => this.editor.several().then(() => this.head()) }, "Make multi"); this.hear ??= btn({ className: "small", title: "What's on it, heard on this", onclick: () => { this.editor.settle(); this.for.hear(this.edit.sound); } }, "▶ Hear it");
+    this.undo.disabled = !canUndo; this.undo.title = `Undo ${undoLabel || ""}`.trim(); this.redo.disabled = !canRedo; this.redo.title = `Redo ${redoLabel || ""}`.trim(); this.save.textContent = own ? "Save" : "Save as new"; this.save.title = own ? "Over what was saved. Ideas and tracks that are on it stay as they are" : "A preset of your own. The one it's from stays as it is"; this.save.disabled = !!e.coming || (own && !fresh); this.another.hidden = !own; this.another.disabled = !!e.coming || !fresh; this.hear.hidden = !this.for.hear; this.several.hidden = !this.editor.single; this.several.disabled = !!e.coming; this.hear.disabled = !!e.coming;
+    if (this.back.parentElement !== this.top) this.top.replaceChildren(this.back, this.name, this.note, h("span", { className: "gap" }), this.undo, this.redo, this.several, this.hear, this.another, this.save, x);
     if (had && !had.disabled) had.focus({ preventScroll: true });
   }
   // f: { what: whose it is, sound: what it is now, take(sound, quiet), not?(sound): ones that can't be had, hear?(sound): what's on it, on this, closed?() }
@@ -50,7 +51,7 @@ export class Chooser {
     if (had) [...this.el.querySelectorAll(".both button")].find((b) => b.textContent === had)?.focus({ preventScroll: true });
   }
   preset(p) {
-    const b = btn({ "aria-pressed": String(same(p.sound, this.for.sound)), onclick: () => this.take(p.sound) }, p.sound.name); if (!p.own) return b;
+    const b = btn({ "aria-pressed": String(same(p.sound, this.for.sound)), onclick: () => this.take(p.sound) }, p.sound.name, p.own && isMulti(p.sound.patch) ? h("small", {}, "multi") : ""); if (!p.own) return b;
     const gone = btn({ className: "gone", "aria-label": `Delete ${p.sound.name}`, title: "Delete this preset. What's on it keeps its sound", onclick: () => { if (gone.dataset.sure) return this.mine.remove(p.own); gone.dataset.sure = "1"; gone.textContent = "Really?"; }, onblur: () => { delete gone.dataset.sure; gone.textContent = "×"; } }, "×"); return h("div", { className: "own" }, b, gone);
   }
   // name: a synth that's being brought in, or null once it's here.
@@ -68,9 +69,10 @@ export class Chooser {
     catch (err) { console.error(err); if (this.edit === e) { this.leave(); this.note.textContent = `It can't be edited. ${err.message}`; } }
   }
   changed(patch) { const e = this.edit; if (!e) return; e.dirty = !same({ patch }, e.saved || e.first); e.sound = e.dirty ? { name: `${e.named.replace(EDITED, "")}${EDITED}`, patch } : e.saved || e.from; this.heard(e.sound); this.head(); }
+  taken(e) { return e.synth.groups.flatMap((g) => g.presets).filter((p) => !p.own).map((p) => p.sound.name); }
   // Saved as a preset: over the one it's from if that's theirs, or as another.
   keep(another = false) {
-    this.editor.settle(); const e = this.edit, over = another ? null : e.own, taken = e.synth.groups.flatMap((g) => g.presets).filter((p) => !p.own).map((p) => p.sound.name);
+    this.editor.settle(); const e = this.edit, over = another ? null : e.own, taken = this.taken(e);
     e.own = this.mine.save({ synth: e.synth.id, name: this.name.value, patch: this.editor.patch, over, taken }); e.saved = e.sound = { name: e.own.name, patch: e.own.patch }; e.named = this.name.value = e.own.name; e.dirty = false; this.editor.rename(e.own.name);
     this.for.sound = { ...e.sound }; this.heard(e.sound); this.for.take({ ...e.sound }, true); this.head();
   }
