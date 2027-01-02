@@ -4,14 +4,14 @@
 import { h, store } from "./dom.js";
 import { clickControls } from "./click-panel.js";
 import { quantizeControls } from "./quantize-panel.js";
-import { floatOver, instrument, volume } from "./controls.js";
+import { fader, floatOver, instrument, volume } from "./controls.js";
 import { MOST, SNAPS, inKey, semitones, stepsFor, tidy } from "./change.js";
 import { Roll, colorOf } from "./roll.js";
 import { copyBars, copyChord, copyIdea, paste, twice } from "./copying.js";
 import { Chords } from "./chord-panel.js";
 import { chordName, keyName, numeral } from "./chords.js";
 import { ScratchPanel } from "./scratch-panel.js";
-import { audible, bends, bpmOf, bringBack, conducts, emptyTrack, fromLooped, heard, itemOf, labelOf, layer, lead, leader, letGo, line, move, nameOf, notesIn, onTrack, pick, place, playedOver, recount, setSound, setTempo, soundOf, spanOf, takeAway, trim, versionOf, versionsOf } from "./timeline.js";
+import { audible, bends, bpmOf, bringBack, conducts, emptyTrack, fromLooped, gainOf, heard, itemOf, labelOf, layer, lead, leader, letGo, line, move, nameOf, notesIn, onTrack, pick, place, playedOver, recount, setSound, setTempo, soundOf, spanOf, takeAway, trim, versionOf, versionsOf, voicesOf } from "./timeline.js";
 import { ideaFrom } from "./phrases.js";
 
 const btn = (props, ...kids) => h("button", { type: "button", ...props }, ...kids);
@@ -140,7 +140,7 @@ export class Workspace {
       const one = h("div", { className: "part", onclick: (e) => { if (!e.target.closest("button, input, select")) this.choose(x.id); } }, h("div", { className: "named" },
         btn({ className: "dot", "aria-pressed": String(on), "aria-label": `Choose ${name}`, title: on ? "Ideas are added here" : "Choose it, and ideas are added here", onclick: () => this.choose(x.id) }),
         h("input", { value: x.name || "", placeholder: name, title: "Its name", "aria-label": `Name of ${name}`, maxLength: 40, spellcheck: false, onchange: (e) => { const to = e.target.value.trim(); if (to) x.name = to; else delete x.name; e.target.blur(); this.did("the name of a track"); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } }), btn({ className: "ms arm", "aria-pressed": String(this.armed === x.id), "aria-label": `Arm ${name}`, title: this.armed === x.id ? "Armed: Record goes here" : "Arm it, to record on it. That chooses it too", onclick: () => this.arm(this.armed === x.id ? null : x.id) }, h("i")), btn({ className: "ms", "aria-pressed": String(!!x.muted), "aria-label": `Mute ${name}`, title: "Mute", onclick: () => flip(x, "muted", x.muted ? `hearing ${name}` : `muting ${name}`) }, "M"), btn({ className: "ms", "aria-pressed": String(!!x.solo), "aria-label": `Solo ${name}`, title: "Solo", onclick: () => flip(x, "solo", `solo for ${name}`) }, "S")),
-        h("div", { className: "level" }, this.instrument(x, name, empty && !x.picked ? null : sound), h("input", { type: "range", min: 0, max: 1, step: 0.01, value: x.volume ?? 0.8, "aria-label": `Volume of ${name}`, title: "Volume. Double-click for as it was played", oninput: (e) => { x.volume = Number(e.target.value); this.pieces.touch(p, `the volume of ${name}`, `v ${x.id}`); }, onchange: (e) => e.target.blur(), ondblclick: (e) => { x.volume = e.target.value = 0.8; this.pieces.touch(p, `the volume of ${name}`); } }), btn({ className: "ms lead", "aria-pressed": String(leader(p) === x.id), "aria-label": `${name} conducts`, title: leader(p) === x.id ? "The tempo bends as this track was played. Click for one steady tempo" : "Conductor: the tempo bends as this track was played, and the others go along", onclick: () => this.conductor(leader(p) === x.id ? null : x.id) }, h("span", { className: "full" }, "Conductor"), h("span", { className: "short" }, "C"))));
+        h("div", { className: "level" }, this.instrument(x, name, empty && !x.picked ? null : sound), fader(x, name, (joined) => this.pieces.touch(p, `the volume of ${name}`, joined ? `v ${x.id}` : null)), btn({ className: "ms lead", "aria-pressed": String(leader(p) === x.id), "aria-label": `${name} conducts`, title: leader(p) === x.id ? "The tempo bends as this track was played. Click for one steady tempo" : "Conductor: the tempo bends as this track was played, and the others go along", onclick: () => this.conductor(leader(p) === x.id ? null : x.id) }, h("span", { className: "full" }, "Conductor"), h("span", { className: "short" }, "C"))));
       one.style.setProperty("--part", colorOf(p, x.id)); one.classList.toggle("on", on); one.classList.toggle("empty", empty); one.classList.toggle("picked", !!x.picked); return one;
     })); this.sizes();
     if (had) [...this.parts.querySelectorAll("button, input")].find((e) => e.getAttribute("aria-label") === had)?.focus({ preventScroll: true });
@@ -149,10 +149,15 @@ export class Workspace {
   instrument(x, name, sound) { return instrument(this.synths(), sound, name, () => this.choosing(x, name, sound)); }
   choosing(x, name, sound) {
     const first = () => { const i = onTrack(this.piece, x.id)[0], v = i && heard(i); return v && { ...v, id: i.id, layers: undefined, starts: [v.from], given: undefined }; };
-    this.pickFor({ what: name, sound, take: (s) => { setSound(x, s); this.did(`the instrument of ${name}`); const i = !this.pieces.playing && !this.pieces.waiting && first(); if (i) this.ideas.play(i, i.from); } });
+    this.pickFor({ what: name, part: x.id, sound, take: (s) => { setSound(x, s); this.did(`the instrument of ${name}`); const i = !this.pieces.playing && !this.pieces.waiting && first(); if (i) this.ideas.play(i, i.from, () => this.levelOf(x.id)); } });
   }
   // The window for it. While something's being recorded, what's played stays on the instrument it was begun on.
-  pickFor(f) { const rec = !!this.rec; if (!rec) this.ideas.stop(); this.chooser.open({ ...f, closed: () => { this.ideas.stop(); this.voice(); } }); }
+  // part: whose it is, so that it's heard as loud as it'll be.
+  pickFor(f) { const rec = !!this.rec; if (!rec) { this.ideas.stop(); this.lending = f.part; } this.chooser.open({ ...f, closed: () => { this.lending = null; this.ideas.stop(); this.voice(); } }); }
+  // How loud a track is, or the chords; as it was played if there's none. Found again each time: undoing puts others in their place.
+  levelOf(id) { const x = id && this.piece && voicesOf(this.piece).find((v) => v.id === id); return x ? gainOf(x) : 1; }
+  // What's played live is as loud as the track it's for. Muting a track only silences what's on it, so it can still be played.
+  get level() { return this.levelOf(this.lending || this.armed); }
 
   // ---- the idea that's chosen --------------------------------------------------------
   tools() {
@@ -267,7 +272,7 @@ export class Workspace {
   // An empty piece is ready to record: its first track has the instrument that's being played, and is chosen and armed.
   prepare(sound) { const p = this.piece, x = p.parts[0]; if (p.placed.length) return; setSound(x, sound); this.arm(x.id); this.refresh(); }
   // With a track armed, what's played is heard on its instrument.
-  voice() { const p = this.piece, part = p?.parts.find((x) => x.id === this.armed); this.sounding?.(part ? soundOf(p, part) : null); }
+  voice() { const p = this.piece, part = p?.parts.find((x) => x.id === this.armed); this.sounding?.(part ? soundOf(p, part) : null); this.pieces.engine.relevel(); }
   record() {
     const p = this.piece, P = this.pieces, part = p.parts.find((x) => x.id === this.armed); if (this.rec) return P.stop();
     if (!part) return P.say("Arm a track first, with the red dot beside its name", 4000);

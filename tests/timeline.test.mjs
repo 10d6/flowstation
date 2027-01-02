@@ -86,6 +86,10 @@ test("a piece from before there were four tracks sounds as it did", () => {
   const q = T.opened(JSON.parse(JSON.stringify(T.fileOf(p)))); assert.equal(q.parts.length, 4); assert.deepEqual(q.placed.map((i) => i.at), [8, 0]); near(gap(q), was); assert.equal(q.steady, false); assert.equal(T.nameOf(q, q.parts[0]), "Melody"); assert.deepEqual(q.placed.map((i) => T.clipOf(i, q).sound.name), ["Felt", "Grand"], "each idea with its own sound, as then");
 });
 test("solo is louder than silence, but not than mute", () => { const p = { parts: [{ id: 1 }, { id: 2, solo: true }, { id: 3, solo: true, muted: true }] }; assert.deepEqual(p.parts.map((x) => T.audible(p, x)), [false, true, false]); near(T.gainOf({ volume: 0.8 }), 1); assert.equal(T.gainOf({ volume: 0 }), 0); });
+test("a track's slider goes evenly from silence to well above as it was played, and old volumes sound as they did", () => {
+  const at = (x) => T.dbOf({ volume: T.volumeAt(x) }); near(at(0.8), 0); near(T.volumeAt(0.8), 0.8); near(at(1), 12); near(at(0.5), -18); near(at(0.5) - at(0.4), at(0.2) - at(0.1)); assert.equal(T.gainOf({ volume: T.volumeAt(0) }), 0);
+  for (const x of [0, 0.01, 0.3, 0.8, 1]) near(T.sliderOf({ volume: T.volumeAt(x) }), x); assert.equal(T.sliderOf({}), 0.8); for (const v of [0.01, 0.2, 0.5, 1]) { const x = T.sliderOf({ volume: v }); assert.ok(x > 0 && x <= 1); } near(T.gainOf({ volume: 1 }), 1.5625); near(T.gainOf({ volume: 0.4 }), 0.25);
+});
 test("what's played over it lands where it was played", () => {
   const p = free(), a = idea(bent, all); T.place(p, item(a), 0); const clock = T.clockOf(p), page = 100;
   // Struck on beats 5, 6 and 6.5, as they were heard; its clock begins somewhere else.

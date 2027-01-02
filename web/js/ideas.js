@@ -113,15 +113,16 @@ export class Ideas {
     return { ...part, events: part.events.map(([t, b, w]) => [Math.max(0, move(z + t) - zero), b, w]), seconds: move(z + part.seconds) - zero, beats: s.map((t) => t - zero), back: (t) => idea.from + off(zero + t) };
   }
   // On an instrument that isn't here yet, it begins as soon as that is, unless something else was asked for.
-  play(idea, from) {
+  // level(): how loud, if it's to be heard as it would be on a track.
+  play(idea, from, level) {
     this.stop(true);
     if (!this.engine.has(idea.sound.patch)) {
-      const w = (this.waiting = { idea }); this.engine.bring(idea.sound.patch).then(() => { if (this.waiting === w) this.play(idea, from); }, (err) => { console.error(err); if (this.waiting === w) { this.waiting = null; this.say(`${idea.name} can't be heard. ${err.message}`, 6000); } });
+      const w = (this.waiting = { idea }); this.engine.bring(idea.sound.patch).then(() => { if (this.waiting === w) this.play(idea, from, level); }, (err) => { console.error(err); if (this.waiting === w) { this.waiting = null; this.say(`${idea.name} can't be heard. ${err.message}`, 6000); } });
       return;
     }
     from ??= idea.from;
     const to = from < idea.to - 0.02 ? idea.to : idea.length; if (from >= to - 0.02) from = idea.from;
-    const h = this.heard(idea, from, to); this.engine.borrow(idea.sound.patch);
+    const h = this.heard(idea, from, to); this.engine.borrow(idea.sound.patch, level);
     this.playing = { idea, from, ...h, at: 0, beat: Math.max(0, h.beats.findIndex((t) => t >= -0.01)), t0: performance.now() / 1000 + 0.02, voice: new Voice((b) => this.engine.midi(b)) };
     if (h.beats.length && h.beats.at(-1) < 0) this.playing.beat = h.beats.length;
     this.engine.ticking("ideas", () => this.tick());

@@ -121,7 +121,7 @@ Four, each a horizontal piano roll with its own range of notes.
 
 - **One instrument each.** The first idea put on a track sets it, and later ones are heard with the track's. It can be changed at any time, for the whole track. The idea it came from stays as it was played.
 - A track is called after the idea that was put on it first, or *Track 3*, and can be renamed. Its instrument is shown under its name. Its controls are all there even while it's empty.
-- **Mute, solo and volume.** There's no other mixing.
+- **Mute, solo and volume.** There's no other mixing. The volume goes from silence, by even steps from −48 dB, to 12 dB louder than it was played, so a loud synth and a quiet one can be put level (the owner found the first range too small). It's for what you play on the armed track as well as what's on it. Mute and solo are only for what's on it, so a muted track can still be played.
 - **Clicking a note chooses its whole idea.** It moves along its track and to another one, by dragging or the arrow keys, and lands on a beat. Delete removes it. Deleting is just that: a take isn't kept anywhere else.
 - **Dropping one on top of another merges them** into one idea with every note of both, going by the beats of the one that was there. Where both play the same key it's struck again, and a pedal is down while either has it down.
   A better way to handle notes that overlap is for later.
@@ -285,7 +285,7 @@ In this order. The new layout was agreed on 1 January 2027, and comes first; the
 Nothing on that list is left. What's known to be wanted later:
 
 - **Notes outside an instrument's range** make no sound: with each as it is, the flute goes from B3 to C♯7, the horn from B1 to F♯5, the reed organ from F1 to F6, and String Model from C1 up. Nothing says so yet.
-- **How loud they are beside each other.** The flute and the horn are well above the piano for the same touch. A track's volume evens it out in a project; outside one there's only the overall volume.
+- **How loud they are beside each other.** The flute and the horn are well above the piano for the same touch. A track's volume has range enough to even it out in a project; outside one there's only the overall volume.
 - **More synths**, as they're ready.
 
 ## Playing a chord to choose it
