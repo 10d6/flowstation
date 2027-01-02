@@ -12,7 +12,7 @@ function render({ events, seconds, patch, sampleRate }) {
   const inst = new WebAssembly.Instance(module, skImports(() => memory, note));
   memory = inst.exports.memory;
   const w = new SkWasm(inst), x = w.x;
-  w.withStrings([patch], (p) => x.sk_load_patch(p));
+  w.withStrings([patch], (p) => (JSON.parse(patch).format === "sk.multi" ? x.sk_multi_load(p) : x.sk_load_patch(p)));   // a multi is several voices at once
   x.sk_prepare(sampleRate, BLOCK);
   const max = Math.ceil((seconds + TAIL) * sampleRate / BLOCK) * BLOCK, stop = Math.ceil(seconds * sampleRate);
   const L = new Float32Array(max), R = new Float32Array(max);

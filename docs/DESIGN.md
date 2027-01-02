@@ -178,6 +178,7 @@ The Piano is there from the start. String Model, Concert Flute, French Horn and 
 - A change is heard at once on what's played. It goes on what it was made for when the presets or the window are gone back to, as one step to undo, saved or not.
 - Saved, it's a preset under *Yours*, first in its synth's list. A synth's own presets are never written over; one of theirs is, by Save, and *Save as new* makes another.
 - **Saving a preset changes nothing that's on it.** Ideas and tracks have copies, and get the new one by choosing it again. So does what's for playing.
+- **Multis** (2 January 2027): several voices of one synth, as one sound, chosen, edited, saved and kept as any other. Voices are all of the same synth, which is what the synths can do; a flute with a horn is two tracks. *Make multi* is beside Undo while there's one voice. Undoing it, or choosing a preset, is the way back.
 - They're kept in this browser, and a project's file has the sounds it uses. Taking presets elsewhere wasn't wanted for now.
 
 One large window in the middle of the screen, for what's next, an idea, a track or the chords: synths down the side, then one's presets in groups, and a search through all of them.
