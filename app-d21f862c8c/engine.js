@@ -3,6 +3,8 @@
 // Only notes are kept. An idea outside a piece is played back through the same synths; a piece's
 // tracks are rendered to audio in a worker (engine/render.js), to be played and exported.
 
+import { isMulti } from "./instruments.js";
+
 const MOST = 3, LINGER = 15000;   // synths kept running, the piano among them; and how long (ms) one goes on sounding after it's left
 export const synthIn = (patch) => patch?.synth || "piano";   // ones from before there was more than one don't always say
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -76,8 +78,9 @@ export class Engine {
       const [wasm] = await Promise.all([this.fetch(id), ctx.audioWorklet.addModule(`${s.base}/worklet.js`)]);
       one.node = new AudioWorkletNode(ctx, "synthkit", {
         numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
-        processorOptions: { wasm: wasm.buffer, patch: JSON.stringify(patch), transport: { bpm: 120, playing: false } },
+        processorOptions: { wasm: wasm.buffer, [isMulti(patch) ? "multi" : "patch"]: JSON.stringify(patch), transport: { bpm: 120, playing: false } },
       });
+      one.many = isMulti(patch);
       if (id === "piano") this.bytes.delete(id);   // never let go of, so there's no need of them again
       // The audio thread prepares it before it plays anything, which for the piano can
       // take a second or two. Its first meter reading says it's really running.
@@ -104,7 +107,9 @@ export class Engine {
   sendPatch(patch) {
     const to = this.live.get(synthIn(patch)); if (!to) return;
     if (to !== this.on) this.turn(to);
-    if (!same(to.patch, patch)) { to.patch = patch; to.node.port.postMessage({ t: "patch", json: JSON.stringify(patch) }); }
+    if (same(to.patch, patch)) return; to.patch = patch;
+    // After a multi, one voice is loaded as a multi of one: a patch alone would only go in one of its places.
+    const many = isMulti(patch), json = JSON.stringify(many || !to.many ? patch : { format: "sk.multi", version: 1, synth: to.id, name: patch.name || "", parts: [{ patch }] }); to.node.port.postMessage({ t: many || to.many ? "multi" : "patch", p: 0, json }); to.many = many;
   }
   // level(): how loud it is, if it's not as it was played.
   borrow(patch, level = () => 1) { this.lentLevel = level; if (!same(patch, this.lent || this.patch)) this.sendPatch(patch); this.lent = same(patch, this.patch) ? null : patch; this.relevel(); }
@@ -113,7 +118,7 @@ export class Engine {
   relevel(slow = 0.02) { const x = this.on, to = (this.lentLevel || this.level)(); if (!x || x.to === to) return; x.to = to; x.own.gain.setTargetAtTime(to, x.ctx.currentTime, slow); }
   // For editing what's played (editor.js): what one says (null stops), and what it's told. After a change it's on no patch that's known, until it's said (edited).
   tap(id, fn) { const x = this.live.get(id); if (x) x.tap = fn; }
-  tell(id, m) { const x = this.live.get(id); if (!x) return; if (!/^(msg|panic|allOff|fxBypass|auto)/.test(m.t)) x.patch = null; x.node.port.postMessage(m); }
+  tell(id, m) { const x = this.live.get(id); if (!x) return; if (!/^(msg|panic|allOff|fxBypass|auto|select)/.test(m.t)) x.patch = null; if (m.t === "multi" || m.t === "layout" || m.p > 0) x.many = true; x.node.port.postMessage(m); }
   edited(patch) { const x = this.live.get(synthIn(patch)); if (x && x === this.on) { x.patch = this.patch = patch; this.lent = this.lentLevel = null; } }
   // From one synth to another: the first lets go of what it holds and rings out, and the next takes the pedals as they are.
   turn(to) {
