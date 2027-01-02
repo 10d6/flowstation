@@ -108,8 +108,13 @@ export function extent(piece) {
   return [Math.min(...s.map((x) => x[0])), Math.max(...s.map((x) => x[1]))];
 }
 export const audible = (piece, part) => !part.muted && (!voicesOf(piece).some((p) => p.solo) || !!part.solo);
-// 0.8 is as it was played; above that it's a little louder.
+// 0.8 is as it was played, and it can go past 1. What's stored has always meant this, so it may not change.
 export const gainOf = (part) => ((part.volume ?? 0.8) / 0.8) ** 2;
+// Where its slider is, from 0 to 1: each step is as many decibels as the next, from silence, then -48, to 12 louder.
+const SPAN = 60, AS_PLAYED = 0.8;
+export const dbOf = (part) => 20 * Math.log10(gainOf(part));
+export const volumeAt = (x) => (x <= 0 ? 0 : 0.8 * 10 ** (((x - AS_PLAYED) * SPAN) / 40));
+export const sliderOf = (part) => (gainOf(part) > 0 ? Math.max(0.01, Math.min(1, AS_PLAYED + dbOf(part) / SPAN)) : 0);
 export const barName = (n) => String(n + 1);
 
 // ---- the tracks --------------------------------------------------------------

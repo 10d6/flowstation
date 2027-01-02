@@ -22,7 +22,9 @@ export class Engine {
     this.on = null;             // the one that's heard
     this.held = new Map();      // pedals and wheels as they stand, for the next one
     this.workers = new Map(); this.jobs = new Map(); this.nextJob = 1;
-    this.volume = 0.9;
+    this.volume = 0.9;          // everything's
+    this.level = () => 1;       // what's played live: its track's, as workspace.js says (relevel when that may have changed)
+    this.lentLevel = null;      // the same for what's borrowed
   }
   get info() { return this.synths.find((s) => s.id === "piano"); }
   get worker() { return this.workers.values().next().value || null; }
@@ -82,7 +84,7 @@ export class Engine {
       let running, fail; const ready = new Promise((r, no) => { running = r; fail = no; });
       one.node.port.onmessage = (e) => { if (e.data.t === "meter") running(); else if (e.data.t === "log") { console.error(`[${id}]`, e.data.msg); this.onError?.(e.data.msg); } };
       one.node.onprocessorerror = () => { if (!this.live.has(id)) return fail(new Error(`The ${s.name} didn't start.`)); this.onError?.(`The ${s.name} stopped. Reload the page to restart it; kept ideas are safe.`); };
-      one.out = new GainNode(ctx, { gain: this.volume }); one.node.connect(one.out).connect(ctx.destination);
+      one.out = new GainNode(ctx, { gain: this.volume }); one.own = new GainNode(ctx, { gain: 1 }); one.node.connect(one.own).connect(one.out).connect(ctx.destination);   // the tracks go to the piano's out, past its own level
       let timer; try { await Promise.race([ready, new Promise((_, no) => { timer = setTimeout(() => no(new Error("No sound from this device. Check its audio output, then reload.")), 25000); })]); } finally { clearTimeout(timer); }
     } catch (err) { if (ctx !== this.ctx) ctx.close().catch(() => {}); throw err; }
     this.live.set(id, one); this.watch(one); if (id !== "piano") this.leave(one); this.spare(one);
@@ -98,17 +100,21 @@ export class Engine {
 
   // An idea may have been played with another sound. It's borrowed for as long
   // as the idea plays, then the player's own comes back. Both are for a synth that's there already (has, bring).
-  setPatch(patch) { this.patch = patch; this.lent = null; this.sendPatch(patch); }
+  setPatch(patch) { this.patch = patch; this.lent = this.lentLevel = null; this.sendPatch(patch); this.relevel(); }
   sendPatch(patch) {
     const to = this.live.get(synthIn(patch)); if (!to) return;
     if (to !== this.on) this.turn(to);
     if (!same(to.patch, patch)) { to.patch = patch; to.node.port.postMessage({ t: "patch", json: JSON.stringify(patch) }); }
   }
-  borrow(patch) { if (!same(patch, this.lent || this.patch)) this.sendPatch(patch); this.lent = same(patch, this.patch) ? null : patch; }
-  giveBack() { if (this.lent) { this.lent = null; this.sendPatch(this.patch); } }
+  // level(): how loud it is, if it's not as it was played.
+  borrow(patch, level = () => 1) { this.lentLevel = level; if (!same(patch, this.lent || this.patch)) this.sendPatch(patch); this.lent = same(patch, this.patch) ? null : patch; this.relevel(); }
+  giveBack() { this.lentLevel = null; if (this.lent) { this.lent = null; this.sendPatch(this.patch); } this.relevel(0.08); }   // gently: what was borrowed may be ringing
+  // Only the one that's heard: one that was left rings out as loud as it was.
+  relevel(slow = 0.02) { const x = this.on, to = (this.lentLevel || this.level)(); if (!x || x.to === to) return; x.to = to; x.own.gain.setTargetAtTime(to, x.ctx.currentTime, slow); }
   // From one synth to another: the first lets go of what it holds and rings out, and the next takes the pedals as they are.
   turn(to) {
     const was = this.on, send = (x, d) => x.node.port.postMessage({ t: "midi", d }); this.on = to; to.at = performance.now(); clearTimeout(to.rest); if (to.ctx.state !== "running") to.ctx.resume().catch(() => {});
+    to.to = (this.lentLevel || this.level)(); to.own.gain.cancelScheduledValues(0); to.own.gain.setValueAtTime(to.to, to.ctx.currentTime);   // before its first note
     for (const b of this.held.values()) send(to, b);
     if (was) { send(was, [0xb0, 64, 0]); was.node.port.postMessage({ t: "allOff" }); this.leave(was); }
   }
