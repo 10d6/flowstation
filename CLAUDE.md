@@ -50,6 +50,7 @@ chords or the timeline, and keep it true: when something's built or changed, mov
   The map is kept in the project, so taking what gave it off the track changes nothing.
 - Only an idea played to "Follow me" (`followed`) makes its track conduct when it starts a project. Anything else is steady until C is pressed: not "Find mine and keep it", though its beats bend while it settles, nor free playing.
   A take uses its own timing only on the conducting track, with the metronome off and nothing else sounding; otherwise it was played to the project's beats, and those are what count.
+- `volume` is stored as it always was (`gainOf`: 0.8 is as played, and it may be past 1). How far a slider has to move is `sliderOf` and `volumeAt`, and can change without changing how anyone's project sounds.
 - Add never covers anything; dropping an idea on another merges them.
 - The playhead always shows where Play and Record will begin (`begins` in workspace.js): bar 1 or the loop's start, unless it was put somewhere by hand (`from`). Nothing else may leave it anywhere else once it's stopped.
 - **Copies** (`copying.js`): what's copied is a clip on no project, and a copy shares nothing that changes with what it's from (`from` only says what that was). Copies merge only where notes are struck over each other (`struck`), so one that's ringing on doesn't swallow the next.

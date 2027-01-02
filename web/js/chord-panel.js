@@ -2,7 +2,7 @@
 // well one fits, is in chords.js; this shows it, and does what's asked. work: the window it's in (workspace.js).
 import { h, store } from "./dom.js";
 import { copyChord, twice } from "./copying.js";
-import { instrument } from "./controls.js";
+import { fader, instrument } from "./controls.js";
 import { EVERY, SCALES, RANGES, ROWS, SHORT, arps, chordAt, chordMap, chordName, chordsEnd, dropChord, fit, guesses, half, holds, homeName, inScale, keyName, moveChord, numeral, putChord, shortlist, sizeChord, swapChord } from "./chords.js";
 import { audible, barName, bpmOf, notesIn, spanOf } from "./timeline.js";
 
@@ -118,7 +118,7 @@ export class Chords {
     const p = this.piece, x = p.chordTrack, S = this.side, a = document.activeElement, had = S.contains(a) ? a.getAttribute("aria-label") : null; if (had && a.matches("input, select")) return;
     const flip = (k, what) => { if (x[k]) delete x[k]; else x[k] = true; this.work.did(what); }, inst = instrument(this.work.synths(), x.sound || this.work.plain(), "the chords", () => this.work.pickFor({ what: "the chords", sound: x.sound || this.work.plain(), not: (s) => arps(s), take: (s) => { x.sound = s; this.work.did("the instrument of the chords"); } }));
     S.replaceChildren(btn({ className: "fold", "aria-expanded": String(this.open), "aria-label": "Chords, and the map for finding them", title: "Find chords (I)", onclick: () => this.show(!this.open) }, h("i"), h("span", {}, "Chords")), ...(p.chords.length ? [inst, btn({ className: "ms", "aria-pressed": String(!!x.muted), "aria-label": "Mute the chords", title: "Mute", onclick: () => flip("muted", x.muted ? "hearing the chords" : "muting the chords") }, "M"), btn({ className: "ms", "aria-pressed": String(!!x.solo), "aria-label": "Solo the chords", title: "Solo", onclick: () => flip("solo", "solo for the chords") }, "S"),
-      h("input", { type: "range", min: 0, max: 1, step: 0.01, value: x.volume ?? 0.8, "aria-label": "Volume of the chords", title: "Volume", oninput: (e) => { x.volume = Number(e.target.value); this.work.pieces.touch(p, "the volume of the chords", "v chords"); }, onchange: (e) => e.target.blur() })] : []));
+      fader(x, "the chords", (joined) => this.work.pieces.touch(p, "the volume of the chords", joined ? "v chords" : null))] : []));
     if (had) [...S.querySelectorAll("button")].find((e) => e.getAttribute("aria-label") === had)?.focus({ preventScroll: true });
   }
   find() {
